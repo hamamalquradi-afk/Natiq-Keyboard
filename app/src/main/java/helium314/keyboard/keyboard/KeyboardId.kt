@@ -5,7 +5,6 @@
  */
 package helium314.keyboard.keyboard
 
-import android.text.InputType
 import android.text.TextUtils
 import android.view.inputmethod.EditorInfo
 import helium314.keyboard.compat.EditorInfoCompatUtils.imeActionName
@@ -78,7 +77,7 @@ data class KeyboardId(
 
     val isPasswordInput get() = InputTypeUtils.isAnyPasswordInputType(inputType)
 
-    val isMultiLine get() = (inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+    val isMultiLine get() = InputTypeUtils.isMultilineText(inputType)
 
     val locale get() = subtype.locale
 

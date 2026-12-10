@@ -935,29 +935,30 @@ public final class InputLogic {
      */
     private void handleNonFunctionalEvent(final Event event, final InputTransaction inputTransaction, final LatinIME.UIHandler handler) {
         inputTransaction.setDidAffectContents();
-        if (event.getCodePoint() == Constants.CODE_ENTER) {
-            final EditorInfo editorInfo = getCurrentInputEditorInfo();
-            final int imeOptionsActionId = InputTypeUtils.getImeOptionsActionIdFromEditorInfo(editorInfo);
-            if (InputTypeUtils.IME_ACTION_CUSTOM_LABEL == imeOptionsActionId) {
-                // Either we have an actionLabel and we should performEditorAction with
-                // actionId regardless of its value.
-                performEditorAction(editorInfo.actionId);
-            } else if (EditorInfo.IME_ACTION_NONE != imeOptionsActionId) {
-                // We didn't have an actionLabel, but we had another action to execute.
-                // EditorInfo.IME_ACTION_NONE explicitly means no action. In contrast,
-                // EditorInfo.IME_ACTION_UNSPECIFIED is the default value for an action, so it
-                // means there should be an action and the app didn't bother to set a specific
-                // code for it - presumably it only handles one. It does not have to be treated
-                // in any specific way: anything that is not IME_ACTION_NONE should be sent to
-                // performEditorAction.
-                performEditorAction(imeOptionsActionId);
-            } else {
-                // No action label, and the action from imeOptions is NONE: this is a regular
-                // enter key that should input a carriage return.
-                handleNonSpecialCharacterEvent(event, inputTransaction, handler);
-            }
-        } else {
+        if (event.getCodePoint() != Constants.CODE_ENTER) {
             handleNonSpecialCharacterEvent(event, inputTransaction, handler);
+            return;
+        }
+        final EditorInfo editorInfo = getCurrentInputEditorInfo();
+        if (editorInfo == null) return;
+        final int action = InputTypeUtils.getImeOptionsActionIdFromEditorInfo(editorInfo);
+        if (action == EditorInfo.IME_ACTION_NONE) {
+            handleNonSpecialCharacterEvent(event, inputTransaction, handler);
+            return;
+        }
+        if (event.isKeyRepeat()) return; // One submission per press, even while held.
+
+        // Finalize the word before the host reads or submits its editor contents.
+        commitTyped(inputTransaction.getSettingsValues(), LastComposedWord.NOT_A_SEPARATOR);
+        mConnection.finishComposingText();
+        if (action == EditorInfo.IME_ACTION_UNSPECIFIED) {
+            // No application action was advertised. Use the Android Enter gesture once rather
+            // than calling performEditorAction(0), which many editors ignore.
+            sendDownUpKeyEvent(KeyEvent.KEYCODE_ENTER);
+        } else {
+            // Never also send Enter: some hosts handle this action asynchronously.
+            performEditorAction(action == InputTypeUtils.IME_ACTION_CUSTOM_LABEL
+                    ? editorInfo.actionId : action);
         }
     }
 

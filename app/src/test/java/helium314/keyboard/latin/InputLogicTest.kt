@@ -91,6 +91,62 @@ class InputLogicTest {
         assertEquals("", composingText)
     }
 
+    @Test fun contextualEnterCommitsCompositionAndDispatchesExactlyOnce() {
+        val editor = ShadowInputMethodService
+        val actions = listOf(EditorInfo.IME_ACTION_SEARCH, EditorInfo.IME_ACTION_SEND,
+            EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_DONE, EditorInfo.IME_ACTION_NEXT,
+            EditorInfo.IME_ACTION_PREVIOUS)
+        for (action in actions) {
+            setText("")
+            editor.deliveredActions.clear()
+            editor.currentImeOptions = action
+            input('n')
+            pressEnter()
+            pressEnter(repeat = true)
+            assertEquals(listOf(action), editor.deliveredActions)
+            assertEquals(0, editor.enterKeyDowns)
+            assertEquals("n", text)
+            assertEquals("", composingText)
+        }
+    }
+
+    @Test fun customActionDoesNotFallBackToEnterWhenHostReturnsFalse() {
+        val editor = ShadowInputMethodService
+        editor.currentImeOptions = EditorInfo.IME_ACTION_SEND
+        editor.currentActionLabel = "Confirm"
+        editor.currentActionId = 2468
+        editor.editorActionAccepted = false
+        pressEnter()
+        assertEquals(listOf(2468), editor.deliveredActions)
+        assertEquals(0, editor.enterKeyDowns)
+        assertEquals("", text)
+    }
+
+    @Test fun unspecifiedSingleLineSendsOnlyAnEnterKeyPair() {
+        pressEnter()
+        assertEquals(emptyList(), ShadowInputMethodService.deliveredActions)
+        assertEquals(1, ShadowInputMethodService.enterKeyDowns)
+    }
+
+    @Test fun noEnterActionAndMultilineUseNewlinesWithoutSubmitting() {
+        val editor = ShadowInputMethodService
+        currentInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        pressEnter()
+        editor.currentImeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_ENTER_ACTION
+        pressEnter()
+        editor.currentImeOptions = EditorInfo.IME_ACTION_SEND
+        functionalKeyPress(KeyCode.SHIFT_ENTER)
+        assertEquals("\n\n\n", text)
+        assertEquals(emptyList(), editor.deliveredActions)
+        assertEquals(0, editor.enterKeyDowns)
+    }
+
+    private fun pressEnter(repeat: Boolean = false) {
+        latinIME.onEvent(Event.createSoftwareKeypressEvent(Constants.CODE_ENTER, Constants.CODE_ENTER,
+            0, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, repeat))
+        handleMessages()
+    }
+
     @Test fun delete() {
         setText("hello there ")
         functionalKeyPress(KeyCode.DELETE)

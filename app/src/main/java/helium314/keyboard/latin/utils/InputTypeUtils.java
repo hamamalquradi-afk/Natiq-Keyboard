@@ -69,15 +69,24 @@ public final class InputTypeUtils implements InputType {
         return true;
     }
 
+    public static boolean isMultilineText(final int inputType) {
+        return (inputType & TYPE_MASK_CLASS) == TYPE_CLASS_TEXT
+                && (inputType & TYPE_TEXT_FLAG_MULTI_LINE) != 0;
+    }
+
     public static int getImeOptionsActionIdFromEditorInfo(final EditorInfo editorInfo) {
+        if (editorInfo == null) return EditorInfo.IME_ACTION_NONE;
         final int imeOptions = AppWorkarounds.INSTANCE.adjustImeOptions(editorInfo.imeOptions, editorInfo.packageName);
         if ((imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0) {
             return EditorInfo.IME_ACTION_NONE;
-        } else if (editorInfo.actionLabel != null) {
-            return IME_ACTION_CUSTOM_LABEL;
-        } else {
-            // Note: this is different from editorInfo.actionId, hence "ImeOptionsActionId"
-            return imeOptions & EditorInfo.IME_MASK_ACTION;
         }
+        if (editorInfo.actionLabel != null && editorInfo.actionLabel.length() != 0) {
+            return IME_ACTION_CUSTOM_LABEL;
+        }
+        final int action = imeOptions & EditorInfo.IME_MASK_ACTION;
+        if (action == EditorInfo.IME_ACTION_UNSPECIFIED && isMultilineText(editorInfo.inputType)) {
+            return EditorInfo.IME_ACTION_NONE;
+        }
+        return action;
     }
 }

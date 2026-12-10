@@ -133,6 +133,12 @@ class ShadowInputMethodService {
         var composingStart = -1
         var composingEnd = -1
         var currentInputType = InputType.TYPE_CLASS_TEXT
+        var currentImeOptions = EditorInfo.IME_ACTION_UNSPECIFIED
+        var currentActionLabel: CharSequence? = null
+        var currentActionId = 0
+        val deliveredActions = mutableListOf<Int>()
+        var enterKeyDowns = 0
+        var editorActionAccepted = true
 
         // convenience for access
         val textBeforeCursor get() = text.substring(0, selectionStart)
@@ -152,13 +158,21 @@ class ShadowInputMethodService {
             composingStart = -1
             composingEnd = -1
             currentInputType = InputType.TYPE_CLASS_TEXT
+            currentImeOptions = EditorInfo.IME_ACTION_UNSPECIFIED
+            currentActionLabel = null
+            currentActionId = 0
+            deliveredActions.clear()
+            enterKeyDowns = 0
+            editorActionAccepted = true
         }
     }
 
     @Implementation
     fun getCurrentInputEditorInfo() = EditorInfo().apply {
         inputType = currentInputType
-        // anything else?
+        imeOptions = currentImeOptions
+        actionLabel = currentActionLabel
+        actionId = currentActionId
     }
     @Implementation
     fun getCurrentInputConnection() = ic
@@ -288,6 +302,7 @@ class ShadowInputMethodService {
                 selectionEnd = selectionStart
                 return true
             }
+            if (p0.keyCode == KeyEvent.KEYCODE_ENTER) enterKeyDowns++
             val textToAdd = when (p0.keyCode) {
                 KeyEvent.KEYCODE_ENTER -> "\n"
                 KeyEvent.KEYCODE_DEL -> null
@@ -317,7 +332,10 @@ class ShadowInputMethodService {
         override fun getCursorCapsMode(p0: Int): Int = TODO("Not yet implemented")
         override fun deleteSurroundingTextInCodePoints(p0: Int, p1: Int): Boolean = TODO("Not yet implemented")
         override fun commitCompletion(p0: CompletionInfo?): Boolean = TODO("Not yet implemented")
-        override fun performEditorAction(p0: Int): Boolean = TODO("Not yet implemented")
+        override fun performEditorAction(p0: Int): Boolean {
+            deliveredActions.add(p0)
+            return editorActionAccepted
+        }
         override fun performContextMenuAction(p0: Int): Boolean = TODO("Not yet implemented")
         override fun clearMetaKeyStates(p0: Int): Boolean = TODO("Not yet implemented")
         override fun reportFullscreenMode(p0: Boolean): Boolean = TODO("Not yet implemented")
