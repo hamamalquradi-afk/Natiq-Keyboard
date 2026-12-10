@@ -36,8 +36,8 @@ jobs:
           {
             printf 'Commit: %s\nSDK Manager: %s\n' "$GITHUB_SHA" "$sdkmanager_bin"
             "$sdkmanager_bin" --sdk_root="$sdk_root" --version
-            "$sdkmanager_bin" --sdk_root="$sdk_root" --install "platforms;android-37" "ndk;28.0.13004108"
-            test -s "$sdk_root/platforms/android-37/android.jar"
+            "$sdkmanager_bin" --sdk_root="$sdk_root" --install "platforms;android-37.0" "ndk;28.0.13004108"
+            test -s "$sdk_root/platforms/android-37.0/android.jar"
             grep -E '^Pkg\.Revision[[:space:]]*=[[:space:]]*28\.0\.13004108[[:space:]]*$' \
               "$sdk_root/ndk/28.0.13004108/source.properties"
           } 2>&1 | tee natiq-baseline/android-sdk.txt
