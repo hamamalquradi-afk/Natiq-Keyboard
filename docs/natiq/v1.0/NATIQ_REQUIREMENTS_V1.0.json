@@ -1,0 +1,2793 @@
+{
+  "version": "1.0",
+  "status": "reference_only_not_execution_results",
+  "source_documents": [
+    "NATIQ_MASTER_SPECIFICATION_V1.0",
+    "NATIQ_ARCHITECTURE_V1.0",
+    "NATIQ_DEVELOPMENT_ROADMAP_V1.0",
+    "NATIQ_ACCEPTANCE_CRITERIA_V1.0"
+  ],
+  "defaults": [
+    {
+      "value": "AUTO",
+      "setting": "اختيار النموذج الصوتي"
+    },
+    {
+      "value": "Adaptive",
+      "setting": "اكتشاف الصمت قبل معالجة المقطع"
+    },
+    {
+      "value": "Adaptive",
+      "setting": "وضع الأداء"
+    },
+    {
+      "value": "HeliBoard",
+      "setting": "التصميم الافتراضي"
+    },
+    {
+      "value": "10",
+      "setting": "عدد الاقتراحات؛ قابل للتعديل من 3 إلى 10"
+    },
+    {
+      "value": "Unlimited",
+      "setting": "الحافظة؛ وفق مساحة التخزين"
+    },
+    {
+      "value": "All",
+      "setting": "طرق تفعيل الأوامر الثلاث؛ سياق، كلمة ناطق، زر"
+    },
+    {
+      "value": "معطّل",
+      "setting": "تأكيد الأوامر التدميرية"
+    },
+    {
+      "value": "Hybrid",
+      "setting": "البنية؛ السحابة مشروطة بإعداد المزود والموافقة"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "LANG-001",
+      "requirement": "تصحيح الهمزات",
+      "default": "مفعّل",
+      "task": "P03-T031",
+      "verification_types": "U+Q",
+      "acceptance": "أدخل «انا ذهبت الى الجامعة»؛ الناتج «أنا ذهبت إلى الجامعة» دون تبديل المعنى.",
+      "component": "LanguagePipeline / Lexicon",
+      "architecture_scope": "تصحيح إملائي سياقي"
+    },
+    {
+      "id": "LANG-002",
+      "requirement": "تصحيح التاء المربوطة والهاء",
+      "default": "مفعّل",
+      "task": "P03-T031",
+      "verification_types": "U+Q",
+      "acceptance": "اختبر «مدرسه جميلة» و«وجهه»؛ صحح الأولى إلى «مدرسة» واترك الهاء الصحيحة.",
+      "component": "LanguagePipeline / Lexicon",
+      "architecture_scope": "تصحيح إملائي سياقي"
+    },
+    {
+      "id": "LANG-003",
+      "requirement": "تصحيح الألف المقصورة",
+      "default": "مفعّل",
+      "task": "P03-T031",
+      "verification_types": "U+Q",
+      "acceptance": "أدخل «الى المستشفي»؛ يظهر «إلى المستشفى» مع إبقاء الياء الأصلية في كلمات مثل «علي» حيث يقصد الاسم.",
+      "component": "LanguagePipeline / Lexicon",
+      "architecture_scope": "تصحيح إملائي سياقي"
+    },
+    {
+      "id": "LANG-004",
+      "requirement": "إضافة التنوين",
+      "default": "مفعّل",
+      "task": "P03-T031",
+      "verification_types": "Q",
+      "acceptance": "اختبر «شكرا جزيلا»؛ ينتج «شكرًا جزيلًا» ولا يضاف تنوين إلى اسم معرف بـ«ال».",
+      "component": "LanguagePipeline / NLP",
+      "architecture_scope": "تنوين وترقيم ونحو"
+    },
+    {
+      "id": "LANG-005",
+      "requirement": "إضافة علامات الترقيم",
+      "default": "مفعّل",
+      "task": "P03-T031",
+      "verification_types": "Q",
+      "acceptance": "أدخل سؤالًا وخبرًا وتعجبًا متتابعة؛ تظهر ؟ و. و! والفاصلة في مواضعها بحسب المرجع.",
+      "component": "LanguagePipeline / NLP",
+      "architecture_scope": "تنوين وترقيم ونحو"
+    },
+    {
+      "id": "LANG-006",
+      "requirement": "تصحيح الأخطاء النحوية",
+      "default": "مفعّل",
+      "task": "P03-T032",
+      "verification_types": "Q",
+      "acceptance": "اختبر «ذهب الطلاب إلى الجامعة» وجملًا خاطئة نحويًا؛ تصحح الأخطاء دون تغيير الفاعل أو النفي أو العدد.",
+      "component": "LanguagePipeline / NLP",
+      "architecture_scope": "تنوين وترقيم ونحو"
+    },
+    {
+      "id": "LANG-007",
+      "requirement": "إزالة الكلمات المكررة",
+      "default": "مفعّل",
+      "task": "P03-T031",
+      "verification_types": "U+Q",
+      "acceptance": "اختبر تكرارًا عرضيًا وتكرارًا مقصودًا للتوكيد؛ يحذف العرضي فقط.",
+      "component": "LanguagePipeline",
+      "architecture_scope": "تكرار وحشو"
+    },
+    {
+      "id": "LANG-008",
+      "requirement": "إزالة كلمات الحشو",
+      "default": "معطّل",
+      "task": "P03-T031",
+      "verification_types": "U+Q",
+      "acceptance": "في الضبط الافتراضي يبقى الحشو المنطوق؛ عند تفعيل الخيار يحذف الحشو المحدد دون إسقاط معلومة.",
+      "component": "LanguagePipeline",
+      "architecture_scope": "تكرار وحشو"
+    },
+    {
+      "id": "LANG-009",
+      "requirement": "تحويل اللهجة إلى الفصحى",
+      "default": "مفعّل",
+      "task": "P03-T032",
+      "verification_types": "Q",
+      "acceptance": "أدخل «اشتي اروح بكرة»؛ ينتج «أريد الذهاب غدًا» أو مكافئ دلالي، مع حفظ الأسماء والأرقام.",
+      "component": "NLP adapter",
+      "architecture_scope": "فصحى وتشكيل"
+    },
+    {
+      "id": "LANG-010",
+      "requirement": "التشكيل الكامل للنص",
+      "default": "معطّل",
+      "task": "P03-T032",
+      "verification_types": "Q",
+      "acceptance": "افتراضيًا لا يفرض تشكيل كامل؛ عند تفعيله يطابق التشكيل المرجعي في عينة معتمدة.",
+      "component": "NLP adapter",
+      "architecture_scope": "فصحى وتشكيل"
+    },
+    {
+      "id": "VOICE-001",
+      "requirement": "الكتابة المباشرة أثناء التحدث",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I+D",
+      "acceptance": "تحدث في حقل نص؛ تظهر مسودة أثناء الكلام قبل الإيقاف، دون تكرار عند التثبيت.",
+      "component": "EditorBridge / SessionController",
+      "architecture_scope": "إدراج مباشر ونهائي"
+    },
+    {
+      "id": "VOICE-002",
+      "requirement": "الكتابة بعد انتهاء التسجيل",
+      "default": "مفعّل",
+      "task": "P02-T021",
+      "verification_types": "I",
+      "acceptance": "اختر وضع النتيجة النهائية؛ بعد الإيقاف يدرج النص المعالج مرة واحدة.",
+      "component": "EditorBridge / SessionController",
+      "architecture_scope": "إدراج مباشر ونهائي"
+    },
+    {
+      "id": "VOICE-003",
+      "requirement": "الإملاء الصوتي المستمر",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I+D",
+      "acceptance": "سجل عدة جمل تفصلها وقفات قصيرة؛ تبقى الجلسة مستمرة وتصل الجمل بالترتيب.",
+      "component": "VAD / TranscriptAssembler",
+      "architecture_scope": "استمرار وصمت وتصحيح"
+    },
+    {
+      "id": "VOICE-004",
+      "requirement": "استئناف الاستماع بعد الصمت",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I+D",
+      "acceptance": "اسكت ثم تكلم قبل حد الإيقاف؛ يستأنف الاستماع دون ضغط زر جديد.",
+      "component": "VAD / TranscriptAssembler",
+      "architecture_scope": "استمرار وصمت وتصحيح"
+    },
+    {
+      "id": "VOICE-005",
+      "requirement": "اكتشاف انتهاء الجملة تلقائيًا",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I+D",
+      "acceptance": "انطق جملتين بوقفات مختلفة؛ يفصل المقاطع دون اقتطاع كلمة أو إنهاء التسجيل مبكرًا.",
+      "component": "VAD / TranscriptAssembler",
+      "architecture_scope": "استمرار وصمت وتصحيح"
+    },
+    {
+      "id": "VOICE-006",
+      "requirement": "تحسين النص بعد اكتمال الجملة",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I",
+      "acceptance": "قارن المسودة بالناتج النهائي بعد الجملة؛ يستبدل الجزء الموافق فقط دون مضاعفته.",
+      "component": "VAD / TranscriptAssembler",
+      "architecture_scope": "استمرار وصمت وتصحيح"
+    },
+    {
+      "id": "VOICE-007",
+      "requirement": "إلغاء التسجيل دون إدراج النص",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I",
+      "acceptance": "ألغ جلسة تحتوي مسودة؛ لا يثبت نص جديد وتزال المسودة حيث يدعم الحقل ذلك.",
+      "component": "SessionController",
+      "architecture_scope": "إلغاء واسترداد"
+    },
+    {
+      "id": "VOICE-008",
+      "requirement": "الاحتفاظ بالنص عند انقطاع التسجيل",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I",
+      "acceptance": "اقطع التسجيل فجأة؛ يستعاد الجزء المؤكد أو يعرض لاسترداده في الحقل نفسه، دون حفظ حساس.",
+      "component": "SessionController",
+      "architecture_scope": "إلغاء واسترداد"
+    },
+    {
+      "id": "VOICE-009",
+      "requirement": "التعرف التلقائي على العربية والإنجليزية",
+      "default": "مفعّل",
+      "task": "P02-T021",
+      "verification_types": "I+D",
+      "acceptance": "انطق عينات عربية وإنجليزية منفصلة مع AUTO؛ يحدد اللغة ويخرج النص الموافق دون إعداد يدوي.",
+      "component": "SpeechEngine",
+      "architecture_scope": "لغة ومزج"
+    },
+    {
+      "id": "VOICE-010",
+      "requirement": "دمج العربية والإنجليزية في الجملة نفسها",
+      "default": "مفعّل",
+      "task": "P02-T021",
+      "verification_types": "I+D",
+      "acceptance": "انطق «افتح GitHub الآن»؛ يحتفظ بالنص العربي والمصطلح الإنجليزي دون ترجمة قسرية.",
+      "component": "SpeechEngine",
+      "architecture_scope": "لغة ومزج"
+    },
+    {
+      "id": "VOICE-011",
+      "requirement": "الأوامر الصوتية للتحكم بالكتابة",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "I",
+      "acceptance": "انطق أمرًا واضحًا في جلسة مصرح بها؛ ينفذ مرة واحدة، ولا ينفذ كلامًا عاديًا ملتبسًا.",
+      "component": "CommandRouter",
+      "architecture_scope": "تحكم صوتي"
+    },
+    {
+      "id": "VOICE-012",
+      "requirement": "الاهتزاز عند بدء وإيقاف التسجيل",
+      "default": "معطّل",
+      "task": "P02-T022",
+      "verification_types": "I+D",
+      "acceptance": "ابدأ وأوقف التسجيل افتراضيًا بلا اهتزاز؛ فعّل الخيار واختبر الاهتزاز عند سماح الجهاز.",
+      "component": "SessionController / UI",
+      "architecture_scope": "تنبيه وإغلاق"
+    },
+    {
+      "id": "VOICE-013",
+      "requirement": "صوت تنبيه عند بدء وإيقاف التسجيل",
+      "default": "معطّل",
+      "task": "P02-T022",
+      "verification_types": "I+D",
+      "acceptance": "ابدأ وأوقف التسجيل افتراضيًا بلا صوت؛ فعّل الخيار وتحقق من التنبيه وفق سياسة الصوت.",
+      "component": "SessionController / UI",
+      "architecture_scope": "تنبيه وإغلاق"
+    },
+    {
+      "id": "VOICE-014",
+      "requirement": "إيقاف التسجيل تلقائيًا عند الصمت الطويل",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I+D",
+      "acceptance": "أطل الصمت إلى حد الإيقاف التكيفي المقاس؛ تنتهي الجلسة ويحرر الميكروفون دون فقد النص المؤكد.",
+      "component": "SessionController / UI",
+      "architecture_scope": "تنبيه وإغلاق"
+    },
+    {
+      "id": "MODEL-001",
+      "requirement": "اختيار النموذج المناسب تلقائيًا للهاتف",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "U",
+      "acceptance": "حاك أجهزة بذاكرة وأداء مختلفين؛ AUTO يختار نموذجًا صالحًا وفق قياس وحدود الموارد، لا RAM وحدها.",
+      "component": "ResourceGovernor / ModelManager",
+      "architecture_scope": "اختيار تلقائي ويدوي"
+    },
+    {
+      "id": "MODEL-002",
+      "requirement": "اختيار النموذج يدويًا",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I",
+      "acceptance": "اختر نموذجًا مثبتًا يدويًا؛ يستخدمه المحرك ما لم يمنع الأمان أو الموارد مع توضيح السبب.",
+      "component": "ResourceGovernor / ModelManager",
+      "architecture_scope": "اختيار تلقائي ويدوي"
+    },
+    {
+      "id": "MODEL-003",
+      "requirement": "تنزيل النماذج من داخل التطبيق",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I",
+      "acceptance": "نزّل نموذجًا من الواجهة؛ يعرض التقدم ثم يصبح قابلًا للاختيار بعد التحقق.",
+      "component": "ModelRepository",
+      "architecture_scope": "تنزيل وسلامة وإدارة"
+    },
+    {
+      "id": "MODEL-004",
+      "requirement": "استئناف تنزيل النماذج عند انقطاع الإنترنت",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I",
+      "acceptance": "اقطع الاتصال منتصف التنزيل؛ يستأنف من البيانات الصالحة دون اعتماد ملف ناقص.",
+      "component": "ModelRepository",
+      "architecture_scope": "تنزيل وسلامة وإدارة"
+    },
+    {
+      "id": "MODEL-005",
+      "requirement": "التحقق من سلامة النماذج باستخدام SHA-256",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I",
+      "acceptance": "عدّل بايتًا في النموذج؛ يرفض SHA-256 غير المطابق ولا يحمل الملف.",
+      "component": "ModelRepository",
+      "architecture_scope": "تنزيل وسلامة وإدارة"
+    },
+    {
+      "id": "MODEL-006",
+      "requirement": "إيقاف التنزيل واستئنافه وحذف النماذج",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I",
+      "acceptance": "أوقف تنزيلًا واستأنفه ثم احذف نموذجًا غير مستخدم؛ تنعكس الحالة والمساحة دون تلف.",
+      "component": "ModelRepository",
+      "architecture_scope": "تنزيل وسلامة وإدارة"
+    },
+    {
+      "id": "MODEL-007",
+      "requirement": "عرض حجم النموذج قبل تنزيله",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "U",
+      "acceptance": "قبل التنزيل يعرض الحجم بالبايت أو وحدة واضحة ويوافق حجم manifest المثبت.",
+      "component": "ModelRepository",
+      "architecture_scope": "تنزيل وسلامة وإدارة"
+    },
+    {
+      "id": "MODEL-008",
+      "requirement": "عرض استهلاك الذاكرة المتوقع",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "U",
+      "acceptance": "اعرض تقدير RAM لكل نموذج؛ قارن بقياس جهاز وبيّن أنه تقدير وليس ضمانًا.",
+      "component": "ResourceGovernor",
+      "architecture_scope": "ذاكرة ودقة وحرارة"
+    },
+    {
+      "id": "MODEL-009",
+      "requirement": "التبديل الذكي بين السرعة والدقة",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "U",
+      "acceptance": "غيّر وضع السرعة/الدقة؛ يختار إعدادًا أو نموذجًا ملائمًا ويظهر الاختيار الفعلي.",
+      "component": "ResourceGovernor",
+      "architecture_scope": "ذاكرة ودقة وحرارة"
+    },
+    {
+      "id": "MODEL-010",
+      "requirement": "تقليل الاستهلاك عند انخفاض البطارية",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I+D",
+      "acceptance": "حاك بطارية منخفضة؛ يخفض الحمل وفق السياسة دون فقد النص أو تغيير غير معلن.",
+      "component": "ResourceGovernor",
+      "architecture_scope": "ذاكرة ودقة وحرارة"
+    },
+    {
+      "id": "MODEL-011",
+      "requirement": "التكيف مع ارتفاع حرارة الهاتف",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I+D",
+      "acceptance": "حاك حرارة مرتفعة؛ يقلل الحمل أو يوقف المعالجة بأمان ويستعيدها عند الملاءمة.",
+      "component": "ResourceGovernor",
+      "architecture_scope": "ذاكرة ودقة وحرارة"
+    },
+    {
+      "id": "MODEL-012",
+      "requirement": "تنزيل النماذج عبر بيانات الهاتف",
+      "default": "معطّل",
+      "task": "P02-T023",
+      "verification_types": "I",
+      "acceptance": "على شبكة مقاسة افتراضيًا لا يبدأ تنزيل؛ بعد إذن صريح يمكن التنزيل ضمن السياسة.",
+      "component": "EngineRouter / NetworkPolicy",
+      "architecture_scope": "بيانات وسحابة وبدائل"
+    },
+    {
+      "id": "MODEL-013",
+      "requirement": "استخدام خدمات الذكاء الاصطناعي السحابية",
+      "default": "مفعّل",
+      "task": "P02-T024",
+      "verification_types": "I",
+      "acceptance": "على تثبيت جديد لا يرسل بيانات؛ بعد تهيئة مزود وموافقة، ينجح طلب فعلي مصرح به.",
+      "component": "EngineRouter / NetworkPolicy",
+      "architecture_scope": "بيانات وسحابة وبدائل"
+    },
+    {
+      "id": "MODEL-014",
+      "requirement": "العودة تلقائيًا إلى المحرك المحلي عند تعذر السحابي",
+      "default": "مفعّل",
+      "task": "P02-T024",
+      "verification_types": "I",
+      "acceptance": "أعد خطأ شبكة أو مزود؛ يرجع محليًا عند توفر نموذج ويثبت النص مرة واحدة.",
+      "component": "EngineRouter / NetworkPolicy",
+      "architecture_scope": "بيانات وسحابة وبدائل"
+    },
+    {
+      "id": "MODEL-015",
+      "requirement": "إضافة محركات سحابية مخصصة",
+      "default": "مفعّل",
+      "task": "P02-T024",
+      "verification_types": "I",
+      "acceptance": "أضف مزودًا متوافقًا وعنوان HTTPS ومفتاحًا؛ ينجح اختبار الاتصال ويحفظ المفتاح آمنًا.",
+      "component": "EngineRouter / NetworkPolicy",
+      "architecture_scope": "بيانات وسحابة وبدائل"
+    },
+    {
+      "id": "MODEL-016",
+      "requirement": "حفظ التسجيلات الصوتية",
+      "default": "معطّل",
+      "task": "P02-T021",
+      "verification_types": "I",
+      "acceptance": "سجل ثم أوقف؛ لا ملف صوت دائم افتراضيًا؛ أي حفظ اختياري يتطلب موافقة ويستثني الحساس.",
+      "component": "PrivacyGate / ModelManager",
+      "architecture_scope": "صوت وذاكرة"
+    },
+    {
+      "id": "MODEL-017",
+      "requirement": "الاحتفاظ بالنموذج في الذاكرة لتسريع الاستجابة عند الحاجة",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I+D",
+      "acceptance": "ابدأ جلستين متقاربتين؛ يعاد استخدام النموذج إن سمحت الموارد دون إبقاء الميكروفون نشطًا.",
+      "component": "PrivacyGate / ModelManager",
+      "architecture_scope": "صوت وذاكرة"
+    },
+    {
+      "id": "MODEL-018",
+      "requirement": "تحرير الذاكرة تلقائيًا عند عدم الاستخدام",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I+D",
+      "acceptance": "بعد مهلة الخمول أو ضغط الذاكرة يحرر النموذج؛ يعاد تحميله عند الحاجة.",
+      "component": "PrivacyGate / ModelManager",
+      "architecture_scope": "صوت وذاكرة"
+    },
+    {
+      "id": "DICT-001",
+      "requirement": "قاموس عربي متكامل",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "U+Q",
+      "acceptance": "اختبر مجموعة كلمات عربية شائعة وتصريفات؛ يظهر التصحيح/الاقتراح المناسب وفق قاموس مرخص.",
+      "component": "Lexicon",
+      "architecture_scope": "لغات ولهجات"
+    },
+    {
+      "id": "DICT-002",
+      "requirement": "قاموس إنجليزي متكامل",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "U+Q",
+      "acceptance": "اختبر كلمات إنجليزية شائعة ومتغيرة الحالة؛ تظهر اقتراحات صحيحة دون تشويه العربية.",
+      "component": "Lexicon",
+      "architecture_scope": "لغات ولهجات"
+    },
+    {
+      "id": "DICT-003",
+      "requirement": "قاموس اللهجة اليمنية",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "U+Q",
+      "acceptance": "اختبر مفردات يمنية متفق عليها مثل «اشتي»؛ يتعرف عليها ويحترم وضع الفصحى.",
+      "component": "Lexicon",
+      "architecture_scope": "لغات ولهجات"
+    },
+    {
+      "id": "DICT-004",
+      "requirement": "قاموس اللهجات العربية",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "U+Q",
+      "acceptance": "اختبر عينات لهجات متعددة معلومة المصدر؛ تظهر المقابلات الصحيحة دون فرض لهجة واحدة.",
+      "component": "Lexicon",
+      "architecture_scope": "لغات ولهجات"
+    },
+    {
+      "id": "DICT-005",
+      "requirement": "القاموس الشخصي للمستخدم",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "I",
+      "acceptance": "أضف كلمة فريدة إلى القاموس الشخصي؛ تظهر بعد إعادة تشغيل التطبيق.",
+      "component": "PersonalLexicon / PrivacyGate",
+      "architecture_scope": "تعلم وأسماء"
+    },
+    {
+      "id": "DICT-006",
+      "requirement": "تعلم الكلمات الجديدة من الكتابة",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "I",
+      "acceptance": "اكتب كلمة جديدة في حقل عادي وفق سياسة التعلم؛ تظهر لاحقًا في القاموس أو الاقتراحات.",
+      "component": "PersonalLexicon / PrivacyGate",
+      "architecture_scope": "تعلم وأسماء"
+    },
+    {
+      "id": "DICT-007",
+      "requirement": "تعلم تصحيحات المستخدم للإملاء الصوتي",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "I",
+      "acceptance": "صحح نص إملاء من كلمة خاطئة إلى اسم مقصود؛ يتحسن اقتراح الاسم في تجربة مماثلة.",
+      "component": "PersonalLexicon / PrivacyGate",
+      "architecture_scope": "تعلم وأسماء"
+    },
+    {
+      "id": "DICT-008",
+      "requirement": "تذكر أسماء الأشخاص والأماكن",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "I",
+      "acceptance": "أضف اسم شخص ومكان غير حساسين؛ يحتفظ بهما دون تحويلهما إلى كلمات أخرى.",
+      "component": "PersonalLexicon / PrivacyGate",
+      "architecture_scope": "تعلم وأسماء"
+    },
+    {
+      "id": "DICT-009",
+      "requirement": "قاموس المصطلحات الطبية",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "U+Q",
+      "acceptance": "اختبر قائمة طبية مرخصة مثل «Tympanometry»؛ يظهر المصطلح الصحيح في الاقتراح أو الإملاء.",
+      "component": "Lexicon packs",
+      "architecture_scope": "مصطلحات تخصصية"
+    },
+    {
+      "id": "DICT-010",
+      "requirement": "قاموس المصطلحات البرمجية",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "U+Q",
+      "acceptance": "اختبر «JavaScript» و«GitHub»؛ يظهر الرسم الصحيح وحالة الأحرف المطلوبة.",
+      "component": "Lexicon packs",
+      "architecture_scope": "مصطلحات تخصصية"
+    },
+    {
+      "id": "DICT-011",
+      "requirement": "قاموس الأمن السيبراني والشبكات",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "U+Q",
+      "acceptance": "اختبر «SIEM» و«CVE» و«DNS»؛ تحفظ الاختصارات والمصطلحات وفق المرجع.",
+      "component": "Lexicon packs",
+      "architecture_scope": "مصطلحات تخصصية"
+    },
+    {
+      "id": "DICT-012",
+      "requirement": "قاموس المصطلحات الهندسية",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "U+Q",
+      "acceptance": "اختبر مصطلحات هندسية مثل «خرسانة مسلحة»؛ يظهر الاقتراح الصحيح في السياق.",
+      "component": "Lexicon packs",
+      "architecture_scope": "مصطلحات تخصصية"
+    },
+    {
+      "id": "DICT-013",
+      "requirement": "قاموس المصطلحات العلمية والأكاديمية",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "U+Q",
+      "acceptance": "اختبر مصطلحات بحثية وعلمية؛ تظهر الكتابة الصحيحة وفق قائمة مرجعية.",
+      "component": "Lexicon packs",
+      "architecture_scope": "مصطلحات تخصصية"
+    },
+    {
+      "id": "DICT-014",
+      "requirement": "إضافة كلمات ومصطلحات يدويًا",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "I",
+      "acceptance": "أضف مصطلحًا يدويًا؛ يظهر في القاموس والاقتراحات دون إعادة تثبيت.",
+      "component": "PersonalLexicon / Suggestions",
+      "architecture_scope": "تحرير وتصدير وترتيب"
+    },
+    {
+      "id": "DICT-015",
+      "requirement": "حذف وتعديل الكلمات المحفوظة",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "I",
+      "acceptance": "عدّل كلمة ثم احذفها؛ يختفي الإدخال القديم والجديد حسب العملية بعد إعادة الفتح.",
+      "component": "PersonalLexicon / Suggestions",
+      "architecture_scope": "تحرير وتصدير وترتيب"
+    },
+    {
+      "id": "DICT-016",
+      "requirement": "استيراد وتصدير القاموس الشخصي",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "I",
+      "acceptance": "صدّر قاموس اختبار ثم استورده؛ تتطابق الكلمات والتفضيلات دون تكرار أو كشف أسرار.",
+      "component": "PersonalLexicon / Suggestions",
+      "architecture_scope": "تحرير وتصدير وترتيب"
+    },
+    {
+      "id": "DICT-017",
+      "requirement": "ترتيب الاقتراحات حسب تكرار الاستخدام",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "I",
+      "acceptance": "كرر استخدام كلمة أكثر من أخرى في سياق ثابت؛ ترتفع أولوية الأولى دون إفساد السياق.",
+      "component": "PersonalLexicon / Suggestions",
+      "architecture_scope": "تحرير وتصدير وترتيب"
+    },
+    {
+      "id": "DICT-018",
+      "requirement": "ربط القاموس الشخصي بمحرك الصوت",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "U+Q",
+      "acceptance": "أضف اسمًا فريدًا واختبر الإملاء؛ يستخدم التلميح القاموسي ويقاس الأثر على العينة.",
+      "component": "LanguagePipeline / SpeechEngine",
+      "architecture_scope": "تكامل سياقي"
+    },
+    {
+      "id": "DICT-019",
+      "requirement": "التصحيح السياقي باستخدام القواميس",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "U+Q",
+      "acceptance": "اختبر كلمة ملتبسة في سياقين؛ ينتج التصحيح المناسب دون تعديل الكلمات المحمية.",
+      "component": "LanguagePipeline / SpeechEngine",
+      "architecture_scope": "تكامل سياقي"
+    },
+    {
+      "id": "DICT-020",
+      "requirement": "مزامنة القاموس عبر الإنترنت",
+      "default": "مفعّل",
+      "task": "P05-T051",
+      "verification_types": "I",
+      "acceptance": "بعد إعداد مزود وموافقة، عدّل قاموسًا على جهازين؛ تتزامن البيانات مشفرة مع معالجة التعارض.",
+      "component": "SyncAdapter / PrivacyGate",
+      "architecture_scope": "مزامنة وقيد الأسرار"
+    },
+    {
+      "id": "DICT-021",
+      "requirement": "تعلم البيانات من الحقول الحساسة",
+      "default": "مفعّل*",
+      "task": "P01-T012",
+      "verification_types": "I",
+      "acceptance": "اكتب أسرارًا اصطناعية في حقل حساس؛ لا تعلم أو حفظ أو مزامنة رغم القيمة الأصلية المفعلة؛ بوابة الخصوصية أعلى.",
+      "component": "SyncAdapter / PrivacyGate",
+      "architecture_scope": "مزامنة وقيد الأسرار"
+    },
+    {
+      "id": "CLIP-001",
+      "requirement": "حفظ عدد غير محدود برمجيًا من النصوص المنسوخة",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "U+I",
+      "acceptance": "أضف 10001 نصًا مع توفر المساحة؛ لا يفرض التطبيق سقفًا عدديًا؛ امتلاء القرص يعالج بأمان.",
+      "component": "ClipboardStore / UI",
+      "architecture_scope": "سعة وحفظ وبحث وتصنيف"
+    },
+    {
+      "id": "CLIP-002",
+      "requirement": "عدم حذف النصوص تلقائيًا",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "U+I",
+      "acceptance": "أعد فتح الحافظة بعد مرور مدة وإعادة التشغيل؛ لا تحذف عناصر بسبب الزمن تلقائيًا.",
+      "component": "ClipboardStore / UI",
+      "architecture_scope": "سعة وحفظ وبحث وتصنيف"
+    },
+    {
+      "id": "CLIP-003",
+      "requirement": "تثبيت النصوص المهمة",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "ثبّت عنصرًا ثم احذف غير المثبت؛ يبقى المثبت ويمكن إلغاء تثبيته.",
+      "component": "ClipboardStore / UI",
+      "architecture_scope": "سعة وحفظ وبحث وتصنيف"
+    },
+    {
+      "id": "CLIP-004",
+      "requirement": "البحث داخل الحافظة",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "U+I",
+      "acceptance": "ابحث بجزء عربي وآخر إنجليزي؛ تظهر النتائج المطابقة ويختفي غير المطابق.",
+      "component": "ClipboardStore / UI",
+      "architecture_scope": "سعة وحفظ وبحث وتصنيف"
+    },
+    {
+      "id": "CLIP-005",
+      "requirement": "تعديل النصوص المحفوظة",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "U+I",
+      "acceptance": "عدّل عنصرًا محفوظًا؛ يعرض النص المعدل ويلصق دون بقايا قديمة.",
+      "component": "ClipboardStore / UI",
+      "architecture_scope": "سعة وحفظ وبحث وتصنيف"
+    },
+    {
+      "id": "CLIP-006",
+      "requirement": "تصنيف النصوص داخل مجلدات",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "أنشئ مجلدًا وانقل عناصر إليه؛ يظهر التصنيف ويستمر بعد إعادة التشغيل.",
+      "component": "ClipboardStore / UI",
+      "architecture_scope": "سعة وحفظ وبحث وتصنيف"
+    },
+    {
+      "id": "CLIP-007",
+      "requirement": "إنشاء قوالب نصية جاهزة",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "أنشئ قالبًا واستدعه؛ يدرج النص المحدد دون تعديل غير مطلوب.",
+      "component": "ClipboardStore",
+      "architecture_scope": "قوالب وأنواع وإزالة تكرار"
+    },
+    {
+      "id": "CLIP-008",
+      "requirement": "نسخ وحفظ النصوص الطويلة",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "U+I",
+      "acceptance": "احفظ نصًا طويلًا (100 ألف حرف ضمن قدرة النظام)؛ يتطابق المحتوى بعد الاسترجاع.",
+      "component": "ClipboardStore",
+      "architecture_scope": "قوالب وأنواع وإزالة تكرار"
+    },
+    {
+      "id": "CLIP-009",
+      "requirement": "دعم النصوص متعددة اللغات",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "U+I",
+      "acceptance": "احفظ نصًا عربيًا/إنجليزيًا مختلطًا؛ يحافظ على Unicode والترتيب المنطقي.",
+      "component": "ClipboardStore",
+      "architecture_scope": "قوالب وأنواع وإزالة تكرار"
+    },
+    {
+      "id": "CLIP-010",
+      "requirement": "دعم حفظ الأكواد البرمجية",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "U+I",
+      "acceptance": "احفظ كودًا متعدد الأسطر؛ تبقى المسافات والأسطر والرموز حرفيًا.",
+      "component": "ClipboardStore",
+      "architecture_scope": "قوالب وأنواع وإزالة تكرار"
+    },
+    {
+      "id": "CLIP-011",
+      "requirement": "حفظ الروابط وتصنيفها",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "U+I",
+      "acceptance": "احفظ رابطًا؛ يظهر ضمن فئة الروابط مع بقاء العنوان الأصلي.",
+      "component": "ClipboardStore",
+      "architecture_scope": "قوالب وأنواع وإزالة تكرار"
+    },
+    {
+      "id": "CLIP-012",
+      "requirement": "إزالة العناصر المكررة",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "U+I",
+      "acceptance": "انسخ النص نفسه مرتين؛ لا يتكرر العنصر، وتبقى حالة التثبيت حسب السياسة.",
+      "component": "ClipboardStore",
+      "architecture_scope": "قوالب وأنواع وإزالة تكرار"
+    },
+    {
+      "id": "CLIP-013",
+      "requirement": "استيراد وتصدير الحافظة",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "صدّر بيانات اختبار واستوردها؛ تتطابق العناصر والأنواع والتثبيت دون تكرار.",
+      "component": "Backup / SyncAdapter",
+      "architecture_scope": "نقل واستعادة"
+    },
+    {
+      "id": "CLIP-014",
+      "requirement": "نسخ احتياطي مشفر للحافظة",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "أنشئ نسخة احتياطية؛ لا يظهر النص الصريح في الملف، ويرفض الاسترداد بمفتاح خاطئ.",
+      "component": "Backup / SyncAdapter",
+      "architecture_scope": "نقل واستعادة"
+    },
+    {
+      "id": "CLIP-015",
+      "requirement": "استعادة الحافظة بعد إعادة تثبيت التطبيق من النسخة الاحتياطية",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "أعد تثبيت التطبيق على بيئة اختبار؛ استعد نسخة مشفرة بمفتاح الاسترداد، وتطابق العناصر.",
+      "component": "Backup / SyncAdapter",
+      "architecture_scope": "نقل واستعادة"
+    },
+    {
+      "id": "CLIP-016",
+      "requirement": "مزامنة الحافظة عبر الإنترنت",
+      "default": "مفعّل",
+      "task": "P05-T051",
+      "verification_types": "I",
+      "acceptance": "هيئ المزامنة بموافقة على جهازين؛ تتزامن الحافظة مشفرة وتعالج الحذف والتعارض.",
+      "component": "Backup / SyncAdapter",
+      "architecture_scope": "نقل واستعادة"
+    },
+    {
+      "id": "CLIP-017",
+      "requirement": "قفل الحافظة بالبصمة أو رمز المرور",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "هيئ قفلًا ثم افتح الحافظة؛ يرفض الوصول بلا اعتماد ويقبل بصمة/رمز صالحًا حسب الجهاز.",
+      "component": "Clipboard UI / PrivacyGate",
+      "architecture_scope": "قفل وتحكم ومشاركة"
+    },
+    {
+      "id": "CLIP-018",
+      "requirement": "حذف جميع النصوص غير المثبتة بضغطة واحدة",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "U+I",
+      "acceptance": "امسح غير المثبت دفعة واحدة؛ يختفي غير المثبت فقط، ويبقى المثبت.",
+      "component": "Clipboard UI / PrivacyGate",
+      "architecture_scope": "قفل وتحكم ومشاركة"
+    },
+    {
+      "id": "CLIP-019",
+      "requirement": "عرض تاريخ ووقت نسخ النص",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "U+I",
+      "acceptance": "انسخ عنصرًا في وقت معروف؛ يظهر طابع الوقت الصحيح وفق المنطقة الزمنية.",
+      "component": "Clipboard UI / PrivacyGate",
+      "architecture_scope": "قفل وتحكم ومشاركة"
+    },
+    {
+      "id": "CLIP-020",
+      "requirement": "ترتيب العناصر حسب التاريخ أو الاستخدام",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "U+I",
+      "acceptance": "غيّر ترتيب العرض بين التاريخ والاستخدام؛ تطابق النتائج قاعدة الفرز المعلنة.",
+      "component": "Clipboard UI / PrivacyGate",
+      "architecture_scope": "قفل وتحكم ومشاركة"
+    },
+    {
+      "id": "CLIP-021",
+      "requirement": "مشاركة النصوص المحفوظة",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "شارك عنصرًا محددًا عبر Android؛ يصل محتواه إلى وجهة اختارها المستخدم فقط.",
+      "component": "Clipboard UI / PrivacyGate",
+      "architecture_scope": "قفل وتحكم ومشاركة"
+    },
+    {
+      "id": "CLIP-022",
+      "requirement": "معالجة النص المحفوظ بالذكاء الاصطناعي",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "اختر نصًا غير حساس للتصحيح؛ تظهر معاينة قابلة للتراجع، والسحابة لا تعمل بلا إذن.",
+      "component": "LanguagePipeline / ClipboardStore",
+      "architecture_scope": "AI وحماية وصور وتحديد"
+    },
+    {
+      "id": "CLIP-023",
+      "requirement": "حماية الحافظة من حفظ كلمات المرور والرموز السرية عند إمكانية اكتشافها",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "انسخ سرًا موسومًا حساسًا ورمز تحقق اختباريًا؛ يرفض التخزين عند اكتشافهما ولا يدعي كشف كل الأسرار.",
+      "component": "LanguagePipeline / ClipboardStore",
+      "architecture_scope": "AI وحماية وصور وتحديد"
+    },
+    {
+      "id": "CLIP-024",
+      "requirement": "دعم حفظ الصور المنسوخة عند سماح النظام",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "انسخ صورة عبر واجهة Android المدعومة؛ يسترجعها بصورة صحيحة أو يوضح قيد النظام دون التفاف.",
+      "component": "LanguagePipeline / ClipboardStore",
+      "architecture_scope": "AI وحماية وصور وتحديد"
+    },
+    {
+      "id": "CLIP-025",
+      "requirement": "دعم تحديد عناصر متعددة ونسخها وحذفها",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "حدد عدة عناصر وانسخها أو احذفها؛ تتأثر العناصر المحددة فقط.",
+      "component": "LanguagePipeline / ClipboardStore",
+      "architecture_scope": "AI وحماية وصور وتحديد"
+    },
+    {
+      "id": "UI-001",
+      "requirement": "المحافظة على جميع تخطيطات HeliBoard الأصلية",
+      "default": "مفعّل",
+      "task": "P01-T011",
+      "verification_types": "I+D",
+      "acceptance": "قارن قائمة التخطيطات الأصلية بالنسخة الجديدة؛ كلها قابلة للاختيار وتعمل دون انحدار.",
+      "component": "HeliBoard Themes / Layout",
+      "architecture_scope": "مظهر وتخطيط"
+    },
+    {
+      "id": "UI-002",
+      "requirement": "دعم الوضع الفاتح والداكن التلقائي",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "بدّل وضع النظام بين فاتح وداكن؛ يتغير المظهر تلقائيًا مع نص مقروء.",
+      "component": "HeliBoard Themes / Layout",
+      "architecture_scope": "مظهر وتخطيط"
+    },
+    {
+      "id": "UI-003",
+      "requirement": "تخصيص ألوان لوحة المفاتيح",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "غيّر الألوان واحفظها؛ يستمر الاختيار بعد إعادة الفتح مع تباين مقبول.",
+      "component": "HeliBoard Themes / Layout",
+      "architecture_scope": "مظهر وتخطيط"
+    },
+    {
+      "id": "UI-004",
+      "requirement": "اختيار صورة خلفية من الهاتف",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "اختر صورة بواسطة منتقي النظام؛ تظهر خلفية دون صلاحية ملفات واسعة غير لازمة.",
+      "component": "HeliBoard Themes / Layout",
+      "architecture_scope": "مظهر وتخطيط"
+    },
+    {
+      "id": "UI-005",
+      "requirement": "التحكم في حجم الخط",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "غيّر حجم الخط؛ يتغير النص دون قص المفاتيح أو تسميات الأدوات.",
+      "component": "HeliBoard Themes / Layout",
+      "architecture_scope": "مظهر وتخطيط"
+    },
+    {
+      "id": "UI-006",
+      "requirement": "التحكم في ارتفاع لوحة المفاتيح وعرضها",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "عدّل الارتفاع والعرض في الوضع المدعوم؛ لا يغطي حقل الكتابة دون داعٍ.",
+      "component": "HeliBoard Themes / Layout",
+      "architecture_scope": "مظهر وتخطيط"
+    },
+    {
+      "id": "UI-007",
+      "requirement": "التحكم في حجم المفاتيح والمسافات بينها",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "غيّر حجم المفاتيح والمسافات؛ تتطابق مناطق اللمس مع العرض.",
+      "component": "HeliBoard Themes / Layout",
+      "architecture_scope": "مظهر وتخطيط"
+    },
+    {
+      "id": "UI-008",
+      "requirement": "تخصيص شكل المفاتيح وحوافها",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "عدّل الشكل والحواف؛ يظهر الشكل المختار دون خلل في اللمس.",
+      "component": "HeliBoard Themes / Layout",
+      "architecture_scope": "مظهر وتخطيط"
+    },
+    {
+      "id": "UI-009",
+      "requirement": "صف أرقام دائم",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "على تخطيط أساسي جديد يظهر صف الأرقام افتراضيًا؛ يمكن إخفاؤه وإظهاره.",
+      "component": "Suggestions / Toolbar",
+      "architecture_scope": "أرقام واقتراحات"
+    },
+    {
+      "id": "UI-010",
+      "requirement": "شريط اقتراحات يعرض 10 كلمات",
+      "default": "مفعّل",
+      "task": "P03-T034",
+      "verification_types": "I+D",
+      "acceptance": "في سياق يوفر 10 مرشحات يعرض 10 افتراضيًا (تمرير/صفوف) دون قص أو تكرار.",
+      "component": "Suggestions / Toolbar",
+      "architecture_scope": "أرقام واقتراحات"
+    },
+    {
+      "id": "UI-011",
+      "requirement": "تخصيص عدد الاقتراحات من 3 إلى 10",
+      "default": "مفعّل",
+      "task": "P03-T034",
+      "verification_types": "I",
+      "acceptance": "اختبر 3 و5 و10؛ عدد المرشحات المعروضة يطابق الإعداد عند توفرها.",
+      "component": "Suggestions / Toolbar",
+      "architecture_scope": "أرقام واقتراحات"
+    },
+    {
+      "id": "UI-012",
+      "requirement": "تخصيص شريط الأدوات العلوي",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "أضف واحذف وأعد ترتيب الأدوات؛ يستمر الترتيب بعد إعادة الفتح.",
+      "component": "Suggestions / Toolbar",
+      "architecture_scope": "أرقام واقتراحات"
+    },
+    {
+      "id": "UI-013",
+      "requirement": "إضافة أزرار Ctrl وAlt وShift",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "اختبر Ctrl وAlt وShift على محرر داعم؛ تنتقل أحداث المفاتيح الصحيحة.",
+      "component": "EditorBridge / Toolbar",
+      "architecture_scope": "مفاتيح وتحرير"
+    },
+    {
+      "id": "UI-014",
+      "requirement": "إضافة أزرار Esc وTab وDelete",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "اختبر Esc وTab وDelete في تطبيق داعم؛ تنفذ الوظيفة المعنية دون إرسال حرف خاطئ.",
+      "component": "EditorBridge / Toolbar",
+      "architecture_scope": "مفاتيح وتحرير"
+    },
+    {
+      "id": "UI-015",
+      "requirement": "إضافة أزرار النسخ والقص واللصق",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "حدد نصًا ونفذ نسخًا وقصًا ولصقًا؛ يتطابق النص وتؤثر العملية في التحديد فقط.",
+      "component": "EditorBridge / Toolbar",
+      "architecture_scope": "مفاتيح وتحرير"
+    },
+    {
+      "id": "UI-016",
+      "requirement": "إضافة زر تحديد الكل",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "اضغط تحديد الكل في محرر داعم؛ يحدد كامل الحقل لا نصوص تطبيقات أخرى.",
+      "component": "EditorBridge / Toolbar",
+      "architecture_scope": "مفاتيح وتحرير"
+    },
+    {
+      "id": "UI-017",
+      "requirement": "إضافة أزرار التراجع والإعادة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "حرر نصًا ثم تراجع وأعد؛ تستعاد الحالات الصحيحة ضمن نطاق المحرر المدعوم.",
+      "component": "EditorBridge / Toolbar",
+      "architecture_scope": "مفاتيح وتحرير"
+    },
+    {
+      "id": "UI-018",
+      "requirement": "إضافة أسهم التحكم بالمؤشر",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "اختبر الأسهم في نص RTL/LTR؛ يتحرك المؤشر دون فقد النص.",
+      "component": "EditorBridge / Toolbar",
+      "architecture_scope": "مفاتيح وتحرير"
+    },
+    {
+      "id": "UI-019",
+      "requirement": "إضافة لوحة رموز خاصة بالمبرمجين",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "اكتب رموزًا مثل {} و[] و|؛ تدرج حرفيًا من لوحة المبرمجين.",
+      "component": "HeliBoard Layouts",
+      "architecture_scope": "رموز وتشكيل وسحب"
+    },
+    {
+      "id": "UI-020",
+      "requirement": "إضافة لوحة للرموز الرياضية والعلمية",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "اكتب ∑ و√ و≤ من اللوحة العلمية؛ تدرج رموز Unicode الصحيحة.",
+      "component": "HeliBoard Layouts",
+      "architecture_scope": "رموز وتشكيل وسحب"
+    },
+    {
+      "id": "UI-021",
+      "requirement": "إضافة لوحة للتشكيل العربي",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "أدخل فتحة وضمة وتنوينًا فوق حرف؛ يحفظ التشكيل دون استبدال الحرف.",
+      "component": "HeliBoard Layouts",
+      "architecture_scope": "رموز وتشكيل وسحب"
+    },
+    {
+      "id": "UI-022",
+      "requirement": "دعم الرموز التعبيرية Emoji",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "اختر Emoji مفردًا ومركبًا؛ يدرج التسلسل الصحيح دون تلف.",
+      "component": "HeliBoard Layouts",
+      "architecture_scope": "رموز وتشكيل وسحب"
+    },
+    {
+      "id": "UI-023",
+      "requirement": "دعم الكتابة بالسحب عند توفر المحرك",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "مع محرك سحب مرخص ومتوافق، اسحب على حروف كلمة مرجعية؛ تظهر كلمة قابلة للتصحيح؛ بدونه يوضح القيد.",
+      "component": "HeliBoard Layouts",
+      "architecture_scope": "رموز وتشكيل وسحب"
+    },
+    {
+      "id": "UI-024",
+      "requirement": "دعم الكتابة بيد واحدة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "اختر وضع اليد الواحدة يمينًا ويسارًا؛ تتحول المحاذاة ويمكن الرجوع للوضع الكامل.",
+      "component": "HeliBoard UI / Voice UI",
+      "architecture_scope": "أوضاع ومفاتيح وميكروفون"
+    },
+    {
+      "id": "UI-025",
+      "requirement": "دعم لوحة المفاتيح العائمة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "فعّل الوضع العائم وحركه ضمن حدود الشاشة؛ لا تتعطل الكتابة أو إغلاقه.",
+      "component": "HeliBoard UI / Voice UI",
+      "architecture_scope": "أوضاع ومفاتيح وميكروفون"
+    },
+    {
+      "id": "UI-026",
+      "requirement": "دعم تقسيم لوحة المفاتيح للشاشات الكبيرة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "على شاشة كبيرة فعّل التخطيط المقسم؛ يصل كل مفتاح إلى الإدخال الصحيح.",
+      "component": "HeliBoard UI / Voice UI",
+      "architecture_scope": "أوضاع ومفاتيح وميكروفون"
+    },
+    {
+      "id": "UI-027",
+      "requirement": "تخصيص وظائف الضغط المطول",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "غيّر وظيفة الضغط المطول لمفتاح؛ تظهر الوظيفة المختارة دون تعارض مع الضغط القصير.",
+      "component": "HeliBoard UI / Voice UI",
+      "architecture_scope": "أوضاع ومفاتيح وميكروفون"
+    },
+    {
+      "id": "UI-028",
+      "requirement": "تخصيص موضع زر الميكروفون",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "انقل زر الميكروفون إلى موضع مدعوم؛ يبدأ الجلسة فقط عند التفاعل المصرح.",
+      "component": "HeliBoard UI / Voice UI",
+      "architecture_scope": "أوضاع ومفاتيح وميكروفون"
+    },
+    {
+      "id": "UI-029",
+      "requirement": "التحكم في قوة الاهتزاز",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "غيّر مستوى الاهتزاز؛ يقاس التغير أو يتبع قيد الجهاز والنظام.",
+      "component": "Settings / Layout",
+      "architecture_scope": "تخصيص واستعادة ولغات"
+    },
+    {
+      "id": "UI-030",
+      "requirement": "التحكم في صوت ضغط المفاتيح",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "غيّر مستوى صوت المفاتيح؛ يطبق الضبط ويحترم الوضع الصامت وسياسة النظام.",
+      "component": "Settings / Layout",
+      "architecture_scope": "تخصيص واستعادة ولغات"
+    },
+    {
+      "id": "UI-031",
+      "requirement": "إخفاء شريط الأدوات عند عدم الحاجة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "أخف شريط الأدوات ثم استعده؛ تبقى لوحة المفاتيح قابلة للاستخدام.",
+      "component": "Settings / Layout",
+      "architecture_scope": "تخصيص واستعادة ولغات"
+    },
+    {
+      "id": "UI-032",
+      "requirement": "إنشاء تخطيطات مخصصة للمفاتيح",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "أنشئ تخطيطًا مخصصًا واحفظه؛ تتطابق الرموز والمواضع بعد إعادة التحميل.",
+      "component": "Settings / Layout",
+      "architecture_scope": "تخصيص واستعادة ولغات"
+    },
+    {
+      "id": "UI-033",
+      "requirement": "حفظ وتصدير إعدادات التصميم",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "صدّر إعدادات تصميم واستوردها؛ تتطابق القيم المدعومة بعد إعادة فتح التطبيق.",
+      "component": "Settings / Layout",
+      "architecture_scope": "تخصيص واستعادة ولغات"
+    },
+    {
+      "id": "UI-034",
+      "requirement": "استعادة التصميم الافتراضي",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "غيّر عدة قيم ثم استعد الافتراضي؛ تعود قيم تصميم HeliBoard المعتمدة.",
+      "component": "Settings / Layout",
+      "architecture_scope": "تخصيص واستعادة ولغات"
+    },
+    {
+      "id": "UI-035",
+      "requirement": "التبديل السريع بين اللغات",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "بدّل العربية والإنجليزية أثناء الكتابة؛ يتغير التخطيط والقاموس دون فقد النص.",
+      "component": "Settings / Layout",
+      "architecture_scope": "تخصيص واستعادة ولغات"
+    },
+    {
+      "id": "UI-036",
+      "requirement": "تخصيص حجم وموقع شريط الاقتراحات",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I+D",
+      "acceptance": "غيّر حجم وموقع الاقتراحات؛ يظل الوصول إليها والكتابة ممكنين دون تداخل.",
+      "component": "Settings / Layout",
+      "architecture_scope": "تخصيص واستعادة ولغات"
+    },
+    {
+      "id": "CMD-001",
+      "requirement": "حذف آخر حرف",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "على «أبج» نفذ حذف آخر حرف؛ يصبح «أب» مع احترام حدود Unicode.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تحرير النص"
+    },
+    {
+      "id": "CMD-002",
+      "requirement": "حذف آخر كلمة",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "على «أنا هنا» احذف آخر كلمة؛ يبقى «أنا» دون حذف كلمة أخرى.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تحرير النص"
+    },
+    {
+      "id": "CMD-003",
+      "requirement": "حذف آخر جملة",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "على «جملة أولى. جملة ثانية.» احذف الأخيرة؛ تبقى الأولى.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تحرير النص"
+    },
+    {
+      "id": "CMD-004",
+      "requirement": "حذف النص المحدد",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "حدد جزءًا من النص وأمر بحذفه؛ يزال التحديد فقط.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تحرير النص"
+    },
+    {
+      "id": "CMD-005",
+      "requirement": "مسح النص بالكامل",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر واضح بمسح الحقل؛ يفرغ دون تأكيد حسب الإعداد، مع تراجع مؤقت غير حساس.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تحرير النص"
+    },
+    {
+      "id": "CMD-006",
+      "requirement": "تحديد النص بالكامل",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بتحديد الكل؛ يحدد كامل النص المتاح في الحقل المدعوم فقط.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تحرير النص"
+    },
+    {
+      "id": "CMD-007",
+      "requirement": "نسخ النص",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "حدد نصًا وأمر بالنسخ؛ يتطابق محتوى الحافظة غير الحساس ولا يتغير الحقل.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تحرير النص"
+    },
+    {
+      "id": "CMD-008",
+      "requirement": "قص النص",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بالقص لنص محدد؛ ينتقل المحتوى غير الحساس للحافظة ويحذف من الحقل.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تحرير النص"
+    },
+    {
+      "id": "CMD-009",
+      "requirement": "لصق النص",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر باللصق؛ يدرج النص المسموح في موضع المؤشر مرة واحدة.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تحرير النص"
+    },
+    {
+      "id": "CMD-010",
+      "requirement": "التراجع عن آخر تعديل",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "بعد تعديل معروف انطق تراجع؛ تعود الحالة السابقة دون عبور الحقول.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تحرير النص"
+    },
+    {
+      "id": "CMD-011",
+      "requirement": "إعادة آخر تعديل",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "بعد التراجع انطق إعادة؛ تعود حالة التعديل في المحرر المدعوم.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تحرير النص"
+    },
+    {
+      "id": "CMD-012",
+      "requirement": "استبدال كلمة بكلمة أخرى",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر باستبدال «أحمد» بـ«علي» ضمن نص؛ يتغير الموضع المحدد فقط.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تحرير النص"
+    },
+    {
+      "id": "CMD-013",
+      "requirement": "البحث عن كلمة داخل النص",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بالبحث عن كلمة موجودة وغير موجودة؛ يحدد المطابقة أو يوضح عدم العثور.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تحرير النص"
+    },
+    {
+      "id": "CMD-014",
+      "requirement": "تحريك المؤشر بالصوت",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بتحريك المؤشر يمينًا/يسارًا؛ يتغير الموضع بحسب اتجاه النص دون حذف.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تحرير النص"
+    },
+    {
+      "id": "CMD-015",
+      "requirement": "إنشاء سطر جديد",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بسطر جديد؛ يدرج فاصل سطر في محرر متعدد الأسطر.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تنسيق وأرقام"
+    },
+    {
+      "id": "CMD-016",
+      "requirement": "إنشاء فقرة جديدة",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بفقرة جديدة؛ يدرج فاصل فقرة أو سطرين بحسب دعم المحرر.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تنسيق وأرقام"
+    },
+    {
+      "id": "CMD-017",
+      "requirement": "إضافة علامات الترقيم بالأوامر الصوتية",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بعلامة استفهام وفاصلة؛ تدرج العلامة لا اسمها في وضع الأوامر.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تنسيق وأرقام"
+    },
+    {
+      "id": "CMD-018",
+      "requirement": "إنشاء قائمة مرقمة",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بإنشاء قائمة مرقمة؛ تظهر العناصر بترقيم متسلسل دون اختلاق عناصر.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تنسيق وأرقام"
+    },
+    {
+      "id": "CMD-019",
+      "requirement": "إنشاء قائمة نقطية",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بقائمة نقطية؛ تظهر العناصر بعلامات نقطية دون فقد النص.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تنسيق وأرقام"
+    },
+    {
+      "id": "CMD-020",
+      "requirement": "كتابة الأرقام بالأرقام بدلًا من الحروف",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بكتابة «خمسة وعشرين» رقميًا؛ يظهر 25 أو ٢٥ وفق تفضيل الأرقام.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تنسيق وأرقام"
+    },
+    {
+      "id": "CMD-021",
+      "requirement": "التحويل بين الأرقام العربية والإنجليزية",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بتحويل «123» إلى «١٢٣» والعكس؛ تبقى القيمة العددية نفسها.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تنسيق وأرقام"
+    },
+    {
+      "id": "CMD-022",
+      "requirement": "دعم تنسيق النص عند سماح التطبيق المستقبل",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "في محرر يدعم التنسيق يطبق النمط المطلوب؛ في غير المدعوم يبقى النص سليمًا.",
+      "component": "CommandRouter / EditorBridge",
+      "architecture_scope": "تنسيق وأرقام"
+    },
+    {
+      "id": "CMD-023",
+      "requirement": "تصحيح النص إملائيًا",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I+Q",
+      "acceptance": "أمر بتصحيح نص به همزات خاطئة؛ ينتج التصحيح المرجعي مع ثبات المعنى.",
+      "component": "CommandRouter / NLP adapter",
+      "architecture_scope": "لغة وترجمة واستعادة"
+    },
+    {
+      "id": "CMD-024",
+      "requirement": "تصحيح النص نحويًا",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I+Q",
+      "acceptance": "أمر بتصحيح خطأ نحوي؛ يطابق المعنى والمراجعة البشرية ولا يغير الأرقام.",
+      "component": "CommandRouter / NLP adapter",
+      "architecture_scope": "لغة وترجمة واستعادة"
+    },
+    {
+      "id": "CMD-025",
+      "requirement": "تحويل النص إلى الفصحى",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I+Q",
+      "acceptance": "أمر بتحويل جملة يمنية للفصحى؛ تنتج صياغة مكافئة دون إضافة معلومات.",
+      "component": "CommandRouter / NLP adapter",
+      "architecture_scope": "لغة وترجمة واستعادة"
+    },
+    {
+      "id": "CMD-026",
+      "requirement": "إعادة صياغة النص",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I+Q",
+      "acceptance": "أمر بإعادة صياغة نص؛ يتحسن الأسلوب مع حفظ الحقائق والنفي والأسماء.",
+      "component": "CommandRouter / NLP adapter",
+      "architecture_scope": "لغة وترجمة واستعادة"
+    },
+    {
+      "id": "CMD-027",
+      "requirement": "اختصار النص",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I+Q",
+      "acceptance": "أمر باختصار نص؛ يحفظ الفكرة والحقائق الأساسية دون اختلاق.",
+      "component": "CommandRouter / NLP adapter",
+      "architecture_scope": "لغة وترجمة واستعادة"
+    },
+    {
+      "id": "CMD-028",
+      "requirement": "توسيع النص دون اختلاق معلومات",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I+Q",
+      "acceptance": "أمر بتوسيع نص؛ يزيد التفصيل اللغوي دون حقائق جديدة غير مسندة.",
+      "component": "CommandRouter / NLP adapter",
+      "architecture_scope": "لغة وترجمة واستعادة"
+    },
+    {
+      "id": "CMD-029",
+      "requirement": "تحويل النص إلى أسلوب رسمي",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I+Q",
+      "acceptance": "أمر بجعل رسالة رسمية؛ يحافظ على الطلب والأشخاص والمبالغ.",
+      "component": "CommandRouter / NLP adapter",
+      "architecture_scope": "لغة وترجمة واستعادة"
+    },
+    {
+      "id": "CMD-030",
+      "requirement": "تحويل النص إلى أسلوب ودي",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I+Q",
+      "acceptance": "أمر بجعل رسالة ودية؛ تتغير النبرة لا المقصود.",
+      "component": "CommandRouter / NLP adapter",
+      "architecture_scope": "لغة وترجمة واستعادة"
+    },
+    {
+      "id": "CMD-031",
+      "requirement": "ترجمة النص إلى الإنجليزية",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I+Q",
+      "acceptance": "أمر بترجمة جملة عربية للإنجليزية؛ تحافظ الترجمة على المعنى والأرقام.",
+      "component": "CommandRouter / NLP adapter",
+      "architecture_scope": "لغة وترجمة واستعادة"
+    },
+    {
+      "id": "CMD-032",
+      "requirement": "ترجمة النص إلى العربية",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I+Q",
+      "acceptance": "أمر بترجمة جملة إنجليزية للعربية؛ تحافظ على المصطلحات والنفي.",
+      "component": "CommandRouter / NLP adapter",
+      "architecture_scope": "لغة وترجمة واستعادة"
+    },
+    {
+      "id": "CMD-033",
+      "requirement": "إضافة التشكيل الكامل",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I+Q",
+      "acceptance": "أمر بتشكيل نص؛ يوافق المرجع المعتمد دون تغيير حروفه.",
+      "component": "CommandRouter / NLP adapter",
+      "architecture_scope": "لغة وترجمة واستعادة"
+    },
+    {
+      "id": "CMD-034",
+      "requirement": "إزالة التشكيل",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I+Q",
+      "acceptance": "أمر بإزالة التشكيل؛ تزال العلامات فقط دون حذف الهمزة أو الحروف.",
+      "component": "CommandRouter / NLP adapter",
+      "architecture_scope": "لغة وترجمة واستعادة"
+    },
+    {
+      "id": "CMD-035",
+      "requirement": "استعادة النص الأصلي قبل المعالجة",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "بعد معالجة نص غير حساس، أمر باستعادة الأصل؛ يعود النص الحرفي قبل المعالجة.",
+      "component": "CommandRouter / NLP adapter",
+      "architecture_scope": "لغة وترجمة واستعادة"
+    },
+    {
+      "id": "CMD-036",
+      "requirement": "بدء الإملاء الصوتي ضمن جلسة مصرح بها",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "داخل جلسة مصرح بها يبدأ الإملاء بالأمر؛ خارجها لا يبدأ الميكروفون ذاتيًا.",
+      "component": "CommandRouter / SessionController",
+      "architecture_scope": "تحكم وإعدادات ولغات"
+    },
+    {
+      "id": "CMD-037",
+      "requirement": "إيقاف الإملاء الصوتي",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بإيقاف الإملاء؛ ينهي الجلسة ويحرر الميكروفون.",
+      "component": "CommandRouter / SessionController",
+      "architecture_scope": "تحكم وإعدادات ولغات"
+    },
+    {
+      "id": "CMD-038",
+      "requirement": "إيقاف التسجيل مؤقتًا واستئنافه",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بإيقاف مؤقت واستئناف؛ لا يسجل أثناء الوقف ويعود بموافقة وتفاعل مناسبين.",
+      "component": "CommandRouter / SessionController",
+      "architecture_scope": "تحكم وإعدادات ولغات"
+    },
+    {
+      "id": "CMD-039",
+      "requirement": "إلغاء التسجيل",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بإلغاء التسجيل؛ يزيل المسودة ولا يثبت النص الجديد.",
+      "component": "CommandRouter / SessionController",
+      "architecture_scope": "تحكم وإعدادات ولغات"
+    },
+    {
+      "id": "CMD-040",
+      "requirement": "التبديل بين العربية والإنجليزية",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بتبديل اللغة؛ تتغير لغة الإملاء/التخطيط المحددة دون فقد النص.",
+      "component": "CommandRouter / SessionController",
+      "architecture_scope": "تحكم وإعدادات ولغات"
+    },
+    {
+      "id": "CMD-041",
+      "requirement": "التبديل بين المحرك المحلي والسحابي",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بتبديل المحرك؛ يستخدم مزودًا مهيأ ومصرحًا أو يبقى محليًا مع بيان السبب.",
+      "component": "CommandRouter / SessionController",
+      "architecture_scope": "تحكم وإعدادات ولغات"
+    },
+    {
+      "id": "CMD-042",
+      "requirement": "تغيير وضع الكتابة الصوتية",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بتغيير وضع الإملاء؛ يتغير الوضع وتستمر حدود الجلسة دون تكرار.",
+      "component": "CommandRouter / SessionController",
+      "architecture_scope": "تحكم وإعدادات ولغات"
+    },
+    {
+      "id": "CMD-043",
+      "requirement": "فتح الحافظة",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بفتح الحافظة؛ تظهر الواجهة مع تطبيق القفل وسياسة الخصوصية.",
+      "component": "CommandRouter / SessionController",
+      "architecture_scope": "تحكم وإعدادات ولغات"
+    },
+    {
+      "id": "CMD-044",
+      "requirement": "إظهار وإخفاء صف الأرقام",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أمر بإخفاء ثم إظهار صف الأرقام؛ تتغير الواجهة وتحفظ القيمة.",
+      "component": "CommandRouter / SessionController",
+      "architecture_scope": "تحكم وإعدادات ولغات"
+    },
+    {
+      "id": "CMD-045",
+      "requirement": "إضافة أوامر صوتية مخصصة",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I",
+      "acceptance": "أضف أمرًا مخصصًا لوظيفة مسموحة؛ ينفذها ولا يتجاوز قائمة القدرات أو الأذونات.",
+      "component": "CommandRouter / SessionController",
+      "architecture_scope": "تحكم وإعدادات ولغات"
+    },
+    {
+      "id": "CMD-046",
+      "requirement": "فهم الأوامر باللهجة اليمنية",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I+Q",
+      "acceptance": "اختبر أوامر يمنية واضحة ومقابلات كلام عادي؛ ينفذ الصحيح ويرفض الالتباس.",
+      "component": "CommandRouter / SessionController",
+      "architecture_scope": "تحكم وإعدادات ولغات"
+    },
+    {
+      "id": "CMD-047",
+      "requirement": "فهم الأوامر باللغة العربية الفصحى",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I+Q",
+      "acceptance": "اختبر أوامر فصحى وصيغ نفي واقتباس؛ لا ينفذ الأمر المذكور ككلام عادي.",
+      "component": "CommandRouter / SessionController",
+      "architecture_scope": "تحكم وإعدادات ولغات"
+    },
+    {
+      "id": "CMD-048",
+      "requirement": "فهم الأوامر باللغة الإنجليزية",
+      "default": "مفعّل",
+      "task": "P04-T043",
+      "verification_types": "U+I+Q",
+      "acceptance": "اختبر أوامر إنجليزية مثل delete last word؛ ينفذ المقصود في وضع الأوامر فقط.",
+      "component": "CommandRouter / SessionController",
+      "architecture_scope": "تحكم وإعدادات ولغات"
+    },
+    {
+      "id": "SEC-001",
+      "requirement": "تشفير الحافظة والبيانات الشخصية",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "احفظ عنصرًا اصطناعيًا وافحص قاعدة البيانات والملفات المؤقتة؛ لا يظهر نصه الصريح خارج الذاكرة اللازمة.",
+      "component": "PrivacyGate / SecureStore",
+      "architecture_scope": "تشفير ومفاتيح وحذف"
+    },
+    {
+      "id": "SEC-002",
+      "requirement": "تشفير القاموس الشخصي",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "I",
+      "acceptance": "احفظ كلمة شخصية وافحص التخزين؛ لا تظهر نصًا صريحًا ويستعيدها التطبيق المصرح فقط.",
+      "component": "PrivacyGate / SecureStore",
+      "architecture_scope": "تشفير ومفاتيح وحذف"
+    },
+    {
+      "id": "SEC-003",
+      "requirement": "استخدام Android Keystore لحماية مفاتيح التشفير",
+      "default": "مفعّل",
+      "task": "P01-T012",
+      "verification_types": "I+D",
+      "acceptance": "تحقق من توليد مفاتيح محلية عبر Keystore؛ لا تصدير للمفتاح غير القابل للاستخراج ولا تضمين في Git.",
+      "component": "PrivacyGate / SecureStore",
+      "architecture_scope": "تشفير ومفاتيح وحذف"
+    },
+    {
+      "id": "SEC-004",
+      "requirement": "حماية مفاتيح API الخاصة بالمحركات السحابية",
+      "default": "مفعّل",
+      "task": "P02-T024",
+      "verification_types": "I",
+      "acceptance": "هيئ مفتاح API اصطناعيًا؛ لا يظهر في التفضيلات الصريحة أو السجلات أو النسخ أو واجهة غير محمية.",
+      "component": "PrivacyGate / SecureStore",
+      "architecture_scope": "تشفير ومفاتيح وحذف"
+    },
+    {
+      "id": "SEC-005",
+      "requirement": "قفل الحافظة بالبصمة أو رمز المرور",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I+D",
+      "acceptance": "بعد تهيئة قفل الحافظة، جرّب اعتمادًا خاطئًا وصحيحًا؛ يمنع الأول ويفتح الثاني.",
+      "component": "PrivacyGate / SecureStore",
+      "architecture_scope": "تشفير ومفاتيح وحذف"
+    },
+    {
+      "id": "SEC-006",
+      "requirement": "قفل إعدادات الخصوصية اختياريًا",
+      "default": "مفعّل",
+      "task": "P05-T052",
+      "verification_types": "I",
+      "acceptance": "فعّل قفل إعدادات الخصوصية؛ لا يسمح بالتغيير دون اعتماد صالح، مع مسار استعادة آمن.",
+      "component": "PrivacyGate / SecureStore",
+      "architecture_scope": "تشفير ومفاتيح وحذف"
+    },
+    {
+      "id": "SEC-007",
+      "requirement": "تشفير النسخ الاحتياطية",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "أنشئ نسخة احتياطية وفكها بالمفتاح الصحيح؛ يرفض المفتاح الخاطئ أو الملف المعدل.",
+      "component": "PrivacyGate / SecureStore",
+      "architecture_scope": "تشفير ومفاتيح وحذف"
+    },
+    {
+      "id": "SEC-008",
+      "requirement": "حذف جميع البيانات الشخصية عند طلب المستخدم",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "اطلب حذف البيانات؛ تزال البيانات الشخصية المحلية ومفاتيحها والنسخ الخاضعة للتحكم، ويوضح نطاق النسخ الخارجية.",
+      "component": "PrivacyGate / SecureStore",
+      "architecture_scope": "تشفير ومفاتيح وحذف"
+    },
+    {
+      "id": "SEC-009",
+      "requirement": "إظهار مؤشر واضح عند تسجيل الصوت",
+      "default": "مفعّل",
+      "task": "P02-T021",
+      "verification_types": "I+D",
+      "acceptance": "ابدأ تسجيلًا؛ يظهر مؤشر طوال استخدام الميكروفون ويختفي عند تحريره.",
+      "component": "PrivacyGate / SessionController",
+      "architecture_scope": "خصوصية الصوت"
+    },
+    {
+      "id": "SEC-010",
+      "requirement": "إيقاف الميكروفون عند انتهاء جلسة الإملاء",
+      "default": "مفعّل",
+      "task": "P02-T021",
+      "verification_types": "I+D",
+      "acceptance": "أنه الجلسة؛ لا يبقى AudioRecord أو stream نشطًا.",
+      "component": "PrivacyGate / SessionController",
+      "architecture_scope": "خصوصية الصوت"
+    },
+    {
+      "id": "SEC-011",
+      "requirement": "حذف التسجيل الصوتي بعد معالجته",
+      "default": "مفعّل",
+      "task": "P02-T021",
+      "verification_types": "I",
+      "acceptance": "بعد المعالجة افحص الملفات المؤقتة؛ لا تسجيل متبقٍ افتراضيًا، بما في ذلك مسار الخطأ.",
+      "component": "PrivacyGate / SessionController",
+      "architecture_scope": "خصوصية الصوت"
+    },
+    {
+      "id": "SEC-012",
+      "requirement": "عدم حفظ التسجيلات الصوتية افتراضيًا",
+      "default": "مفعّل",
+      "task": "P02-T021",
+      "verification_types": "I",
+      "acceptance": "في تثبيت جديد سجل صوتًا؛ لا ملف تسجيل دائم ولا نسخة احتياطية صوتية.",
+      "component": "PrivacyGate / SessionController",
+      "architecture_scope": "خصوصية الصوت"
+    },
+    {
+      "id": "SEC-013",
+      "requirement": "إيقاف التسجيل عند قفل الهاتف",
+      "default": "مفعّل",
+      "task": "P02-T021",
+      "verification_types": "I+D",
+      "acceptance": "اقفل الشاشة أثناء التسجيل؛ يتوقف التقاط الصوت ولا يستأنف خفيًا.",
+      "component": "PrivacyGate / SessionController",
+      "architecture_scope": "خصوصية الصوت"
+    },
+    {
+      "id": "SEC-014",
+      "requirement": "معالجة الصوت محليًا عند عدم توفر خدمة سحابية مصرح بها",
+      "default": "مفعّل",
+      "task": "P02-T021",
+      "verification_types": "I",
+      "acceptance": "أزل موافقة السحابة أو عطّل الشبكة؛ ينفذ محليًا عند توفر نموذج أو يعرض سبب عدم الإمكان.",
+      "component": "PrivacyGate / SessionController",
+      "architecture_scope": "خصوصية الصوت"
+    },
+    {
+      "id": "SEC-015",
+      "requirement": "منع تسجيل الصوت في الخلفية دون علم المستخدم",
+      "default": "مفعّل",
+      "task": "P02-T021",
+      "verification_types": "I+D",
+      "acceptance": "انتقل إلى الخلفية أو حقل حساس؛ لا يستمر التسجيل الخفي أو يبدأ دون إذن.",
+      "component": "PrivacyGate / SessionController",
+      "architecture_scope": "خصوصية الصوت"
+    },
+    {
+      "id": "SEC-016",
+      "requirement": "تشفير الاتصالات باستخدام HTTPS/TLS",
+      "default": "مفعّل",
+      "task": "P02-T024",
+      "verification_types": "I",
+      "acceptance": "اختبر HTTPS صالحًا وشهادة غير موثوقة واتصالًا غير مشفر؛ يقبل الصالح ويرفض البقية.",
+      "component": "NetworkPolicy / SyncAdapter",
+      "architecture_scope": "اتصال ومزامنة وسجل"
+    },
+    {
+      "id": "SEC-017",
+      "requirement": "المزامنة المشفرة للقواميس",
+      "default": "مفعّل",
+      "task": "P05-T051",
+      "verification_types": "I",
+      "acceptance": "زامن قاموسًا بعد الموافقة؛ لا نص صريح على خادم الاختبار ويستعيده الطرف المصرح فقط.",
+      "component": "NetworkPolicy / SyncAdapter",
+      "architecture_scope": "اتصال ومزامنة وسجل"
+    },
+    {
+      "id": "SEC-018",
+      "requirement": "المزامنة المشفرة للحافظة",
+      "default": "مفعّل",
+      "task": "P05-T051",
+      "verification_types": "I",
+      "acceptance": "زامن حافظة بعد الموافقة؛ تشفير طرفي وسلامة البيانات ورفض العبث مثبتة.",
+      "component": "NetworkPolicy / SyncAdapter",
+      "architecture_scope": "اتصال ومزامنة وسجل"
+    },
+    {
+      "id": "SEC-019",
+      "requirement": "عرض الخدمات السحابية المتصلة",
+      "default": "مفعّل",
+      "task": "P02-T024",
+      "verification_types": "I",
+      "acceptance": "اعرض المزودين المهيئين؛ تطابق القائمة الحالة الفعلية دون كشف أسرار.",
+      "component": "NetworkPolicy / SyncAdapter",
+      "architecture_scope": "اتصال ومزامنة وسجل"
+    },
+    {
+      "id": "SEC-020",
+      "requirement": "إمكانية إلغاء اتصال أي خدمة سحابية",
+      "default": "مفعّل",
+      "task": "P02-T024",
+      "verification_types": "I",
+      "acceptance": "ألغ اتصال مزود؛ تتوقف الطلبات والمزامنة اللاحقة وتزال بيانات اعتماده المحلية وفق السياسة.",
+      "component": "NetworkPolicy / SyncAdapter",
+      "architecture_scope": "اتصال ومزامنة وسجل"
+    },
+    {
+      "id": "SEC-021",
+      "requirement": "إمكانية تعطيل الإنترنت من داخل التطبيق",
+      "default": "مفعّل",
+      "task": "P02-T024",
+      "verification_types": "I",
+      "acceptance": "عطّل الإنترنت من التطبيق؛ لا طلبات صوت/مزامنة/تنزيل لاحقة، وتبقى الوظائف المحلية.",
+      "component": "NetworkPolicy / SyncAdapter",
+      "architecture_scope": "اتصال ومزامنة وسجل"
+    },
+    {
+      "id": "SEC-022",
+      "requirement": "عرض سجل استخدام المحركات السحابية دون حفظ محتوى النصوص",
+      "default": "مفعّل",
+      "task": "P02-T024",
+      "verification_types": "I",
+      "acceptance": "نفذ طلبًا سحابيًا مصرحًا؛ يسجل الوقت والمزود والحالة فقط دون صوت أو نص أو مفتاح.",
+      "component": "NetworkPolicy / SyncAdapter",
+      "architecture_scope": "اتصال ومزامنة وسجل"
+    },
+    {
+      "id": "SEC-023",
+      "requirement": "إرسال تقارير الأعطال بعد موافقة المستخدم",
+      "default": "معطّل",
+      "task": "P05-T052",
+      "verification_types": "I",
+      "acceptance": "افتراضيًا لا تقارير أعطال خارجة؛ بعد موافقة يرسل تقريرًا منقحًا، وسحبها يوقف الإرسال.",
+      "component": "NetworkPolicy / SyncAdapter",
+      "architecture_scope": "اتصال ومزامنة وسجل"
+    },
+    {
+      "id": "SEC-024",
+      "requirement": "جمع إحصائيات الاستخدام الاختيارية",
+      "default": "معطّل",
+      "task": "P05-T052",
+      "verification_types": "I",
+      "acceptance": "افتراضيًا لا إحصاء خارجي؛ بعد موافقة يرسل إحصاءات غير حساسة فقط، وسحبها يوقفها.",
+      "component": "NetworkPolicy / SyncAdapter",
+      "architecture_scope": "اتصال ومزامنة وسجل"
+    },
+    {
+      "id": "SEC-025",
+      "requirement": "وضع التصفح الخفي Incognito",
+      "default": "مفعّل",
+      "task": "P01-T012",
+      "verification_types": "I",
+      "acceptance": "فعّل Incognito ثم اكتب؛ لا تعلم أو حفظ أو مزامنة أو إرسال مرتبط بالجلسة.",
+      "component": "PrivacyGate / Settings",
+      "architecture_scope": "خصوصية وتحكم وسلامة"
+    },
+    {
+      "id": "SEC-026",
+      "requirement": "تفعيل الوضع الخاص تلقائيًا في الحقول الحساسة",
+      "default": "مفعّل",
+      "task": "P01-T012",
+      "verification_types": "I",
+      "acceptance": "ركز على حقل كلمة مرور/OTP معروف؛ يطبق الوضع الخاص تلقائيًا ولا يسجل السر.",
+      "component": "PrivacyGate / Settings",
+      "architecture_scope": "خصوصية وتحكم وسلامة"
+    },
+    {
+      "id": "SEC-027",
+      "requirement": "إدارة الأذونات من داخل الإعدادات",
+      "default": "مفعّل",
+      "task": "P01-T012",
+      "verification_types": "I+D",
+      "acceptance": "ارفض إذن الميكروفون ثم امنحه من إعدادات النظام؛ يوضح الحالة دون تجاوز ويعمل بعد الإذن.",
+      "component": "PrivacyGate / Settings",
+      "architecture_scope": "خصوصية وتحكم وسلامة"
+    },
+    {
+      "id": "SEC-028",
+      "requirement": "تصدير البيانات الشخصية عند الطلب",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "اطلب تصدير بيانات الاختبار؛ يطابق النطاق المختار ولا يحتوي مفاتيح أو أسرارًا.",
+      "component": "PrivacyGate / Settings",
+      "architecture_scope": "خصوصية وتحكم وسلامة"
+    },
+    {
+      "id": "SEC-029",
+      "requirement": "حذف سجل التعلم الشخصي",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "I",
+      "acceptance": "احذف سجل التعلم؛ تختفي الكلمات المتعلمة ولا تعود من نسخة أو مزامنة قديمة تلقائيًا.",
+      "component": "PrivacyGate / Settings",
+      "architecture_scope": "خصوصية وتحكم وسلامة"
+    },
+    {
+      "id": "SEC-030",
+      "requirement": "تعطيل التعلم الشخصي في تطبيقات يحددها المستخدم",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "I",
+      "acceptance": "استثن تطبيقًا من التعلم؛ لا تُحفظ كلماته، بينما يستمر التعلم في تطبيق عادي.",
+      "component": "PrivacyGate / Settings",
+      "architecture_scope": "خصوصية وتحكم وسلامة"
+    },
+    {
+      "id": "SEC-031",
+      "requirement": "التحقق من سلامة ملفات النماذج والتحديثات",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I",
+      "acceptance": "عبث بملف نموذج/تحديث؛ يرفض غير المطابق للتحقق الموثوق وتوقيع التحديث عند انطباقه.",
+      "component": "PrivacyGate / Settings",
+      "architecture_scope": "خصوصية وتحكم وسلامة"
+    },
+    {
+      "id": "SEC-032",
+      "requirement": "عدم تضمين إعلانات أو أدوات تتبع تجارية",
+      "default": "مفعّل",
+      "task": "P01-T012",
+      "verification_types": "I",
+      "acceptance": "راجع الاعتماديات والـManifest وحركة الشبكة؛ لا SDK إعلانات أو تتبع تجاري أو طلبات غير معلنة.",
+      "component": "PrivacyGate / Settings",
+      "architecture_scope": "خصوصية وتحكم وسلامة"
+    },
+    {
+      "id": "PERF-001",
+      "requirement": "تسريع فتح لوحة المفاتيح",
+      "default": "مفعّل",
+      "task": "P01-T013",
+      "verification_types": "D+P",
+      "acceptance": "قِس 30 فتحًا دافئًا؛ هدف p95 أقل من 300ms على جهاز مرجعي مناسب، مع مقارنة الأصل.",
+      "component": "IME / TaskScheduler",
+      "architecture_scope": "سرعة وواجهة"
+    },
+    {
+      "id": "PERF-002",
+      "requirement": "تحسين سرعة الاستجابة لضغط المفاتيح",
+      "default": "مفعّل",
+      "task": "P01-T013",
+      "verification_types": "D+P",
+      "acceptance": "قِس 100 ضغطة؛ هدف p95 أقل من 50ms إلى تحديث النص، دون فقد ضغطات.",
+      "component": "IME / TaskScheduler",
+      "architecture_scope": "سرعة وواجهة"
+    },
+    {
+      "id": "PERF-003",
+      "requirement": "تسريع عرض الاقتراحات",
+      "default": "مفعّل",
+      "task": "P01-T013",
+      "verification_types": "D+P",
+      "acceptance": "قِس 100 تحديث اقتراحات؛ هدف p95 أقل من 100ms في عينة مرجعية.",
+      "component": "IME / TaskScheduler",
+      "architecture_scope": "سرعة وواجهة"
+    },
+    {
+      "id": "PERF-004",
+      "requirement": "تحميل المكونات عند الحاجة Lazy Loading",
+      "default": "مفعّل",
+      "task": "P01-T013",
+      "verification_types": "I+P",
+      "acceptance": "افتح الكيبورد بلا صوت؛ لا يحمل نموذجًا أو مكونًا ثقيلًا غير مطلوب حتى استخدامه.",
+      "component": "IME / TaskScheduler",
+      "architecture_scope": "سرعة وواجهة"
+    },
+    {
+      "id": "PERF-005",
+      "requirement": "تنفيذ العمليات الثقيلة خارج مسار الواجهة",
+      "default": "مفعّل",
+      "task": "P01-T013",
+      "verification_types": "I+P",
+      "acceptance": "راقب main thread أثناء تنزيل/استدلال/بحث؛ لا I/O أو معالجة ثقيلة معطلة للواجهة.",
+      "component": "IME / TaskScheduler",
+      "architecture_scope": "سرعة وواجهة"
+    },
+    {
+      "id": "PERF-006",
+      "requirement": "تشغيل محركات الذكاء الاصطناعي في مهام منفصلة",
+      "default": "مفعّل",
+      "task": "P01-T013",
+      "verification_types": "I+P",
+      "acceptance": "شغّل الاستدلال والكتابة معًا؛ لا يعيق المحرك مسار الواجهة وتلغى المهمة عند إلغاء الجلسة.",
+      "component": "IME / TaskScheduler",
+      "architecture_scope": "سرعة وواجهة"
+    },
+    {
+      "id": "PERF-007",
+      "requirement": "تسريع البحث في القواميس والحافظة",
+      "default": "مفعّل",
+      "task": "P03-T033",
+      "verification_types": "D+P",
+      "acceptance": "ابحث في قاموس وحافظة كبيرين؛ قارن p95 بخط الأساس ولا يتجمد UI؛ وثق حجم العينة.",
+      "component": "IME / TaskScheduler",
+      "architecture_scope": "سرعة وواجهة"
+    },
+    {
+      "id": "PERF-008",
+      "requirement": "منع تجمد واجهة لوحة المفاتيح",
+      "default": "مفعّل",
+      "task": "P01-T013",
+      "verification_types": "D+P",
+      "acceptance": "نفذ ضغطًا متكررًا أثناء معالجة الصوت؛ لا ANR أو تجمد، ولا فقد إدخال.",
+      "component": "IME / TaskScheduler",
+      "architecture_scope": "سرعة وواجهة"
+    },
+    {
+      "id": "PERF-009",
+      "requirement": "التحكم التلقائي في عدد Threads",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I+P",
+      "acceptance": "حاك أجهزة بأنوية مختلفة؛ عدد Threads يلتزم حدود السياسة ويتغير تحت الحمل.",
+      "component": "ResourceGovernor / JNI",
+      "architecture_scope": "معالج وذاكرة"
+    },
+    {
+      "id": "PERF-010",
+      "requirement": "استخدام تسريع ARM NEON عند توفره",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "D+P",
+      "acceptance": "على ARM NEON مدعوم تحقق من اختيار backend الصحيح ومطابقة الناتج؛ وإلا CPU آمن.",
+      "component": "ResourceGovernor / JNI",
+      "architecture_scope": "معالج وذاكرة"
+    },
+    {
+      "id": "PERF-011",
+      "requirement": "استخدام تسريع GPU عند توفر دعم مستقر",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "D+P",
+      "acceptance": "جرّب GPU مستقرًا وقارن CPU؛ لا اعتماد إذا فشل التوافق أو الاستقرار؛ الرجوع يعمل.",
+      "component": "ResourceGovernor / JNI",
+      "architecture_scope": "معالج وذاكرة"
+    },
+    {
+      "id": "PERF-012",
+      "requirement": "تحرير الذاكرة غير المستخدمة تلقائيًا",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "D+P",
+      "acceptance": "بعد انتهاء جلسة/مهلة أو ضغط RAM تتحرر الذاكرة القابلة للتحرير ويقاس الأثر.",
+      "component": "ResourceGovernor / JNI",
+      "architecture_scope": "معالج وذاكرة"
+    },
+    {
+      "id": "PERF-013",
+      "requirement": "إدارة الذاكرة وفق قدرات الهاتف",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "D+P",
+      "acceptance": "على أجهزة بذاكرة مختلفة تختار حدودًا آمنة ولا تسبب OOM في السيناريو المرجعي.",
+      "component": "ResourceGovernor / JNI",
+      "architecture_scope": "معالج وذاكرة"
+    },
+    {
+      "id": "PERF-014",
+      "requirement": "استخدام النماذج المضغوطة Quantized Models",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "D+P",
+      "acceptance": "حمّل نموذجًا مكممًا موثوقًا؛ قارن الدقة والذاكرة والسرعة بالمرجع قبل اعتماده.",
+      "component": "ResourceGovernor / JNI",
+      "architecture_scope": "معالج وذاكرة"
+    },
+    {
+      "id": "PERF-015",
+      "requirement": "إيقاف العمليات غير الضرورية",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I+P",
+      "acceptance": "أنه الجلسة؛ تتوقف المهام غير اللازمة ولا تبقى أعمال دورية غير مصرح بها.",
+      "component": "ResourceGovernor / JNI",
+      "architecture_scope": "معالج وذاكرة"
+    },
+    {
+      "id": "PERF-016",
+      "requirement": "التكيف مع انخفاض الذاكرة المتاحة",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I+P",
+      "acceptance": "حاك onTrimMemory؛ يخفف الحمل ويحرر caches دون انهيار أو فقد النص المؤكد.",
+      "component": "ResourceGovernor / JNI",
+      "architecture_scope": "معالج وذاكرة"
+    },
+    {
+      "id": "PERF-017",
+      "requirement": "عدم تحميل جميع النماذج في الذاكرة في الوقت نفسه",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I+P",
+      "acceptance": "بدّل بين نماذج صوتية؛ لا تبقى جميعها مقيمة في الذاكرة، وتُحرر السابقة بأمان.",
+      "component": "ResourceGovernor / JNI",
+      "architecture_scope": "معالج وذاكرة"
+    },
+    {
+      "id": "PERF-018",
+      "requirement": "منع تسرب الذاكرة Memory Leaks",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "D+P",
+      "acceptance": "كرر 30 دورة فتح/إغلاق وإملاء؛ لا نمو مستمر غير مبرر في الذاكرة أو موارد الصوت.",
+      "component": "ResourceGovernor / JNI",
+      "architecture_scope": "معالج وذاكرة"
+    },
+    {
+      "id": "PERF-019",
+      "requirement": "تقليل استهلاك البطارية أثناء الخمول",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "D+P",
+      "acceptance": "قِس خمولًا لمدة 30 دقيقة مقابل HeliBoard في ظروف ثابتة؛ لا نشاط صوت/شبكة غير مبرر.",
+      "component": "ResourceGovernor",
+      "architecture_scope": "بطارية وحرارة"
+    },
+    {
+      "id": "PERF-020",
+      "requirement": "إيقاف المحرك الصوتي عند عدم الاستخدام",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I+P",
+      "acceptance": "أنه استخدام الصوت؛ يتوقف الاستدلال والتسجيل، ولو بقي cache مؤقتًا وفق السياسة.",
+      "component": "ResourceGovernor",
+      "architecture_scope": "بطارية وحرارة"
+    },
+    {
+      "id": "PERF-021",
+      "requirement": "التكيف مع ارتفاع حرارة المعالج",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "D+P",
+      "acceptance": "حاك ارتفاع الحرارة ثم انخفاضها؛ يخفض الحمل ويعود تدريجيًا دون فقد النص.",
+      "component": "ResourceGovernor",
+      "architecture_scope": "بطارية وحرارة"
+    },
+    {
+      "id": "PERF-022",
+      "requirement": "خفض استهلاك المعالج عند انخفاض البطارية",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "D+P",
+      "acceptance": "حاك انخفاض البطارية؛ يقل الحمل تلقائيًا وفق الإعداد دون إرسال سحابي غير مصرح.",
+      "component": "ResourceGovernor",
+      "architecture_scope": "بطارية وحرارة"
+    },
+    {
+      "id": "PERF-023",
+      "requirement": "دعم وضع توفير الطاقة",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "D+P",
+      "acceptance": "فعّل توفير الطاقة؛ يتغير حدود Threads/التحميل وتبقى الكتابة الأساسية سليمة.",
+      "component": "ResourceGovernor",
+      "architecture_scope": "بطارية وحرارة"
+    },
+    {
+      "id": "PERF-024",
+      "requirement": "دعم وضع الأداء العالي",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "D+P",
+      "acceptance": "فعّل الأداء العالي؛ يزيد الموارد ضمن حدود الحرارة والذاكرة دون تجاوز الأمان.",
+      "component": "ResourceGovernor",
+      "architecture_scope": "بطارية وحرارة"
+    },
+    {
+      "id": "PERF-025",
+      "requirement": "التبديل التلقائي بين أوضاع الأداء",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "D+P",
+      "acceptance": "في Adaptive غيّر ظروف الطاقة والحرارة؛ ينتقل الوضع دون تذبذب مفرط أو فقد نص.",
+      "component": "ResourceGovernor",
+      "architecture_scope": "بطارية وحرارة"
+    },
+    {
+      "id": "PERF-026",
+      "requirement": "عدم إبقاء الهاتف مستيقظًا دون ضرورة",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "D+P",
+      "acceptance": "افحص wakelocks بعد انتهاء الجلسة؛ لا قفل مستمر غير ضروري.",
+      "component": "ResourceGovernor",
+      "architecture_scope": "بطارية وحرارة"
+    },
+    {
+      "id": "PERF-027",
+      "requirement": "عزل أعطال المحركات الصوتية عن لوحة المفاتيح",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "D+P",
+      "acceptance": "أحدث فشلًا في محرك native بمعزل الاختبار؛ تبقى IME قابلة للكتابة ويبلغ الفشل؛ فصل thread وحده لا يكفي.",
+      "component": "SessionController / Recovery",
+      "architecture_scope": "استقرار واستعادة"
+    },
+    {
+      "id": "PERF-028",
+      "requirement": "استعادة الإملاء عند حدوث خطأ قابل للاسترداد",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I+P",
+      "acceptance": "أحدث خطأ مؤقتًا؛ يستعيد الجلسة حيث يسمح النظام دون تكرار أو تسجيل خفي.",
+      "component": "SessionController / Recovery",
+      "architecture_scope": "استقرار واستعادة"
+    },
+    {
+      "id": "PERF-029",
+      "requirement": "منع فقدان النص عند تعطل المحرك",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I+P",
+      "acceptance": "أحدث انهيار المحرك بعد تثبيت نص؛ يبقى النص المؤكد وتستعاد المسودة الآمنة إن أمكن.",
+      "component": "SessionController / Recovery",
+      "architecture_scope": "استقرار واستعادة"
+    },
+    {
+      "id": "PERF-030",
+      "requirement": "العودة إلى المحرك المحلي عند فشل السحابي",
+      "default": "مفعّل",
+      "task": "P02-T024",
+      "verification_types": "I+P",
+      "acceptance": "أعد timeout للسحابة؛ يستخدم المحلي إن توفر دون مضاعفة النص.",
+      "component": "SessionController / Recovery",
+      "architecture_scope": "استقرار واستعادة"
+    },
+    {
+      "id": "PERF-031",
+      "requirement": "العودة إلى الكتابة التقليدية عند تعطل الإملاء",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I+P",
+      "acceptance": "عطّل المحرك الصوتي عمدًا؛ تعمل الكتابة التقليدية والقواميس دون انهيار.",
+      "component": "SessionController / Recovery",
+      "architecture_scope": "استقرار واستعادة"
+    },
+    {
+      "id": "PERF-032",
+      "requirement": "معالجة انقطاع الاتصال بالإنترنت",
+      "default": "مفعّل",
+      "task": "P02-T024",
+      "verification_types": "I+P",
+      "acceptance": "اقطع الإنترنت أثناء تنزيل أو إملاء سحابي؛ يظهر وضع آمن ويستأنف عند الإمكان.",
+      "component": "SessionController / Recovery",
+      "architecture_scope": "استقرار واستعادة"
+    },
+    {
+      "id": "PERF-033",
+      "requirement": "معالجة انقطاع الميكروفون",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I+P",
+      "acceptance": "اسحب إذن الميكروفون أو اجعله مشغولًا؛ يتوقف بأمان ويشرح الخطأ دون حلقة إعادة محاولة.",
+      "component": "SessionController / Recovery",
+      "architecture_scope": "استقرار واستعادة"
+    },
+    {
+      "id": "PERF-034",
+      "requirement": "معالجة امتلاء مساحة التخزين",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I+P",
+      "acceptance": "حاك امتلاء القرص؛ يرفض كتابة ناقصة ويحافظ على البيانات المثبتة ويعرض تنبيهًا.",
+      "component": "SessionController / Recovery",
+      "architecture_scope": "استقرار واستعادة"
+    },
+    {
+      "id": "PERF-035",
+      "requirement": "استعادة إعدادات التطبيق من النسخ الاحتياطية",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I+P",
+      "acceptance": "استعد إعدادات من نسخة موثوقة؛ تتطابق القيم ولا تستعاد الأسرار أو تفعّل سحابة دون إذن.",
+      "component": "SessionController / Recovery",
+      "architecture_scope": "استقرار واستعادة"
+    },
+    {
+      "id": "PERF-036",
+      "requirement": "اكتشاف ملفات النماذج التالفة",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "I+P",
+      "acceptance": "عدّل نموذجًا محليًا؛ يكتشف التلف قبل الاستخدام أو عند الفشل ويمنع التحميل.",
+      "component": "SessionController / Recovery",
+      "architecture_scope": "استقرار واستعادة"
+    },
+    {
+      "id": "PERF-037",
+      "requirement": "منع تنفيذ العمليات الثقيلة على نحو متكرر",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "I+P",
+      "acceptance": "أطلق طلبات متكررة للتنزيل أو الاستدلال؛ يمنع الازدواج ويطبق حدود الانتظار والإلغاء.",
+      "component": "SessionController / Recovery",
+      "architecture_scope": "استقرار واستعادة"
+    },
+    {
+      "id": "PERF-038",
+      "requirement": "إدارة حالات التعطل دون إعادة تشغيل الهاتف",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I+P",
+      "acceptance": "أحدث تعطلًا قابلًا للاستعادة؛ يعود التطبيق للعمل دون إعادة تشغيل الهاتف.",
+      "component": "SessionController / Recovery",
+      "architecture_scope": "استقرار واستعادة"
+    },
+    {
+      "id": "PERF-039",
+      "requirement": "دعم الأجهزة الضعيفة والمتوسطة والقوية",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "D+P",
+      "acceptance": "اختبر فئات أجهزة ضعيفة ومتوسطة وقوية؛ الكتابة تعمل، والنموذج متناسب أو القيد معلن.",
+      "component": "Build / Benchmark / Settings",
+      "architecture_scope": "توافق وتحسين"
+    },
+    {
+      "id": "PERF-040",
+      "requirement": "اختبار أداء الهاتف لاختيار النموذج المناسب",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "D+P",
+      "acceptance": "نفذ اختبار أداء محليًا قصيرًا؛ ينتج قياسًا مسجلًا ويؤثر في AUTO ضمن الحدود.",
+      "component": "Build / Benchmark / Settings",
+      "architecture_scope": "توافق وتحسين"
+    },
+    {
+      "id": "PERF-041",
+      "requirement": "توفير إعدادات أداء متقدمة",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "I+P",
+      "acceptance": "غيّر إعدادات الأداء المتقدمة؛ يطبقها ويحفظها ويرفض القيم غير الآمنة.",
+      "component": "Build / Benchmark / Settings",
+      "architecture_scope": "توافق وتحسين"
+    },
+    {
+      "id": "PERF-042",
+      "requirement": "عرض معلومات استهلاك الموارد داخل التطبيق",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "D+P",
+      "acceptance": "اعرض الذاكرة والموارد المتاحة للتطبيق؛ قارن بمقياس النظام ووسم التقديرات.",
+      "component": "Build / Benchmark / Settings",
+      "architecture_scope": "توافق وتحسين"
+    },
+    {
+      "id": "PERF-043",
+      "requirement": "تقليل حجم APK دون حذف الميزات المطلوبة",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "B",
+      "acceptance": "قارن APK بإعداد بناء مكافئ قبل التحسين وبعده؛ وفر الحجم دون فقد وظيفة أو ABI مطلوب.",
+      "component": "Build / Benchmark / Settings",
+      "architecture_scope": "توافق وتحسين"
+    },
+    {
+      "id": "PERF-044",
+      "requirement": "فصل ملفات النماذج عن APK",
+      "default": "مفعّل",
+      "task": "P02-T023",
+      "verification_types": "B",
+      "acceptance": "افحص APK والـmanifest؛ لا أوزان كبيرة مضمنة؛ تنزيل منفصل موثوق يعمل.",
+      "component": "Build / Benchmark / Settings",
+      "architecture_scope": "توافق وتحسين"
+    },
+    {
+      "id": "PERF-045",
+      "requirement": "ضغط الموارد غير المستخدمة عند البناء",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "B",
+      "acceptance": "افحص shrink/ضغط الموارد في Release؛ تزول الموارد غير المستخدمة فقط وتنجح اختبارات التخطيط.",
+      "component": "Build / Benchmark / Settings",
+      "architecture_scope": "توافق وتحسين"
+    },
+    {
+      "id": "PERF-046",
+      "requirement": "المحافظة على توافق Android المدعوم",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "D+P",
+      "acceptance": "اختبر API الأدنى المثبت وAndroid 12 وإصدارًا حديثًا وABI المعلن؛ لا عطل في التثبيت أو IME.",
+      "component": "Build / Benchmark / Settings",
+      "architecture_scope": "توافق وتحسين"
+    },
+    {
+      "id": "PERF-047",
+      "requirement": "اختبار الأداء والاستقرار قبل كل إصدار",
+      "default": "مفعّل",
+      "task": "P01-T013",
+      "verification_types": "B",
+      "acceptance": "قبل كل إصدار يوجد Run ناجح ونتائج أداء وانحدار مرتبطة بـCommit نفسه.",
+      "component": "Build / Benchmark / Settings",
+      "architecture_scope": "توافق وتحسين"
+    },
+    {
+      "id": "PERF-048",
+      "requirement": "إمكانية إعادة ضبط إعدادات الأداء",
+      "default": "مفعّل",
+      "task": "P01-T013",
+      "verification_types": "I+P",
+      "acceptance": "غيّر إعدادات الأداء ثم أعد الضبط؛ تعود Adaptive والقيم الافتراضية دون حذف البيانات الشخصية.",
+      "component": "Build / Benchmark / Settings",
+      "architecture_scope": "توافق وتحسين"
+    }
+  ],
+  "phases": [
+    {
+      "id": "P00",
+      "heading": "P00 | استعادة المصدر والبناء الأصلي",
+      "entry": "الإصدار: Baseline | شرط البدء: BLOCKED وفق آخر تقرير؛ تحقق من الحالة الحية قبل التنفيذ.",
+      "tasks": [
+        {
+          "id": "P00-T001",
+          "action": "استئناف النقل إلى Codespaces أو قناة Git مصادق عليها؛ استخدم الحزمة الأصلية. افحص SHA-256 وgit bundle verify وgit fsck --full.",
+          "ranges": "—",
+          "evidence": "مطابقة main والشجرة والوسم، ثم رفع ذري بلا force؛ تحقق من remote."
+        },
+        {
+          "id": "P00-T002",
+          "action": "افحص Workflow الموجود ونسخ JDK/SDK/NDK/Gradle المثبتة. شغّل البناء والاختبارات الأصلية دون تغيير الهوية.",
+          "ranges": "—",
+          "evidence": "CI ناجح، APK موقّع Debug، نتائج الاختبارات وArtifact محفوظة."
+        },
+        {
+          "id": "P00-T003",
+          "action": "ثبّت خط الأساس: قياس حجم APK واختبار فتح الكيبورد والكتابة العربية والإنجليزية على هاتف أو محاكي.",
+          "ranges": "—",
+          "evidence": "سجل Commit وRun وSHA-256 وقيود اختبار الجهاز."
+        }
+      ],
+      "gate": "لا تبدأ P01 حتى يثبت رفع المصدر والوسم المطابقان ونجاح البناء والاختبارات. إن تعذر اختبار هاتف فعلي، يسجل منفصلًا ولا يدّعى نجاحه."
+    },
+    {
+      "id": "P01",
+      "heading": "P01 | تأسيس ناطق وحماية المسار الأساسي",
+      "entry": "الإصدار: V0.1.0 | شرط البدء: P00 مقبولة.",
+      "tasks": [
+        {
+          "id": "P01-T011",
+          "action": "غيّر اسم التطبيق والأيقونة ومعرّف التطبيق إلى com.natiq.keyboard؛ راجع Manifest وauthorities وIME subtypes. حافظ على النواة والتخطيطات.",
+          "ranges": "UI:1",
+          "evidence": "تثبيت منفصل عن HeliBoard، تفعيل IME والكتابة بكل التخطيطات الأصلية."
+        },
+        {
+          "id": "P01-T012",
+          "action": "أضف PrivacyGate في نقاط الإدخال والتعلم والتخزين والشبكة؛ امنع الأسرار والسجلات الحساسة والتتبع. استخدم Keystore وسياسة إذن صريحة.",
+          "ranges": "SEC:3,25-27,32;DICT:21",
+          "evidence": "اختبارات حقول كلمات المرور والوضع الخفي والأذونات؛ لا تعلم أو إرسال أو تتبع."
+        },
+        {
+          "id": "P01-T013",
+          "action": "ثبّت مسار إعدادات بسيط وخط أساس للأداء؛ أبقِ واجهة HeliBoard مستقلة، ونفّذ العمليات الثقيلة خارج UI.",
+          "ranges": "PERF:1-6,8,47-48",
+          "evidence": "اختبار فتح وضغط واقتراحات؛ لا ANR؛ إعادة ضبط إعدادات الأداء؛ CI ناجح."
+        }
+      ],
+      "gate": "APK بهوية ناطق؛ لا تراجع في وظائف HeliBoard، ولا تخزين حساس أو اتصال غير مصرح به. قياسات الأداء الأولية موثقة."
+    },
+    {
+      "id": "P02",
+      "heading": "P02 | الإملاء الصوتي المحلي والهجين",
+      "entry": "الإصدار: V0.2.0 | شرط البدء: P01 مقبولة؛ مصدر Whisper.cpp صالح وملفات نماذج موثوقة.",
+      "tasks": [
+        {
+          "id": "P02-T021",
+          "action": "اربط Whisper.cpp/GGML عبر JNI/CMake؛ أعد استخدام مرجع Android المرخص. فعّل نموذجًا محليًا واحدًا وAudioRecord وإدراج النص النهائي.",
+          "ranges": "VOICE:2,9-10;MODEL:16;SEC:9-15",
+          "evidence": "نص عربي وإنجليزي ومختلط؛ إيقاف الميكروفون عند القفل أو انتهاء الجلسة؛ لا صوت محفوظ."
+        },
+        {
+          "id": "P02-T022",
+          "action": "أضف VAD وجلسات مباشرة ومستمرة، مسودة composing وتثبيت نهائي؛ إلغاء واسترداد ومنع تكرار المقاطع. الصمت Adaptive.",
+          "ranges": "VOICE:1,3-8,12-14;PERF:27-29,31,33,38",
+          "evidence": "صمت قصير وطويل؛ تبديل الحقل وإلغاء واسترداد؛ فشل native لا يسقط IME؛ تنبيهات معطلة افتراضيًا."
+        },
+        {
+          "id": "P02-T023",
+          "action": "مدير تنزيل النماذج: manifest المثبت، SHA-256، استئناف، حذف، AUTO ويدوي؛ إدارة RAM وThreads وتكميم وحرارة.",
+          "ranges": "MODEL:1-12,17-18;PERF:9-10,12-22,36,40,44;SEC:31",
+          "evidence": "رفض ملف تالف، منع بيانات الهاتف افتراضيًا، لا نموذجان صوتيان معًا؛ اختبار ذاكرة وRTF."
+        },
+        {
+          "id": "P02-T024",
+          "action": "واجهة مزود سحابي قابلة للاستبدال؛ اختيار مصرح، حماية API key، TLS، إلغاء، سجل دون محتوى، رجوع محلي.",
+          "ranges": "MODEL:13-15;SEC:4,16,19-22;PERF:30,32",
+          "evidence": "مزود فعلي اختياري أو اختبار موصل مع خادم اختبار؛ لا اعتماد نهائي دون اختبار مزود صالح؛ فشل الشبكة لا يكرر النص."
+        }
+      ],
+      "gate": "APK يعمل محليًا دون إنترنت بعد التنزيل، مع إملاء مباشر ونهائي، ومصفوفة اختبارات جلسات وخصوصية. السحابة مشروطة بالموافقة؛ لا تدّعِ جودة فصحى مكتملة قبل P03."
+    },
+    {
+      "id": "P03",
+      "heading": "P03 | المعالجة اللغوية والقواميس",
+      "entry": "الإصدار: V0.3.0 | شرط البدء: P02 مقبولة؛ واجهات النص والجلسات مستقرة.",
+      "tasks": [
+        {
+          "id": "P03-T031",
+          "action": "ابنِ طبقة قواعد وقاموس محلي لتصحيح الهمزات والتاء والألف والتنوين والترقيم والتكرار والحشو الاختياري.",
+          "ranges": "LANG:1-5,7-8",
+          "evidence": "عينات فصحى ويمنية؛ حماية الأسماء والأرقام والنفي والروابط؛ الأصل قابل للاستعادة."
+        },
+        {
+          "id": "P03-T032",
+          "action": "قيّم محرك NLP صغيرًا للغة العربية والنحو والفصحى والتشكيل؛ قارن القواعد بمرشح واحد من Qwen/AraT5 حسب المهمة. لا تدمج محركين بلا دليل.",
+          "ranges": "LANG:6,9-10",
+          "evidence": "مراجعة بشرية للمعنى؛ قياس WER/CER وF1 للترقيم قبل/بعد؛ اختيار موثق بالسرعة والذاكرة والترخيص."
+        },
+        {
+          "id": "P03-T033",
+          "action": "أعد استخدام القواميس الأصلية ثم أضف حزمًا مرخصة للهجات والمجالات؛ تعلم التصحيحات والأسماء محليًا وتكامل مع المحرك؛ تشفير القاموس.",
+          "ranges": "DICT:1-19;SEC:2,29-30;PERF:7",
+          "evidence": "اختبار المصطلحات والأسماء والتعديل والتصدير والاقتراحات والتعلم؛ عدم تعلم الحقول الحساسة."
+        },
+        {
+          "id": "P03-T034",
+          "action": "اضبط 10 اقتراحات افتراضيًا مع عرض مرن وتخصيص 3–10؛ اختبار عربي/إنجليزي ومقاطع مختلطة.",
+          "ranges": "UI:10-11",
+          "evidence": "عرض 10 اقتراحات فعلية عند توفرها، لا ازدحام أو بطء؛ احترام RTL."
+        }
+      ],
+      "gate": "APK يحقق المعالجة اللغوية المعتمدة أو يسجل البنود غير المحققة BLOCKED؛ لا ترحيل وظائف اللغة إلى Stable بلا قبول. تثبيت نتائج corpus والمقارنات."
+    },
+    {
+      "id": "P04",
+      "heading": "P04 | الحافظة والتخصيص والأوامر",
+      "entry": "الإصدار: V0.4.0 | شرط البدء: P03 مقبولة؛ PrivacyGate وطبقة اللغة جاهزان.",
+      "tasks": [
+        {
+          "id": "P04-T041",
+          "action": "وسّع الحافظة الأصلية: بحث وفهرس وتثبيت ومجلدات وقوالب وأنواع وإزالة تكرار؛ لا حد اصطناعي. شفر التخزين وأضف قفلًا ونسخًا احتياطيًا.",
+          "ranges": "CLIP:1-15,17-25;SEC:1,5,7-8,28;PERF:34-35",
+          "evidence": "حفظ وبحث وصور وفق Android، حذف واستعادة من نسخة مشفرة، امتلاء التخزين، منع الأسرار؛ قفل بعد تهيئة المستخدم."
+        },
+        {
+          "id": "P04-T042",
+          "action": "أعد استخدام Themes وLayouts وToolbar؛ أضف الناقص فقط من تخصيص وأدوات الكمبيوتر والرموز والأوضاع وتصدير الإعدادات.",
+          "ranges": "UI:2-9,12-36",
+          "evidence": "اختبار RTL/LTR، داكن/فاتح، تدوير، أحجام، أدوات وكتابة بالسحب عند توفر محرك مرخص؛ لا تراجع في IME."
+        },
+        {
+          "id": "P04-T043",
+          "action": "CommandRouter بطرق All: سياق، كلمة ناطق، زر. أوامر التحرير والتنسيق والذكاء والتحكم؛ أوامر مخصصة آمنة. تأكيد الحذف معطل؛ تراجع مؤقت غير حساس.",
+          "ranges": "CMD:1-48;VOICE:11",
+          "evidence": "اختبار كل أمر، اللغة واللهجة، كلام يشبه الأوامر، رفض الالتباس، عدم تنفيذ إجراء خارج صلاحيات IME."
+        }
+      ],
+      "gate": "APK كامل الوظائف المحلية المتقدمة؛ لا حفظ أسرار؛ الاختصارات والأوامر تختبر على التطبيقات المستقبلة المدعومة. مزامنة الحافظة والقواميس تُستكمل في P05."
+    },
+    {
+      "id": "P05",
+      "heading": "P05 | استكمال المزامنة والأمان وتحسين الأداء",
+      "entry": "الإصدار: V0.5.0 | شرط البدء: P04 مقبولة؛ التخزين المشفر والعقود مستقرة.",
+      "tasks": [
+        {
+          "id": "P05-T051",
+          "action": "أضف موصل مزامنة واحدًا اختياريًا (مثل WebDAV عند الملاءمة)، بتشفير طرفي وموافقة ومفاتيح استعادة وتعارضات وحذف.",
+          "ranges": "DICT:20;CLIP:16;SEC:17-18",
+          "evidence": "مزامنة جهازين، رفض مفتاح خاطئ، انقطاع وتعارض وحذف؛ لا إرسال قبل الموافقة."
+        },
+        {
+          "id": "P05-T052",
+          "action": "استكمل قفل إعدادات الخصوصية وتقارير الأعطال والإحصاء الاختياريين؛ تعطيلهما افتراضيًا. راجع التشفير والسجلات والأذونات عبر المشروع.",
+          "ranges": "SEC:6,23-24",
+          "evidence": "اختبار رفض/سحب الموافقة، حذف وتصدير، فحص عدم تسريب الأسرار في سجلات أو نسخ أو شبكة."
+        },
+        {
+          "id": "P05-T053",
+          "action": "اضبط ResourceGovernor وأوضاع البطارية والأداء Adaptive؛ GPU فقط بعد إثبات الاستقرار؛ ضغط APK والموارد وتوافق ABI/API.",
+          "ranges": "PERF:11,23-26,37,39,41-43,45-46",
+          "evidence": "قياس على أجهزة مختلفة؛ CPU fallback؛ اختبارات تحميل/تحرير وتكرار بدء الصوت؛ APK أصغر دون فقد وظائف."
+        }
+      ],
+      "gate": "لا توجد ثغرات مانعة أو فقد بيانات أو انهيار IME؛ تحقق المزامنة الاختيارية عمليًا؛ جميع المتطلبات مسندة ومختبرة قبل Beta، وما تعذر يبقى مانعًا أو يحتاج قرارًا صريحًا."
+    },
+    {
+      "id": "P06",
+      "heading": "P06 | Beta واختبارات القبول الشاملة",
+      "entry": "الإصدار: V0.9.0 | شرط البدء: P05 مقبولة؛ جميع المكونات متاحة للاختبار.",
+      "tasks": [
+        {
+          "id": "P06-T061",
+          "action": "اختبر 252 متطلبًا، الافتراضيات والحالات الحدية، والتركيبات المتداخلة بين الصوت واللغة والحافظة والأوامر.",
+          "ranges": "ALL:252",
+          "evidence": "سجل دليل لكل ID؛ لا FAIL أو BLOCKED في نطاق Beta المعلن دون توضيح وقرار."
+        },
+        {
+          "id": "P06-T062",
+          "action": "اختبر Android 12 ARM64 وجهازًا محدود الموارد وإصدارًا حديثًا؛ API الأدنى المدعوم عند الإمكان. نفّذ corpus عربي ويمني وإنجليزي ومختلط وقياسات أداء وبطارية.",
+          "ranges": "ALL:252",
+          "evidence": "تقارير أجهزة ونماذج ونسخ؛ مقارنة baseline؛ فحص عدم تسريب أسرار وتوافق التطبيقات."
+        },
+        {
+          "id": "P06-T063",
+          "action": "إصدار Beta موقّع؛ اختبار تثبيت وترقية واستعادة وrollback، وتثبيت نتائج CI وAPK وSHA-256 وملاحظات القيود.",
+          "ranges": "ALL:252",
+          "evidence": "APK Beta قابل للتثبيت؛ نتائج فعلية؛ قائمة عيوب مرتبة حسب خطورتها."
+        }
+      ],
+      "gate": "كل عيب مانع مغلق؛ القبول النهائي لجميع المتطلبات مثبت أو موثق كغير مكتمل، ولا يعلن الإصدار المستقر قبل حسمه."
+    },
+    {
+      "id": "P07",
+      "heading": "P07 | القبول النهائي والإصدار المستقر",
+      "entry": "الإصدار: V1.0.0 | شرط البدء: P06 مقبولة؛ لا عيوب مانعة ولا متطلبات غير محسومة.",
+      "tasks": [
+        {
+          "id": "P07-T071",
+          "action": "أعد اختبار الانحدار النهائي لكل الوظائف؛ تحقق من قيم الإعدادات والتشفير والترجمة والأوامر المحلية والسحابية المصرح بها.",
+          "ranges": "ALL:252",
+          "evidence": "252/252 PASS وفق معايير القبول أو تغيير نطاق صريح من المالك؛ لا إسقاط خفي."
+        },
+        {
+          "id": "P07-T072",
+          "action": "وقّع Release بمفتاح ثابت محفوظ آمنًا؛ apksigner وSHA-256 وترخيص GPL-3.0 وإشعارات المكتبات والمصدر المطابق وSBOM.",
+          "ranges": "ALL:252",
+          "evidence": "APK ووسم V1.0.0 وCommit مطابق ومصدر قابل للبناء؛ لا مفاتيح في Git."
+        },
+        {
+          "id": "P07-T073",
+          "action": "انشر إصدار GitHub Release وملاحظات التثبيت والنماذج والخصوصية، وتحقق من التنزيل والترقية على جهاز فعلي.",
+          "ranges": "ALL:252",
+          "evidence": "رابط إصدار وAPK ونتائج الاختبار؛ نسخة مستقرة قابلة للاستعادة."
+        }
+      ],
+      "gate": "V1.0.0 مقبول فقط بعد تحقق جميع المتطلبات والإصدار والتوقيع والترقية والأمان. ما لم يختبر يسجل NOT EXECUTED ولا يعد نجاحًا."
+    }
+  ],
+  "security_precedence": "DICT-021 is retained as approved; later mandatory privacy controls prohibit learning, storing and syncing sensitive fields. Cloud/sync enablement is availability only until explicit user consent and provider setup."
+}
