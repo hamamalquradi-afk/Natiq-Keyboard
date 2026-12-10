@@ -1,0 +1,4 @@
+<resources>
+    <string name="english_ime_name" translatable="false">ناطق | NATIQ</string>
+    <string name="spell_checker_service_name">NATIQ spell checker</string>
+</resources>

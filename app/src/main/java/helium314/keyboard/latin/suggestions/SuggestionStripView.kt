@@ -24,6 +24,12 @@ import android.view.View.OnLongClickListener
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
 import android.widget.ImageButton
+import android.widget.HorizontalScrollView
+import android.widget.FrameLayout
+import android.widget.PopupMenu
+import android.view.Gravity
+import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.LatinIME
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
@@ -123,6 +129,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val toolbarArrowIcon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
     private val defaultToolbarBackground: Drawable = toolbarExpandKey.background
     private val enabledToolKeyBackground = GradientDrawable()
+    private val natiqPreview = BuildConfig.BUILD_TYPE == "preview"
+    private var natiqScroll: HorizontalScrollView? = null
+    private var natiqMic: ImageButton? = null
+    private var natiqStatus: LinearLayout? = null
+    private var natiqStatusLabel: TextView? = null
+    private var natiqStop: TextView? = null
+    private var natiqRecording = false
+    private var natiqStatusSequence = 0
     private var direction = 1 // 1 if LTR, -1 if RTL
 
     private val toolbarKeyLayoutParams = LinearLayout.LayoutParams(
@@ -176,7 +190,148 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             toolbar.minimumWidth = toolbarContainer.width
         }
 
+        if (natiqPreview) installNatiqStrip()
         updateKeys()
+    }
+
+    private fun installNatiqStrip() {
+        val parent = suggestionsStrip.parent as LinearLayout
+        parent.layoutDirection = LAYOUT_DIRECTION_LTR
+        parent.layoutTransition = null
+        parent.removeView(suggestionsStrip)
+        val scroll = HorizontalScrollView(context).apply {
+            isFillViewport = true
+            isHorizontalScrollBarEnabled = false
+            addView(suggestionsStrip.apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            }, FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        }
+        // Reparent the original row; toolbar, candidate objects and callbacks remain shared.
+        natiqScroll = scroll
+        parent.addView(scroll, 2, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        toolbarContainer.layoutParams = LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+        parent.removeView(toolbarExpandKey)
+        parent.addView(toolbarExpandKey)
+        val microphone = createToolbarKey(context, ToolbarKey.VOICE)
+        microphone.layoutParams = LinearLayout.LayoutParams(42.dpToPx(resources), LayoutParams.MATCH_PARENT)
+        setupKey(microphone, Settings.getValues().mColors)
+        microphone.setOnLongClickListener {
+            var host: Context? = context
+            while (host is android.content.ContextWrapper && host !is LatinIME) {
+                val next = host.baseContext
+                if (host === next) break
+                host = next
+            }
+            (host as? LatinIME)?.openNatiqVoiceSettings()
+            true
+        }
+        parent.addView(microphone, 0)
+        natiqMic = microphone
+        val voiceLine = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = GONE
+        }
+        val label = TextView(context, null, R.attr.suggestionWordStyle).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.END
+            accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+            setTextColor(Settings.getValues().mColors.get(ColorType.KEY_TEXT))
+        }
+        val stop = TextView(context, null, R.attr.suggestionWordStyle).apply {
+            setText(R.string.natiq_voice_stop)
+            gravity = Gravity.CENTER
+            minWidth = 48.dpToPx(resources)
+            setTextColor(Settings.getValues().mColors.get(ColorType.KEY_TEXT))
+            setOnClickListener {
+                if (::listener.isInitialized) listener.onCodeInput(
+                    KeyCode.VOICE_INPUT, Constants.SUGGESTION_STRIP_COORDINATE,
+                    Constants.SUGGESTION_STRIP_COORDINATE, false
+                )
+            }
+        }
+        voiceLine.addView(label, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        voiceLine.addView(stop, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        parent.addView(voiceLine, 1, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        natiqStatus = voiceLine
+        natiqStatusLabel = label
+        natiqStop = stop
+        toolbarExpandKey.setOnLongClickListener {
+            if (!natiqRecording) showNatiqCandidateLimit()
+            true
+        }
+    }
+
+    private fun showNatiqCandidateLimit() {
+        val popup = PopupMenu(context, toolbarExpandKey)
+        listOf(10, 20, 50, 0).forEach { limit ->
+            popup.menu.add(0, limit + 1, 0,
+                if (limit == 0) resources.getString(R.string.natiq_candidates_auto) else
+                    resources.getString(R.string.natiq_candidates_count, limit))
+        }
+        popup.setOnMenuItemClickListener {
+            context.prefs().edit().putInt(NATIQ_CANDIDATE_LIMIT, it.itemId - 1).apply()
+            if (!isExternalSuggestionVisible) rebuildNatiqCandidates()
+            true
+        }
+        popup.show()
+    }
+
+    fun setNatiqVoiceStatus(active: Boolean, message: Int) {
+        if (!natiqPreview) return
+        val sequence = ++natiqStatusSequence
+        natiqRecording = active
+        natiqMic?.isActivated = active
+        natiqMic?.setColorFilter(if (active) 0xffc39dbb.toInt()
+            else Settings.getValues().mColors.get(ColorType.TOOL_BAR_KEY))
+        if (message != 0) natiqStatusLabel?.setText(message)
+        val showMessage = active || message != 0
+        natiqStatus?.isVisible = showMessage
+        natiqStop?.isVisible = active
+        if (showMessage) {
+            toolbarContainer.isVisible = false
+            pinnedKeys.isVisible = false
+            natiqScroll?.isVisible = false
+        } else {
+            setToolbarVisibility(false)
+        }
+        if (!active && message != 0) {
+            postDelayed({ if (sequence == natiqStatusSequence) setNatiqVoiceStatus(false, 0) }, 1800)
+        }
+    }
+
+    private fun rebuildNatiqCandidates() {
+        suggestionsStrip.removeAllViews()
+        val cap = natiqCandidateLimit(context.prefs().getInt(NATIQ_CANDIDATE_LIMIT, 0), SuggestedWords.MAX_SUGGESTIONS)
+        val unique = hashSetOf<String>()
+        val pad = 12.dpToPx(resources)
+        val colors = Settings.getValues().mColors
+        var visible = 0
+        for (i in 0 until suggestedWords.size()) {
+            if (visible >= cap || visible >= wordViews.size) break
+            val label = suggestedWords.getLabel(i)
+            if (label.isEmpty() || !unique.add(label.toString())) continue
+            val word = wordViews[visible++]
+            word.text = label
+            word.contentDescription = label
+            word.tag = i
+            word.isSingleLine = true
+            word.setPadding(pad, 0, pad, 0)
+            word.gravity = Gravity.CENTER
+            word.setTextColor(colors.get(if (suggestedWords.mWillAutoCorrect &&
+                i == SuggestedWords.INDEX_OF_AUTO_CORRECTION) ColorType.SUGGESTION_AUTO_CORRECT
+                else ColorType.SUGGESTED_WORD))
+            suggestionsStrip.addView(word, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        }
+        val revision = suggestedWords
+        natiqScroll?.let { scroll ->
+            scroll.post {
+                if (suggestedWords === revision) scroll.scrollTo(
+                    if (suggestionsStrip.layoutDirection == LAYOUT_DIRECTION_RTL)
+                        (suggestionsStrip.width - scroll.width).coerceAtLeast(0) else 0, 0
+                )
+            }
+        }
     }
 
     private lateinit var listener: Listener
@@ -225,9 +380,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         layoutDirection = newLayoutDirection
         suggestionsStrip.layoutDirection = newLayoutDirection
+        natiqScroll?.layoutDirection = newLayoutDirection
     }
 
     fun setToolbarVisibility(toolbarVisible: Boolean) {
+        if (natiqPreview && natiqStatus?.isVisible == true) return
+        natiqScroll?.isVisible = !toolbarVisible
         pinnedKeys.isVisible = !toolbarVisible
         suggestionsStrip.isVisible = !toolbarVisible
         toolbarContainer.isVisible = toolbarVisible
@@ -245,9 +403,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         clear()
         setRtl(isRtlLanguage)
         suggestedWords = suggestions
-        startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
-            context, suggestedWords, suggestionsStrip, this
-        )
+        if (natiqPreview) {
+            rebuildNatiqCandidates()
+            startIndexOfMoreSuggestions = suggestions.size()
+        } else {
+            startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
+                context, suggestedWords, suggestionsStrip, this
+            )
+        }
         isExternalSuggestionVisible = false
         updateKeys()
     }
@@ -318,12 +481,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     override fun onInterceptTouchEvent(motionEvent: MotionEvent): Boolean {
+        if (natiqPreview) return super.onInterceptTouchEvent(motionEvent)
         // Detecting sliding up finger to show MoreSuggestionsView.
         return moreSuggestionsView.shouldInterceptTouchEvent(motionEvent)
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(motionEvent: MotionEvent): Boolean {
+        if (natiqPreview) return super.onTouchEvent(motionEvent)
         moreSuggestionsView.touchEvent(motionEvent)
         return true
     }
@@ -428,6 +593,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun showMoreSuggestions(): Boolean {
+        if (natiqPreview) return false
         if (suggestedWords.size() <= startIndexOfMoreSuggestions) {
             return false
         }
@@ -502,6 +668,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     fun updateVoiceKey() {
         val show = Settings.getValues().mShowsVoiceInputKey
+        if (natiqPreview) {
+            natiqMic?.isVisible = show && !Settings.getValues().mIncognitoModeEnabled
+            toolbar.findViewWithTag<View>(ToolbarKey.VOICE)?.isVisible = false
+            pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE)?.isVisible = false
+            return
+        }
         toolbar.findViewWithTag<View>(ToolbarKey.VOICE)?.isVisible = show
         pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE)?.isVisible = show
     }
@@ -520,7 +692,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
 
         toolbarExpandKey.setOnClickListener(if (!toolbarIsExpandable) null else this)
-        pinnedKeys.visibility = suggestionsStrip.visibility
+        pinnedKeys.visibility = if (natiqStatus?.isVisible == true) GONE else suggestionsStrip.visibility
         isExternalSuggestionVisible = false
     }
 
@@ -555,3 +727,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         private val TAG = SuggestionStripView::class.java.simpleName
     }
 }
+
+private const val NATIQ_CANDIDATE_LIMIT = "natiq_preview_candidate_limit"
+internal fun natiqCandidateLimit(setting: Int, available: Int): Int =
+    min(available.coerceIn(0, 50), when (setting) { 10, 20, 50 -> setting; else -> 50 })

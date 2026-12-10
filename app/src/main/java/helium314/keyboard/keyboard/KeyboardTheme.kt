@@ -51,6 +51,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         // new themes that are just colors
         const val THEME_LIGHT = "light"
         const val THEME_HOLO_WHITE = "holo_white"
+        const val THEME_NATIQ = "natiq_preview"
         const val THEME_DARK = "dark"
         const val THEME_DARKER = "darker"
         const val THEME_BLACK = "black"
@@ -66,7 +67,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         const val THEME_SAND = "sand"
         const val THEME_VIOLETTE = "violette"
         fun getAvailableDefaultColors(prefs: SharedPreferences, isNight: Boolean) = listOfNotNull(
-            if (!isNight) THEME_LIGHT else null, THEME_DARK,
+            if (!isNight) THEME_LIGHT else null, THEME_DARK, THEME_NATIQ,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) THEME_DYNAMIC else null,
             if (prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE) == STYLE_HOLO) THEME_HOLO_WHITE else null,
             THEME_DARKER,
@@ -163,6 +164,11 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     ContextCompat.getColor(context, R.color.key_text_color_lxx_light),
                     ContextCompat.getColor(context, R.color.key_hint_letter_color_lxx_light),
                     keyboardBackground = backgroundImage
+                )
+                THEME_NATIQ -> DefaultColors(
+                    themeStyle, hasBorders, "#8C6885".toColorInt(), "#241D25".toColorInt(),
+                    "#453B45".toColorInt(), "#624A60".toColorInt(), "#453B45".toColorInt(),
+                    "#FAEEF8".toColorInt(), "#D9C8D7".toColorInt(), keyboardBackground = backgroundImage
                 )
                 THEME_DARK -> DefaultColors(
                     themeStyle,

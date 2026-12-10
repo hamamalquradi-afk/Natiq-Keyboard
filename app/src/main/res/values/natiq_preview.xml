@@ -1,0 +1,18 @@
+<resources>
+    <string name="theme_name_natiq_preview">NATIQ Default</string>
+    <string name="natiq_voice_settings">NATIQ voice input</string>
+    <string name="natiq_voice_disclosure">Allow microphone access for dictation you start. Local recognition is preferred. Only if you allow your Android recognition provider, it may send audio to its servers when local recognition cannot be used. NATIQ does not store the audio. Start dictation again from your keyboard.</string>
+    <string name="natiq_voice_local_only">Local only</string>
+    <string name="natiq_voice_allow_provider">Allow Android provider</string>
+    <string name="natiq_voice_permission">Microphone or provider permission required</string>
+    <string name="natiq_voice_preparing">Preparing…</string>
+    <string name="natiq_voice_speak">Speak now</string>
+    <string name="natiq_voice_listening">Listening…</string>
+    <string name="natiq_voice_processing">Processing…</string>
+    <string name="natiq_voice_reconnecting">Reconnecting…</string>
+    <string name="natiq_voice_unavailable">Recognition unavailable</string>
+    <string name="natiq_voice_stopped">Stopped</string>
+    <string name="natiq_voice_stop">Stop</string>
+    <string name="natiq_candidates_auto">Suggestions: Auto</string>
+    <string name="natiq_candidates_count">Suggestions: %1$d</string>
+</resources>

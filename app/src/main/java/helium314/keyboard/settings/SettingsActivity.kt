@@ -72,9 +72,38 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
     private val crashReportFiles = MutableStateFlow<List<File>>(emptyList())
     private var paused = true
 
+    private fun showNatiqVoiceOptions() {
+        val choice = helium314.keyboard.latin.NatiqVoice.REMOTE_CONSENT
+        fun applyChoice(remote: Boolean) {
+            prefs.edit().putBoolean(choice, remote).apply()
+            if (android.os.Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 614)
+            } else finish()
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.natiq_voice_settings)
+            .setMessage(R.string.natiq_voice_disclosure)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> finish() }
+            .setNeutralButton(R.string.natiq_voice_local_only) { _, _ -> applyChoice(false) }
+            .setPositiveButton(R.string.natiq_voice_allow_provider) { _, _ -> applyChoice(true) }
+            .setOnCancelListener { finish() }
+            .show()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grants: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grants)
+        if (requestCode == 614) finish()
+    }
+
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (BuildConfig.BUILD_TYPE == "preview"
+            && intent?.getBooleanExtra(helium314.keyboard.latin.NatiqVoice.SETTINGS_EXTRA, false) == true) {
+            showNatiqVoiceOptions()
+            return
+        }
         if (Settings.getValues() == null) {
             val inputAttributes = InputAttributes(EditorInfo(), false, packageName)
             Settings.getInstance().loadSettings(this, resources.configuration.locale(), inputAttributes)

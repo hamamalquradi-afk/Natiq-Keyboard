@@ -142,6 +142,58 @@ public class LatinIME extends InputMethodService implements
     private View mInputView;
     private InsetsOutlineProvider mInsetsUpdater;
     private SuggestionStripView mSuggestionStripView;
+    private NatiqVoice mNatiqVoice;
+
+    boolean natiqVoiceEditorAllowed() {
+        final EditorInfo info = getCurrentInputEditorInfo();
+        final SettingsValues values = mSettings.getCurrent();
+        return "preview".equals(BuildConfig.BUILD_TYPE) && isInputViewShown()
+                && info != null && values != null && !values.mIncognitoModeEnabled
+                && values.mInputAttributes.mShouldShowVoiceInputKey
+                && values.mInputAttributes.mShouldShowSuggestions
+                && (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0;
+    }
+
+    int prepareNatiqVoiceEditor() {
+        if (!natiqVoiceEditorAllowed() || getCurrentInputConnection() == null) return -1;
+        final int start = mInputLogic.mConnection.getExpectedSelectionStart();
+        final int end = mInputLogic.mConnection.getExpectedSelectionEnd();
+        if (start < 0 || start != end) return -1;
+        mInputLogic.finishInput();
+        mHandler.cancelUpdateSuggestionStrip();
+        mHandler.cancelResumeSuggestions();
+        return mInputLogic.mConnection.resetCachesUponCursorMoveAndReturnSuccess(start, end, true)
+                ? mInputLogic.mConnection.getExpectedSelectionStart() : -1;
+    }
+
+    boolean setNatiqVoiceProvisional(String value) {
+        mInputLogic.mConnection.beginBatchEdit();
+        try { return mInputLogic.mConnection.setComposingText(value, 1); }
+        finally { mInputLogic.mConnection.endBatchEdit(); }
+    }
+
+    void commitNatiqVoiceText(String value) {
+        mInputLogic.mConnection.beginBatchEdit();
+        try { mInputLogic.mConnection.commitText(value, 1); }
+        finally { mInputLogic.mConnection.endBatchEdit(); }
+    }
+
+    void finishNatiqVoiceComposition() { mInputLogic.mConnection.finishComposingText(); }
+
+    void showNatiqVoiceStatus(boolean active, int text) {
+        if (mSuggestionStripView != null) mSuggestionStripView.setNatiqVoiceStatus(active, text);
+    }
+
+    public void openNatiqVoiceSettings() {
+        if (!"preview".equals(BuildConfig.BUILD_TYPE)) return;
+        startActivity(new Intent(this, helium314.keyboard.settings.SettingsActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(NatiqVoice.SETTINGS_EXTRA, true));
+    }
+
+    private void stopNatiqVoice(boolean clearEditor) {
+        if (mNatiqVoice != null) mNatiqVoice.stop(clearEditor, 0);
+    }
 
     private RichInputMethodManager mRichImm;
     final KeyboardSwitcher mKeyboardSwitcher;
@@ -705,6 +757,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        stopNatiqVoice(true);
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
         mSettings.onDestroy();
@@ -793,17 +846,20 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
+        stopNatiqVoice(false);
         mHandler.onStartInput(editorInfo, restarting);
     }
 
     @Override
     public void onStartInputView(final EditorInfo editorInfo, final boolean restarting) {
+        stopNatiqVoice(true);
         mHandler.onStartInputView(editorInfo, restarting);
         mStatsUtilsManager.onStartInputView();
     }
 
     @Override
     public void onFinishInputView(final boolean finishingInput) {
+        stopNatiqVoice(true);
         StatsUtils.onFinishInputView();
         mHandler.onFinishInputView(finishingInput);
         mStatsUtilsManager.onFinishInputView();
@@ -813,12 +869,14 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInput() {
+        stopNatiqVoice(true);
         mHandler.onFinishInput();
         BackgroundGatheringCache.saveOrClear(this);
     }
 
     @Override
     public void onCurrentInputMethodSubtypeChanged(InputMethodSubtype subtype) {
+        if (mNatiqVoice != null && mNatiqVoice.getActive()) mHandler.post(() -> stopNatiqVoice(true));
         // Note that the calling sequence of onCreate() and onCurrentInputMethodSubtypeChanged()
         // is not guaranteed. It may even be called at the same time on a different thread.
         if (subtype.hashCode() == 0x7000000f) {
@@ -1030,6 +1088,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onWindowHidden() {
+        stopNatiqVoice(true);
         super.onWindowHidden();
         Log.i(TAG, "onWindowHidden");
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
@@ -1074,6 +1133,8 @@ public class LatinIME extends InputMethodService implements
                                   final int composingSpanStart, final int composingSpanEnd) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd);
+        if (mNatiqVoice != null && mNatiqVoice.selectionChanged(
+                newSelStart, newSelEnd, composingSpanStart, composingSpanEnd)) return;
         if (DebugFlags.DEBUG_ENABLED) {
             Log.i(TAG, "onUpdateSelection: oss=" + oldSelStart + ", ose=" + oldSelEnd
                     + ", nss=" + newSelStart + ", nse=" + newSelEnd
@@ -1429,7 +1490,14 @@ public class LatinIME extends InputMethodService implements
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
+            if ("preview".equals(BuildConfig.BUILD_TYPE)) {
+                if (mNatiqVoice == null) mNatiqVoice = new NatiqVoice(this);
+                mNatiqVoice.start(mRichImm.getCurrentSubtypeLocale());
+                return;
+            }
             mRichImm.switchToShortcutIme(this);
+        } else {
+            stopNatiqVoice(true);
         }
         final InputTransaction completeInputTransaction =
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event,
@@ -1440,6 +1508,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onTextInput(@Nullable String rawText) {
+        stopNatiqVoice(true);
         if (rawText == null) return;
         // TODO: have the keyboard pass the correct key code when we need it.
         Event event = Event.createSoftwareTextEvent(rawText, KeyCode.MULTIPLE_CODE_POINTS, null);
@@ -1451,6 +1520,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onStartBatchInput() {
+        stopNatiqVoice(true);
         mInputLogic.onStartBatchInput(mSettings.getCurrent(), mKeyboardSwitcher, mHandler);
         mGestureConsumer.onGestureStarted(mRichImm.getCurrentSubtypeLocale(), mKeyboardSwitcher.getKeyboard());
     }
@@ -1553,6 +1623,7 @@ public class LatinIME extends InputMethodService implements
     // interface
     @Override
     public void pickSuggestionManually(final SuggestedWordInfo suggestionInfo) {
+        stopNatiqVoice(true);
         final InputTransaction completeInputTransaction = mInputLogic.onPickSuggestionManually(
                 mSettings.getCurrent(), suggestionInfo,
                 mKeyboardSwitcher.getKeyboardCapsMode(),
@@ -1694,6 +1765,7 @@ public class LatinIME extends InputMethodService implements
     // Hooks for hardware keyboard
     @Override
     public boolean onKeyDown(final int keyCode, final KeyEvent keyEvent) {
+        stopNatiqVoice(true);
         if (mKeyboardActionListener.onKeyDown(keyCode, keyEvent))
             return true;
         return super.onKeyDown(keyCode, keyEvent);

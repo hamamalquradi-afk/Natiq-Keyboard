@@ -223,7 +223,9 @@ static void latinime_BinaryDictionary_getSuggestions(JNIEnv *env, jclass clazz, 
         return;
     }
     const jsize scoresLength = env->GetArrayLength(outScoresArray);
-    if (scoresLength != MAX_RESULTS) {
+    if (scoresLength != MAX_RESULTS
+            || env->GetArrayLength(outSpaceIndicesArray) != MAX_RESULTS
+            || env->GetArrayLength(outTypesArray) != MAX_RESULTS) {
         AKLOGE("Invalid scoresLength: %d", scoresLength);
         ASSERT(false);
         return;

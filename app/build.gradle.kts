@@ -42,6 +42,15 @@ android {
             isJniDebuggable = false
             applicationIdSuffix = ".debug"
         }
+        create("preview") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = null
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
+            externalNativeBuild {
+                ndkBuild { arguments("NATIQ_PREVIEW=1") }
+            }
+        }
         create("runTests") { // build variant for running tests on CI that skips tests known to fail
             isMinifyEnabled = false
             isJniDebuggable = false
@@ -64,9 +73,14 @@ android {
                 variant.proguardFiles.add(project.layout.buildDirectory.file(project.buildFile.parent + "/dontoptimize.pro"))
                 variant.proguardFiles.add(project.layout.buildDirectory.file(project.buildFile.parent + "/proguard-rules.pro"))
             }
+            if (variant.buildType == "preview") variant.applicationId.set("com.natiq.keyboard")
             variant.outputs.forEach { output ->
+                if (variant.buildType == "preview") {
+                    output.versionCode.set(4202)
+                    output.versionName.set("0.1.0-preview")
+                }
                 if (output is com.android.build.api.variant.impl.VariantOutputImpl) {
-                    output.outputFileName = "HeliBoard_${defaultConfig.versionName}-${variant.buildType}.apk"
+                    output.outputFileName = if (variant.buildType == "preview") "NATIQ-Preview-V0.1.apk" else "HeliBoard_${defaultConfig.versionName}-${variant.buildType}.apk"
                 }
             }
         }

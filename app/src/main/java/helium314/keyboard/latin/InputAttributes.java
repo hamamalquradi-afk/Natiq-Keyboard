@@ -101,8 +101,9 @@ public final class InputAttributes {
         final boolean noMicrophone = mIsPasswordField
                 || InputTypeUtils.isEmailVariation(variation)
                 || hasNoMicrophoneKeyOption()
-                || !RichInputMethodManager.isInitialized() // avoid crash when only using spell checker
-                || !RichInputMethodManager.getInstance().isShortcutImeReady();
+                || (!"preview".equals(BuildConfig.BUILD_TYPE)
+                    && (!RichInputMethodManager.isInitialized()
+                        || !RichInputMethodManager.getInstance().isShortcutImeReady()));
         mShouldShowVoiceInputKey = !noMicrophone;
 
         mDisableGestureFloatingPreviewText = InputAttributes.inPrivateImeOptions(

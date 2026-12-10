@@ -76,6 +76,13 @@ class ClipboardHistoryManager(
         if (clipData.itemCount == 0) return
         val clipItem = clipData.getItemAt(0) ?: return
         val description = clipData.description ?: return
+        if (BuildConfig.BUILD_TYPE == "preview") {
+            val editor = latinIME.currentInputEditorInfo ?: return
+            if (latinIME.mSettings.current.mIncognitoModeEnabled
+                || (editor.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
+                || latinIME.mSettings.current.mInputAttributes.mIsPasswordField
+                || ClipboardManagerCompat.getClipSensitivity(description) == true) return
+        }
         val timeStamp = ClipboardManagerCompat.getClipTimestamp(clipData)
 
         if (description.hasMimeType("text/*")) {
@@ -185,6 +192,10 @@ class ClipboardHistoryManager(
 
         // get the content, or return null
         if (!latinIME.mSettings.current.mSuggestClipboardContent) return null
+        if (BuildConfig.BUILD_TYPE == "preview" && (editorInfo == null
+                || latinIME.mSettings.current.mIncognitoModeEnabled
+                || (editorInfo.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
+                || latinIME.mSettings.current.mInputAttributes.mIsPasswordField)) return null
         if (dontShowCurrentSuggestion) return null
         if (parent == null) return null
         val clipData = clipboardManager.primaryClip ?: return null

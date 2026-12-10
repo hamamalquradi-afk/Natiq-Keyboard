@@ -1,0 +1,18 @@
+<resources>
+    <string name="theme_name_natiq_preview">ثيم ناطق الافتراضي</string>
+    <string name="natiq_voice_settings">الإملاء الصوتي في ناطق</string>
+    <string name="natiq_voice_disclosure">اسمح باستخدام الميكروفون للإملاء الذي تبدأه. نعطي الأولوية للتعرّف على الجهاز. إذا سمحت باستخدام مزوّد Android فقد يرسل الصوت إلى خوادمه عند تعذّر التعرّف المحلي. ناطق لا يحفظ التسجيل. ابدأ الإملاء مجددًا من لوحة المفاتيح.</string>
+    <string name="natiq_voice_local_only">على الجهاز فقط</string>
+    <string name="natiq_voice_allow_provider">السماح بمزوّد Android</string>
+    <string name="natiq_voice_permission">يلزم إذن الميكروفون أو موافقة المزوّد</string>
+    <string name="natiq_voice_preparing">جارٍ التجهيز…</string>
+    <string name="natiq_voice_speak">تحدث الآن</string>
+    <string name="natiq_voice_listening">جارٍ الاستماع…</string>
+    <string name="natiq_voice_processing">جارٍ المعالجة…</string>
+    <string name="natiq_voice_reconnecting">جارٍ إعادة الاتصال…</string>
+    <string name="natiq_voice_unavailable">التعرّف الصوتي غير متاح</string>
+    <string name="natiq_voice_stopped">توقّف الإملاء</string>
+    <string name="natiq_voice_stop">إيقاف</string>
+    <string name="natiq_candidates_auto">الاقتراحات: تلقائي</string>
+    <string name="natiq_candidates_count">الاقتراحات: %1$d</string>
+</resources>
