@@ -1,21 +1,9 @@
 # NATIQ | ناطق — Agent instructions
 
-Scope: this independent repository only. Target V1.0.0. Policy: NATIQ SIMPLE FIRST.
+Scope: independent repository only. NATIQ SIMPLE FIRST, V1.0.0 first; V2 deferred. Revision 1.3: four execution phases F1–F4, 247 V1 and 99 V2 IDs. Historic P00–P07 / 26 tasks remain traceability only. Includes UI-045 and separate computer, programming, and math layouts. 500 licensed unique themes (350 static,150 animated),30 categories retained.
 
-## Read first
-1. [Current checkpoint](docs/PROJECT_STATUS.md)
-2. [Engineering reference index](docs/natiq/v1.0/README.md)
-3. [Master execution prompt](docs/natiq/v1.0/NATIQ_MASTER_PROMPT_V1.0.md)
-4. [Machine-readable requirements](docs/natiq/v1.0/NATIQ_REQUIREMENTS_V1.0.json)
-
-Use the four engineering references for details and all 327 canonical requirements, 26 tasks, eight phases. The JSON is a requirements baseline, not a test-results report. Preserve IDs, active V1.1 defaults and security precedence. The five original documents and JSON are consolidated in place at revision 1.1; no separate addenda. The filenames retain stable V1.0 paths. Read the current main files, not historical copies. All 80 theme/voice approvals (including merged checks), revised single-row suggestions and direct clipboard access are mandatory. 500 unique free licensed themes (350 static, 150 animated), 30 categories; do not reduce target. P00 remains unchanged. Read live status and do not overwrite P00 agent's checkpoint. Current observed Git/CI state takes priority over stale historical checkpoints. If source documents conflict, preserve security invariants and report conflicts; never silently drop scope.
-
-## Execution
-- Verify current main, active PRs, CI and artifacts before changing code; resume the first unaccepted task whose dependencies are met. Do not repeat completed work.
-- Reuse HeliBoard, Whisper.cpp and pinned open-source components. Minimal changes; one logical task/commit or related batch; no needless dependencies, redesign or new governance.
-- P00 baseline source and CI must pass before changing app identity or starting feature work. Preserve upstream ancestry, reference tag and existing licenses. No force push; no destructive changes or other repositories.
-- Run targeted tests for each change, integration/regression tests at phase gates, and verify APK signature and artifact. Never disable tests or report unverified PASS. Record actual run IDs and commit IDs.
-- Local free speech engine is mandatory; cloud is consent-gated, optional and may not send sensitive data. Never learn/save/sync credentials or secret fields. No background recording without explicit user action, paid services, ads or tracking. Preserve Android security controls.
-- Keep one current checkpoint in docs/PROJECT_STATUS.md. Record task ID, changed paths, evidence, blockers, next action; advance only when acceptance criteria are met. Update it with each completed task and before ending a blocked session.
-- Coordinate concurrent agents via separate task branches and PRs; check for conflicting changes; do not overwrite another agent's work. Owner intervention only for proven access, device checks or decisions outside delegated scope.
-- This is NATIQ's independent development policy; do not submit AI-generated changes to upstream HeliBoard contrary to its AI_USAGE.md.
+- Verify live main, PRs, CI, artifacts; resume first unaccepted V1 task. P00 baseline source/CI gates remain unaccepted. V1 integration explicitly starts on the isolated Preview lineage; no automatic main merge. Run focused validation without intermediate delivery APKs, then a consolidated F4 candidate. Preserve ancestry, upstream licenses and original tags.
+- Reuse HeliBoard and working Preview code. V1 Android SpeechRecognizer only, no embedded local AI/Whisper/GGML runtime, model manager, offline translation or model download. V2 only after V1 and separate authorization. No paid services, account requirement, ads or tracking. No user secrets, no unsafe key in APK, no private/undocumented translation API.
+- One online translation provider, currently BLOCKED until legitimate free service proven. Explicit consent/mode before sending typed text, explicit clipboard translate click before sending copied text; no sensitive fields; Android-supported overlay only with permission and fallback. No background recording; stop on lock/hide/session end.
+- Separate pages for computer, math and programming, not just toolbar; preserve selected language on return. Use current code and test actual supported host shortcuts.
+- Run targeted and full gate tests, never disable tests or report unverified PASS. Sign and hash APK; actual physical tests distinguished from emulator. Maintain docs/PROJECT_STATUS.md with live evidence, respect P00 agent ownership and separate task branches. No force push/destructive change. Preserve previous docs in Git history, update original paths in place. No AI-generated contributions to upstream contrary to AI_USAGE.md.

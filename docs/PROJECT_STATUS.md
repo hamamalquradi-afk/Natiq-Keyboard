@@ -1,3 +1,15 @@
+# NATIQ — V1 current execution checkpoint
+
+2026-12-10 · F1 active · base 9650a306a24e4ab6e04ee44cee2889c90f94bb88 · branch integration/natiq-v1.0-simple-first
+
+- Main bdb2eeaff66d0603c4927c65e159a906c6a1e9b1 unchanged. Historical P00 is not accepted; official recovery and this integration remain isolated.
+- Scope reconciled from PR #2 at 41e56f8d87d544af2ad0c3f0a7c82d8ff1d8bc03; 346 IDs, 247 V1, 99 V2. Only UI-045 added. Four consolidated phases; no intermediate release APK.
+- Preview run 48637101174: APK build and Android 12 offline dictionary test succeeded; JVM 179 pass, 5 inherited failures, 0 skipped. These results are evidence on the Preview base only.
+- Next executable item F1-IME: verify contextual Enter dispatch with targeted tests, then validate actual scrolled suggestions. No phase has passed.
+- F2 translation provider remains blocked pending a compliant, free provider. Continue scoped, independent work without using unapproved endpoints.
+
+## Historical checkpoint (retained for traceability)
+
 # NATIQ — current execution checkpoint
 
 Updated: 2026-12-10. Policy: NATIQ SIMPLE FIRST. Target V1.0.0.
