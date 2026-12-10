@@ -67,7 +67,14 @@ fun hasLetterBeforeLastSpaceBeforeCursor(text: CharSequence): Boolean {
 // todo: this is now only used for tests, do we actually need it?
 fun getFullEmojiAtEnd(text: CharSequence): String {
     val lastGrapheme = text.toString().lastGrapheme
-    return if (isEmoji(lastGrapheme)) lastGrapheme else ""
+    if (isEmoji(lastGrapheme)) return lastGrapheme
+    // Grapheme segmentation can attach a skin-tone modifier to a base that cannot use it.
+    // Retain the recognized trailing modifier without breaking valid combined emoji.
+    if (lastGrapheme.isEmpty()) return ""
+    val last = lastGrapheme.codePointBefore(lastGrapheme.length)
+    if (last !in 0x1F3FB..0x1F3FF) return ""
+    val base = lastGrapheme.dropLast(Character.charCount(last))
+    return if (base.isNotEmpty() && isEmoji(base)) newSingleCodePointString(last) else ""
 }
 
 /**
