@@ -1,0 +1,7 @@
+[
+  [{"label": "Ctrl", "type": "function", "code": -1}, {"label": "Alt", "type": "function", "code": -3}, {"label": "Shift", "type": "function", "code": -10057}, {"label": "Esc", "type": "function", "code": -10017}, {"label": "Tab", "type": "function", "code": -10014}, {"label": "Del", "type": "function", "code": -10056}],
+  [{"label": "Home", "type": "function", "code": -27}, {"label": "End", "type": "function", "code": -28}, {"label": "PgUp", "type": "function", "code": -10010}, {"label": "PgDn", "type": "function", "code": -10011}, {"label": "↑", "type": "function", "code": -23}, {"label": "↓", "type": "function", "code": -24}],
+  [{"label": "←", "type": "function", "code": -21}, {"label": "→", "type": "function", "code": -22}, {"label": "copy", "type": "function"}, {"label": "cut", "type": "function"}, {"label": "paste", "type": "function"}, {"label": "select_all", "type": "function"}],
+  [{"label": "undo", "type": "function"}, {"label": "redo", "type": "function"}, {"label": "a"}, {"label": "c"}, {"label": "v"}, {"label": "x"}, {"label": "y"}, {"label": "z"}],
+  [{"label": "ABC", "type": "function", "code": -201, "width": 0.16}, {"label": "⋯", "type": "function", "code": -10055, "width": 0.13}, {"label": "space", "width": -1}, {"label": "⌫", "type": "function", "code": -7, "width": 0.16}, {"label": "action", "width": 0.16}]
+]

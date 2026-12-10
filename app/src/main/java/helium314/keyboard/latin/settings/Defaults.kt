@@ -41,6 +41,9 @@ object Defaults {
         LayoutType.PHONE_SYMBOLS -> "phone_symbols"
         LayoutType.EMOJI_BOTTOM -> "emoji_bottom_row"
         LayoutType.CLIPBOARD_BOTTOM -> "clip_bottom_row"
+        LayoutType.NATIQ_COMPUTER -> "natiq_computer"
+        LayoutType.NATIQ_PROGRAMMING -> "natiq_programming"
+        LayoutType.NATIQ_MATH -> "natiq_math"
     }
 
     private const val DEFAULT_SIZE_SCALE = 1.0f // 100%

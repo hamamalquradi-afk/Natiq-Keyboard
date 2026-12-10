@@ -682,6 +682,14 @@ class InputLogicTest {
         }
     }
 
+    @Test fun natiqLiteralInputPreservesSpacingAndExistingEditorText() {
+        setText("x_tail")
+        setCursorPosition(1)
+        for (c in "{}\\|≤π  ") inputLogic.commitNatiqLiteral(c.code)
+        assertEquals("x{}\\|≤π  _tail", text)
+        assertEquals(text.indexOf("_tail"), getCursorPosition())
+    }
+
     @Test fun noComposingForPasswordFields() {
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
         input('a')

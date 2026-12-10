@@ -517,6 +517,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         }
 
         private fun Int.toMetaState() = when (this) {
+            KeyCode.NATIQ_SHORTCUT_SHIFT    -> KeyEvent.META_SHIFT_ON
             KeyCode.CTRL, KeyCode.CTRL_LOCK -> KeyEvent.META_CTRL_ON
             KeyCode.CTRL_LEFT               -> KeyEvent.META_CTRL_LEFT_ON
             KeyCode.CTRL_RIGHT              -> KeyEvent.META_CTRL_RIGHT_ON

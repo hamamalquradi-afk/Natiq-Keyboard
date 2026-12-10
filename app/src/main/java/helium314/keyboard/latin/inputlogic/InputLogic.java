@@ -226,6 +226,17 @@ public final class InputLogic {
         mSpaceState = SpaceState.NONE;
     }
 
+    /** Program and math characters must bypass auto-correction, smart spacing and substitutions. */
+    public void commitNatiqLiteral(final int codePoint) {
+        mConnection.beginBatchEdit();
+        try {
+            finishInput();
+            mConnection.commitText(StringUtils.newSingleCodePointString(codePoint), 1);
+        } finally {
+            mConnection.endBatchEdit();
+        }
+    }
+
     /**
      * React to a string input.
      * <p>

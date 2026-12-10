@@ -26,6 +26,7 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -450,6 +451,29 @@ public final class KeyboardSwitcher {
         mState.onEvent(event, currentAutoCapsState, currentRecapitalizeState);
     }
 
+    public void showNatiqLayoutSelector(final int caps, @Nullable final RecapitalizeMode recapitalize) {
+        if (mKeyboardView == null || !mKeyboardView.isShown() || mKeyboardLayoutSet == null) return;
+        final PopupMenu popup = new PopupMenu(mThemeContext, mKeyboardView, Gravity.END);
+        popup.getMenu().add(0, 1, 0, R.string.natiq_layout_typing);
+        popup.getMenu().add(0, 2, 1, R.string.layout_symbols);
+        popup.getMenu().add(0, 3, 2, R.string.natiq_layout_computer);
+        popup.getMenu().add(0, 4, 3, R.string.natiq_layout_programming);
+        popup.getMenu().add(0, 5, 4, R.string.natiq_layout_math);
+        popup.setOnMenuItemClickListener(item -> {
+            final LayoutDirective.Utility layout = switch (item.getItemId()) {
+                case 1 -> null;
+                case 2 -> LayoutDirective.Utility.SYMBOLS;
+                case 3 -> LayoutDirective.Utility.NATIQ_COMPUTER;
+                case 4 -> LayoutDirective.Utility.NATIQ_PROGRAMMING;
+                case 5 -> LayoutDirective.Utility.NATIQ_MATH;
+                default -> throw new IllegalArgumentException("Unknown NATIQ layout");
+            };
+            mState.chooseNatiqLayout(layout, caps, recapitalize);
+            return true;
+        });
+        popup.show();
+    }
+
     public boolean isShowingKeyboardId(@NonNull KeyboardElement... keyboardElements) {
         if (mKeyboardView == null || !mKeyboardView.isShown()) {
             return false;
@@ -697,6 +721,12 @@ public final class KeyboardSwitcher {
                 Log.d(TAG, "setDpadKeyboard");
             }
             setKeyboard(KeyboardElement.DPAD, KeyboardSwitchState.OTHER);
+        }
+
+        @Override
+        public void setNatiqKeyboard(final KeyboardElement element) {
+            setKeyboard(element, KeyboardSwitchState.OTHER);
+            mLatinIME.clearSuggestionsForNatiqLayout();
         }
 
         @Override

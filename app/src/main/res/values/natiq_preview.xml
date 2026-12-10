@@ -21,4 +21,11 @@
     <string name="natiq_voice_feedback_haptic">Dictation vibration</string>
     <string name="natiq_voice_feedback_sound">Dictation sounds</string>
     <string name="natiq_voice_feedback_summary">At microphone readiness and when you stop dictation. Automatic reconnects stay quiet.</string>
+    <string name="natiq_layout_key">⋯</string>
+    <string name="natiq_layout_menu">Keyboard modes</string>
+    <string name="natiq_layout_typing">Typing (current language)</string>
+    <string name="natiq_layout_computer">Computer</string>
+    <string name="natiq_layout_programming">Programming</string>
+    <string name="natiq_layout_math">Math and science</string>
+    <string name="natiq_layout_forward_delete">Forward delete</string>
 </resources>

@@ -37,6 +37,7 @@ jobs:
             --tests '*InputLogicTest' \
             --tests '*NatiqVoiceTextTest' \
             --tests '*NatiqClipboardTest' \
+            --tests '*ParserTest.natiq*' \
             --tests '*XLinkTest.readmeLinks' \
             --tests '*XLinkTest.dictionaryCatalogResolvesBuiltInCatalogFormats' \
             --tests '*StringUtilsTest' \

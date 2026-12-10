@@ -118,7 +118,11 @@ enum class KeyboardElement(val descriptionResId: Int) {
     EMOJI_EMOTICONS(R.string.spoken_description_emoji_category_emoticons),
     EMOJI_BOTTOM_ROW(R.string.spoken_description_emoji),
     CLIPBOARD(R.string.spoken_description_mode_clipboard),
-    CLIPBOARD_BOTTOM_ROW(R.string.spoken_description_mode_clipboard);
+    CLIPBOARD_BOTTOM_ROW(R.string.spoken_description_mode_clipboard),
+    NATIQ_COMPUTER(R.string.natiq_layout_computer),
+    NATIQ_PROGRAMMING(R.string.natiq_layout_programming),
+    NATIQ_MATH(R.string.natiq_layout_math),
+    ;
 
     val isAlphabet get() = this < SYMBOLS
     val isAlphaOrSymbol get() = this <= SYMBOLS_SHIFTED

@@ -15,6 +15,9 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyType
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.SimplePopups
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.TextKeyData
 import helium314.keyboard.latin.common.isEmoji
+import helium314.keyboard.latin.common.Constants
+import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.R
 import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.LayoutType
@@ -56,6 +59,9 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             KeyboardElement.NUMPAD -> if (Settings.getValues().mDisplayOrientation == Configuration.ORIENTATION_LANDSCAPE)
                 LayoutType.NUMPAD_LANDSCAPE else LayoutType.NUMPAD
             KeyboardElement.DPAD -> LayoutType.DPAD
+            KeyboardElement.NATIQ_COMPUTER -> LayoutType.NATIQ_COMPUTER
+            KeyboardElement.NATIQ_PROGRAMMING -> LayoutType.NATIQ_PROGRAMMING
+            KeyboardElement.NATIQ_MATH -> LayoutType.NATIQ_MATH
             KeyboardElement.EMOJI_BOTTOM_ROW -> LayoutType.EMOJI_BOTTOM
             KeyboardElement.CLIPBOARD_BOTTOM_ROW -> LayoutType.CLIPBOARD_BOTTOM
             else -> LayoutType.MAIN
@@ -114,6 +120,14 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
 
         val allFunctionalKeys = LayoutParser.parseLayout(LayoutType.FUNCTIONAL, params, context)
         adjustBottomFunctionalRowAndBaseKeys(allFunctionalKeys, baseKeys)
+        if (BuildConfig.BUILD_TYPE == "preview" && element.isAlphaOrSymbol) {
+            val row = allFunctionalKeys.lastOrNull()
+            val where = row?.indexOfLast { it.label == KeyLabel.SPACE || it.code == Constants.CODE_SPACE } ?: -1
+            if (where >= 0) row?.add(where + 1, TextKeyData(
+                type = KeyType.FUNCTION, label = context.getString(R.string.natiq_layout_key),
+                code = KeyCode.NATIQ_LAYOUTS, width = 0.095f,
+            ))
+        }
 
         if (allFunctionalKeys.none { it.singleOrNull()?.isKeyPlaceholder() == true })
             // add a placeholder so splitAt does what we really want

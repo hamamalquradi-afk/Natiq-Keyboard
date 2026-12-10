@@ -21,4 +21,11 @@
     <string name="natiq_voice_feedback_haptic">اهتزاز الإملاء</string>
     <string name="natiq_voice_feedback_sound">أصوات الإملاء</string>
     <string name="natiq_voice_feedback_summary">عند جاهزية الميكروفون وعند إيقاف الإملاء يدويًا. تبقى إعادة الاتصال التلقائية صامتة.</string>
+    <string name="natiq_layout_key">⋯</string>
+    <string name="natiq_layout_menu">أوضاع لوحة المفاتيح</string>
+    <string name="natiq_layout_typing">الكتابة (اللغة الحالية)</string>
+    <string name="natiq_layout_computer">الكمبيوتر</string>
+    <string name="natiq_layout_programming">البرمجة</string>
+    <string name="natiq_layout_math">الرياضيات والعلوم</string>
+    <string name="natiq_layout_forward_delete">حذف للأمام</string>
 </resources>

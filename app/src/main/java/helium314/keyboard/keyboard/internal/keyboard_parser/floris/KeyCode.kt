@@ -184,6 +184,9 @@ object KeyCode {
     const val BACKGROUND_GATHERING =         -10052 // will be useless after removal of gesture data gathering (keep for compatibility)
     const val BACKGROUND_GATHERING_TEMP_OFF =-10053 // will be useless after removal of gesture data gathering (keep for compatibility)
     const val DPAD =                      -10054
+    const val NATIQ_LAYOUTS =              -10055
+    const val NATIQ_FORWARD_DELETE =       -10056
+    const val NATIQ_SHORTCUT_SHIFT =       -10057
 
     // Valid in popups and for toolbar key long press only
     const val KEY_REPEAT =                -11000
@@ -212,6 +215,7 @@ object KeyCode {
         TIMESTAMP, CTRL_LEFT, CTRL_RIGHT, ALT_LEFT, ALT_RIGHT, META_LEFT, META_RIGHT, SEND_INTENT_ONE, SEND_INTENT_TWO,
         SEND_INTENT_THREE, EMOJI_SEARCH, INLINE_EMOJI_SEARCH_DONE, META_LOCK,
         BACKGROUND_GATHERING, BACKGROUND_GATHERING_TEMP_OFF, DPAD,
+        NATIQ_LAYOUTS, NATIQ_FORWARD_DELETE, NATIQ_SHORTCUT_SHIFT,
         -> this
 
         KEY_REPEAT if (longPress) -> this
@@ -227,7 +231,7 @@ object KeyCode {
 
     fun Int.isModifier() = when (this) {
         SHIFT, SYMBOL_ALPHA, ALPHA, SYMBOL, NUMPAD, DPAD, FN, CTRL, CTRL_LEFT, CTRL_RIGHT, CTRL_LOCK,
-        ALT, ALT_LEFT, ALT_RIGHT, ALT_LOCK, META, META_LEFT, META_RIGHT, META_LOCK, -> true
+        ALT, ALT_LEFT, ALT_RIGHT, ALT_LOCK, META, META_LEFT, META_RIGHT, META_LOCK, NATIQ_SHORTCUT_SHIFT, -> true
         else -> false
     }
 
@@ -245,6 +249,7 @@ object KeyCode {
         MOVE_START_OF_LINE -> KeyEvent.KEYCODE_MOVE_HOME
         MOVE_END_OF_LINE -> KeyEvent.KEYCODE_MOVE_END
         TAB -> KeyEvent.KEYCODE_TAB
+        NATIQ_FORWARD_DELETE -> KeyEvent.KEYCODE_FORWARD_DEL
         PAGE_UP -> KeyEvent.KEYCODE_PAGE_UP
         PAGE_DOWN -> KeyEvent.KEYCODE_PAGE_DOWN
         ESCAPE -> KeyEvent.KEYCODE_ESCAPE

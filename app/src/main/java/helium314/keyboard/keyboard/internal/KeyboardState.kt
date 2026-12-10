@@ -8,6 +8,7 @@ package helium314.keyboard.keyboard.internal
 import android.text.TextUtils
 import helium314.keyboard.event.Event
 import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.KeyboardElement
 import helium314.keyboard.keyboard.PointerTracker
 import helium314.keyboard.keyboard.internal.LayoutDirective.Alphabet
 import helium314.keyboard.keyboard.internal.LayoutDirective.Utility
@@ -37,6 +38,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
         fun setClipboardKeyboard()
         fun setNumpadKeyboard()
         fun setDpadKeyboard()
+        fun setNatiqKeyboard(element: KeyboardElement)
         fun setSymbolsKeyboard()
         fun setSymbolsShiftedKeyboard()
 
@@ -172,6 +174,9 @@ class KeyboardState(private val switchActions: SwitchActions) {
             Utility.CLIPBOARD -> switchActions.setClipboardKeyboard()
             Utility.NUMPAD -> switchActions.setNumpadKeyboard()
             Utility.DPAD -> switchActions.setDpadKeyboard()
+            Utility.NATIQ_COMPUTER -> switchActions.setNatiqKeyboard(KeyboardElement.NATIQ_COMPUTER)
+            Utility.NATIQ_PROGRAMMING -> switchActions.setNatiqKeyboard(KeyboardElement.NATIQ_PROGRAMMING)
+            Utility.NATIQ_MATH -> switchActions.setNatiqKeyboard(KeyboardElement.NATIQ_MATH)
         }
         mode = layout.mode()
         if (layout is Alphabet) shiftMode = layout.shiftMode
@@ -201,6 +206,11 @@ class KeyboardState(private val switchActions: SwitchActions) {
             prevLayouts.pop()
             isInLayoutSlide = false
         }
+    }
+
+    fun chooseNatiqLayout(layout: Utility?, autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?) {
+        if (layout == null) resetToAlpha(autoCapsFlags, recapitalizeMode)
+        else if (mode != layout.mode()) setLayout(layout)
     }
 
     private fun loadPreviousLayout(autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?) {
@@ -505,6 +515,9 @@ class KeyboardState(private val switchActions: SwitchActions) {
         CLIPBOARD,
         NUMPAD,
         DPAD,
+        NATIQ_COMPUTER,
+        NATIQ_PROGRAMMING,
+        NATIQ_MATH,
     ;
         fun directive(shiftMode: ShiftMode, autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?): LayoutDirective {
             return when (this) {
@@ -515,6 +528,9 @@ class KeyboardState(private val switchActions: SwitchActions) {
                 CLIPBOARD -> Utility.CLIPBOARD
                 NUMPAD -> Utility.NUMPAD
                 DPAD -> Utility.DPAD
+                NATIQ_COMPUTER -> Utility.NATIQ_COMPUTER
+                NATIQ_PROGRAMMING -> Utility.NATIQ_PROGRAMMING
+                NATIQ_MATH -> Utility.NATIQ_MATH
             }
         }
     }

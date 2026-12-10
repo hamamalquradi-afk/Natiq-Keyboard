@@ -63,6 +63,15 @@
 - Local focused JVM XML: **144 passed, 0 failed, 0 skipped**, including three clipboard tests for aged entries with an actual legacy one-minute setting, pinned/stale rows with recycled SQLite IDs, and protected editor metadata. Prior independent [CI 48668977018](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48668977018) yielded 141 passed. No APK assembled or device UI acceptance claimed.
 - Still open: encrypted clipboard migration and lock, search/edit/folders and other advanced history controls, independent layouts, compliant Arabic–English translation provider, and on-device acceptance. No intermediate APK is intended. Keep the earlier F1 encryption gate active as well.
 
+## F2 scheduled continuation — independent keyboard pages
+
+- Previous [clipboard CI 48671777356](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48671777356) completed successfully; independently read XML artifact 16468140833: 144 passed, zero errors, failures or skips.
+- UI-019/020/037/038 implementation: Preview now offers a mode selector on the typing and symbols layouts and three independent, bundled computer/programming/math keyboard pages. Switching uses the existing keyboard state machine and active subtype instead of replacing the editor or changing its language. Each page includes a return key and the selector.
+- Computer page uses existing Android navigation, edit and shortcut dispatch, with a forward-delete key mapping and one-shot shortcut Shift. Programming and math use literal entry rather than correction or automatic punctuation/spaces. Actual input support still depends on the host editor.
+- Tests cover table-driven page key inventories, Preview selector visibility in Arabic and English, explicit state transitions without a duplicate toggle, and literal insertion at an existing editor cursor. On-device mode-menu touch behavior and host-specific shortcuts still require acceptance evidence. No APK assembled and no gate marked accepted.
+- Exact focused local JVM XML: **147 passed, 0 failed, 0 errors, 0 skipped**. The inherited, stackless local DefaultDispatcher warning appeared; Gradle returned success. Independent GitHub validation is separate.
+- Next independent F2 task: clipboard search/edit/folder UI and scoped migration for encrypted storage/lock. Continue writing tools and validate host behavior. Translation provider and F1 personal-vocabulary encryption acceptance remain open.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

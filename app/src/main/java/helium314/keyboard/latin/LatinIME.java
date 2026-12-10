@@ -42,6 +42,7 @@ import helium314.keyboard.event.HapticEvent;
 import helium314.keyboard.keyboard.KeyboardActionListener;
 import helium314.keyboard.keyboard.KeyboardActionListenerImpl;
 import helium314.keyboard.keyboard.KeyboardMode;
+import helium314.keyboard.keyboard.KeyboardElement;
 import helium314.keyboard.keyboard.emoji.EmojiPalettesView;
 import helium314.keyboard.keyboard.emoji.EmojiSearchActivity;
 import helium314.keyboard.keyboard.emoji.EmojiSearchActivityKt;
@@ -1494,6 +1495,22 @@ public class LatinIME extends InputMethodService implements
     // This method is public for testability of LatinIME, but also in the future it should
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
+        if ("preview".equals(BuildConfig.BUILD_TYPE) && event.getKeyCode() == KeyCode.NATIQ_LAYOUTS) {
+            stopNatiqVoice(true);
+            mKeyboardSwitcher.showNatiqLayoutSelector(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+            return;
+        }
+        if ("preview".equals(BuildConfig.BUILD_TYPE) && !event.isFunctionalKeyEvent()
+                && event.getMetaState() == 0 && event.getCodePoint() >= 32
+                && Character.isValidCodePoint(event.getCodePoint())
+                && !Character.isISOControl(event.getCodePoint())
+                && mKeyboardSwitcher.isShowingKeyboardId(KeyboardElement.NATIQ_PROGRAMMING, KeyboardElement.NATIQ_MATH)) {
+            stopNatiqVoice(true);
+            mInputLogic.commitNatiqLiteral(event.getCodePoint());
+            mHandler.cancelUpdateSuggestionStrip();
+            mHandler.cancelResumeSuggestions();
+            return;
+        }
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
             if ("preview".equals(BuildConfig.BUILD_TYPE)) {
                 if (mNatiqVoice == null) mNatiqVoice = new NatiqVoice(this);
@@ -1510,6 +1527,12 @@ public class LatinIME extends InputMethodService implements
                         mKeyboardSwitcher.getCurrentKeyboardScript(), mHandler);
         updateStateAfterInputTransaction(completeInputTransaction);
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+    }
+
+    public void clearSuggestionsForNatiqLayout() {
+        mHandler.cancelUpdateSuggestionStrip();
+        mHandler.cancelResumeSuggestions();
+        setSuggestedWords(SuggestedWords.getEmptyInstance());
     }
 
     public void onTextInput(@Nullable String rawText) {

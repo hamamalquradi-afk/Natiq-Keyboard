@@ -26,6 +26,9 @@ internal class KeyCodeDescriptionMapper private constructor() {
         // Special non-character codes defined in Keyboard
         put(Constants.CODE_SPACE, R.string.spoken_description_space)
         put(KeyCode.DELETE, R.string.spoken_description_delete)
+        put(KeyCode.NATIQ_LAYOUTS, R.string.natiq_layout_menu)
+        put(KeyCode.NATIQ_FORWARD_DELETE, R.string.natiq_layout_forward_delete)
+        put(KeyCode.NATIQ_SHORTCUT_SHIFT, R.string.spoken_description_shift)
         put(Constants.CODE_ENTER, R.string.spoken_description_return)
         put(KeyCode.SETTINGS, R.string.spoken_description_settings)
         put(KeyCode.SHIFT, R.string.spoken_description_shift)

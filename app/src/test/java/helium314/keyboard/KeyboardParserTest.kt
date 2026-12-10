@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard
 
+import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodSubtype
 import com.android.inputmethod.keyboard.ProximityInfo
@@ -11,6 +12,9 @@ import helium314.keyboard.keyboard.KeyboardElement
 import helium314.keyboard.keyboard.KeyboardId
 import helium314.keyboard.keyboard.KeyboardLayoutSet
 import helium314.keyboard.keyboard.internal.KeySpecParser.KeySpecParserError
+import helium314.keyboard.keyboard.internal.KeyboardState
+import helium314.keyboard.keyboard.internal.LayoutDirective
+import helium314.keyboard.keyboard.internal.ShiftMode
 import helium314.keyboard.keyboard.internal.KeyboardBuilder
 import helium314.keyboard.keyboard.internal.KeyboardParams
 import helium314.keyboard.keyboard.internal.PopupKeySpec
@@ -25,6 +29,8 @@ import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.POPUP_KEYS_LAYOUT
 import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
 import org.junit.runner.RunWith
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.inOrder
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -484,6 +490,58 @@ f""", // no newline at the end
         } }
         kb.sortedKeys.forEachIndexed { index, key ->
             assertEquals(key.popupKeys?.size, kb2.sortedKeys[index].popupKeys?.size)
+        }
+    }
+
+    @Test fun natiqIndependentPagesContainRequiredKeys() {
+        val editor = EditorInfo()
+        val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
+        fun codes(element: KeyboardElement): Set<Int> {
+            val (keyboard, rows) = buildKeyboard(editor, subtype, element)
+            assertEquals(element, keyboard.mId.element)
+            assertTrue(rows.size >= 4)
+            return keyboard.sortedKeys.map { it.code }.toSet()
+        }
+        val programming = codes(KeyboardElement.NATIQ_PROGRAMMING)
+        for (symbol in "{}[]()<>\\/|\"'1234567890") assertTrue(symbol.code in programming, "Missing $symbol")
+        val math = codes(KeyboardElement.NATIQ_MATH)
+        for (symbol in "+−×÷=≠≤≥√π∑∫∞1234567890") assertTrue(symbol.code in math, "Missing $symbol")
+        val computer = codes(KeyboardElement.NATIQ_COMPUTER)
+        assertTrue(computer.containsAll(listOf(
+            KeyCode.CTRL, KeyCode.ALT, KeyCode.NATIQ_SHORTCUT_SHIFT, KeyCode.ESCAPE,
+            KeyCode.TAB, KeyCode.NATIQ_FORWARD_DELETE, KeyCode.DELETE, KeyCode.PAGE_UP,
+            KeyCode.PAGE_DOWN, KeyCode.MOVE_START_OF_LINE, KeyCode.MOVE_END_OF_LINE,
+            KeyCode.ARROW_UP, KeyCode.ARROW_DOWN, KeyCode.ARROW_LEFT, KeyCode.ARROW_RIGHT,
+            KeyCode.CLIPBOARD_COPY, KeyCode.CLIPBOARD_CUT, KeyCode.CLIPBOARD_PASTE,
+            KeyCode.CLIPBOARD_SELECT_ALL, KeyCode.UNDO, KeyCode.REDO,
+        )))
+        assertEquals(KeyEvent.KEYCODE_FORWARD_DEL, KeyCode.keyCodeToKeyEventCode(KeyCode.NATIQ_FORWARD_DELETE))
+        for (page in listOf(programming, math, computer)) {
+            assertTrue(KeyCode.NATIQ_LAYOUTS in page)
+            assertTrue(KeyCode.ALPHA in page)
+        }
+        assertTrue(KeyCode.NATIQ_LAYOUTS in codes(KeyboardElement.ALPHABET))
+        assertTrue(KeyCode.NATIQ_LAYOUTS in codes(KeyboardElement.SYMBOLS))
+        val arabic = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.forLanguageTag("ar"), "arabic", true)
+        val (arabicKeyboard, _) = buildKeyboard(editor, arabic, KeyboardElement.ALPHABET)
+        assertTrue(arabicKeyboard.sortedKeys.any { it.code == KeyCode.NATIQ_LAYOUTS })
+        assertTrue(arabicKeyboard.sortedKeys.any { it.code == 'ق'.code })
+    }
+
+    @Test fun natiqPickerSwitchesPagesAndReturnsToTypingWithoutRetogglingCurrentPage() {
+        val actions = mock(KeyboardState.SwitchActions::class.java)
+        val state = KeyboardState(actions)
+        state.chooseNatiqLayout(LayoutDirective.Utility.NATIQ_COMPUTER, 0, null)
+        state.chooseNatiqLayout(LayoutDirective.Utility.NATIQ_PROGRAMMING, 0, null)
+        state.chooseNatiqLayout(LayoutDirective.Utility.NATIQ_MATH, 0, null)
+        state.chooseNatiqLayout(LayoutDirective.Utility.NATIQ_MATH, 0, null)
+        state.chooseNatiqLayout(null, 0, null)
+        inOrder(actions).apply {
+            verify(actions).setNatiqKeyboard(KeyboardElement.NATIQ_COMPUTER)
+            verify(actions).setNatiqKeyboard(KeyboardElement.NATIQ_PROGRAMMING)
+            verify(actions).setNatiqKeyboard(KeyboardElement.NATIQ_MATH)
+            verify(actions).setAlphabetKeyboard(ShiftMode.UNSHIFT)
+            verifyNoMoreInteractions()
         }
     }
 

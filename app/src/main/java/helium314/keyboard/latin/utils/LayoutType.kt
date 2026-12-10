@@ -9,6 +9,7 @@ import java.util.EnumMap
 enum class LayoutType {
     MAIN, SYMBOLS, MORE_SYMBOLS, FUNCTIONAL, NUMBER, NUMBER_ROW, NUMPAD,
     NUMPAD_LANDSCAPE, DPAD, PHONE, PHONE_SYMBOLS, EMOJI_BOTTOM, CLIPBOARD_BOTTOM,
+    NATIQ_COMPUTER, NATIQ_PROGRAMMING, NATIQ_MATH,
 ;
     companion object {
         fun EnumMap<LayoutType, String>.toExtraValue() = map { it.key.name + Separators.KV + it.value }.joinToString(Separators.ENTRY)
@@ -38,6 +39,9 @@ enum class LayoutType {
             PHONE_SYMBOLS -> R.string.layout_phone_symbols
             EMOJI_BOTTOM -> R.string.layout_emoji_bottom_row
             CLIPBOARD_BOTTOM -> R.string.layout_clip_bottom_row
+            NATIQ_COMPUTER -> R.string.natiq_layout_computer
+            NATIQ_PROGRAMMING -> R.string.natiq_layout_programming
+            NATIQ_MATH -> R.string.natiq_layout_math
         }
 
         fun getMainLayoutFromExtraValue(extraValue: String): String? {

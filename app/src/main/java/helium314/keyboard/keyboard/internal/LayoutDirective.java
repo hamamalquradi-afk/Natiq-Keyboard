@@ -36,6 +36,9 @@ public sealed interface LayoutDirective {
         CLIPBOARD(KeyboardState.Mode.CLIPBOARD),
         NUMPAD(KeyboardState.Mode.NUMPAD),
         DPAD(KeyboardState.Mode.DPAD),
+        NATIQ_COMPUTER(KeyboardState.Mode.NATIQ_COMPUTER),
+        NATIQ_PROGRAMMING(KeyboardState.Mode.NATIQ_PROGRAMMING),
+        NATIQ_MATH(KeyboardState.Mode.NATIQ_MATH),
     ;
         private final KeyboardState.Mode mMode;
 
