@@ -62,7 +62,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Run Preview and unchanged upstream debug-policy assertions
-        run: ./gradlew --no-daemon :app:testPreviewUnitTest
+        # AGP 9 otherwise only creates local tests for the configured debug test build type.
+        run: ./gradlew --no-daemon -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :app:testPreviewUnitTest
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -100,6 +101,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: natiq-preview-apk
@@ -116,18 +118,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: |
-            sha256sum -c SHA256SUMS
-            adb install NATIQ-Preview-V0.1.apk
-            IME="$(adb shell ime list -a -s | tr -d '\r' | grep '^com.natiq.keyboard/' | head -1)"
-            test -n "$IME"
-            adb shell ime enable "$IME"
-            adb shell ime set "$IME"
-            test "$(adb shell settings get secure default_input_method | tr -d '\r')" = "$IME"
-            adb shell am start -W -n com.natiq.keyboard/helium314.keyboard.settings.SettingsActivity | tee ime-smoke.txt
-            grep -F 'Status: ok' ime-smoke.txt
-            printf 'Android12 x86_64 install and IME selection: PASS\n' | tee -a ime-smoke.txt
-            adb shell cmd package query-services --brief -a android.speech.RecognitionService | tee provider-availability.txt
+          script: bash "$GITHUB_WORKSPACE/.github/scripts/natiq-preview-emulator.sh"
           working-directory: preview-evidence
       - uses: actions/upload-artifact@v4
         if: always()
