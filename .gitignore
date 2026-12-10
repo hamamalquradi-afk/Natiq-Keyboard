@@ -22,3 +22,4 @@ tools/*.txt
 
 # Generated NATIQ Preview-only dictionaries (prepared with pinned inputs).
 /app/src/preview/assets/dicts/
+!/tools/natiq-preview-dictionaries/build-inspector.sh
