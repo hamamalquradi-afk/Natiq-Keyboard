@@ -1,946 +1,395 @@
-# NATIQ ARCHITECTURE — revision 1.1 (consolidated)
-
-المرجع الرسمي الحالي | NATIQ SIMPLE FIRST | الهدف: V1.0.0 | 10 ديسمبر 2026
-
-327 متطلبًا فريدًا، 26 مهمة، 8 مراحل. هذا هو الملف الرئيسي الكامل بعد الدمج، وليس ملحقًا مستقلًا. اسم المسار ثابت للتوافق. النسخة السابقة محفوظة في تاريخ Git. لا يدل اعتماد المواصفات على اكتمال التنفيذ. الحالة الفعلية: [PROJECT_STATUS.md](../../PROJECT_STATUS.md)، وGitHub Actions وPRs.
-
-## القرارات والعقود والمكونات
-
-| 01المعمارية والحدود
-
-نواة واحدة بدل بنية موزعة
-
-احتفظ بمشروع  Gradleاألصلي وواجهات  Androidاألصلية و Java/Kotlinالموجودة .أضف حزًم ا منطقية داخل
-
-app؛ ال تنشئ وحدات  Gradleجديدة إال عند الحاجة إىل  JNIأو عزل عملية محرك الصوت .ال  Composeأو Flutter
-
-أو  React Nativeلمجرد تغيير الواجهة.
-
-
-مسار البيانات
-
- IME / InputMethodServiceثم  SessionControllerثم  AudioRecord + VADثم  SpeechEngineثم
-
- TranscriptAssemblerثم  LanguagePipelineثم  CommandRouterأو  EditorBridgeثم
-
- .InputConnectionجميع التعديالت عىل حقل اإلدخال عبر مسار متسلسل؛ ال يسمح لمحرك خلفي بالكتابة مباشرة
-
-في التطبيق المستقبل.
-
-
-حدود الثقة
-
- PrivacyGateقبل التقاط الصوت أو قراءة السياق أو التخزين أو السحابة ModelManager .مسؤول عن صحة
-
-الملفات؛  EngineRouterمسؤول عن اختيار المزود LocalStore .مسؤول عن البيانات المشفرة.
-
- ResourceGovernorيتحكم بالمهام والذاكرة والحرارة.
-
-
-العقود الداخلية
-
-SpeechEngine: start(config), acceptAudio(frame), partial/final/error, cancel, close.
-
-LanguageProcessor: process(text, flags, protectedSpans). EditorBridge: compose, commit, undo,
-
-cancel. ModelRepository: list, download, verify, activate, delete. CloudProvider: capabilities,
-
- .consent, transcribe, transform, cancelكل نتيجة تحمل  sessionIdو revisionلتجاهل الردود القديمة.
-
-
-
-
-| الإعداد | القيمة الافتراضية |
-| --- | --- |
-| اختيار النموذج الصوتي | AUTO |
-| اكتشاف الصمت قبل معالجة المقطع | Adaptive |
-| وضع الأداء | Adaptive |
-| التصميم الافتراضي | NATIQ Default |
-| عدد الاقتراحات؛ صف أفقي واحد؛ 3–10، 20، 50، AUTO | AUTO |
-| الحافظة؛ وفق مساحة التخزين | Unlimited |
-| طرق تفعيل الأوامر الثلاث؛ سياق، كلمة ناطق، زر | All |
-| تأكيد الأوامر التدميرية | معطّل |
-| البنية؛ السحابة مشروطة بإعداد المزود والموافقة | Hybrid |
-
-
-| 02حزمة التقنيات وإعادة االستخدام
-
- المكون                                                         التقنية  /القرار
-
-                            HeliBoard v4.2؛ إعادة استخدام التخطيطات والقواميس وشريط األدوات والحافظة واإلعدادات؛
-           IME / UI
-                                                   GPL-3.0مع مراجعة التراخيص الفرعية [.]1
-
-                                  Whisper.cpp v1.9.6بحسب الحزمة؛ C++ / GGML / JNI / CMake؛  .MITمثال
-             STT
-                                                         whisper.androidمرجع [.]2
-
-             VAD                 Whisper.cpp VAD / Silero؛ اختبار النموذج والترخيص المثبت قبل توزيعه [.]2،3
-
-                             WhisperBoardوMarmalade STT؛ استخراج األجزاء المرخصة والمفيدة فقط؛ ال نسخ كامل أو
-          مراجع الدمج
-                                                              خدمة مدفوعة [.]4،5
-
-                          قواعد  + Kotlin/Javaقاموس HeliBoard؛  CAMeL Toolsمرجع  offlineلبناء بيانات ،ال Python
-           لغة محلية
-                                                                داخل ].APK [6
-
-                            Qwen2.5-0.5B-Instruct GGUF + llama.cpp؛ أو  AraT5 CODA + ONNX Runtimeعند
-       اختياري NLP
-                                                ثبوت الفائدة .ال تضمين االثنين افتراضًي ا [.]10–7
-
-                             SQLite/Roomعند توافق النسخة؛  SQLCipher Androidعند توافق  minSdkو ABIأو تشفير
-            تخزين
-                                                         حقول بمفتاح ].Keystore [11
-
-                           HTTPSباستخدام عميل المشروع أو  OkHttpعند الحاجة؛  WorkManagerمتوافق للتنزيل/المزامنة
-             شبكة
-                                                   المؤجلة؛ ال يستخدم لتسجيل الصوت الحي.
-
-                                  ،JUnitاختبارات  Android Instrumentationو GitHub Actionsاألصلية؛ قياس
-           اختبارات
-                                                   Macrobenchmark/Perfettoعند الحاجة.
-
-تثبيت كل اعتماد عىل إصدار أو  SHAمعلوم بعد البناء األساسي .ال اعتماد جديد بال إثبات وظيفة وترخيص وتوافق
-
-وحجم .المصادر [ ]15–1في نهاية الوثيقة.
-
-| 03محرك الصوت واإلدراج
-
-التسجيل والجلسة
-
- AudioRecordأحادي القناة  PCM 16-bit / 16 kHzحيث يدعم الجهاز؛ إعادة أخذ العينات فقط عند الضرورة .حلقة
-
-تخزين محدودة في  RAMمع  .backpressureحاالت Idle / Listening / Paused / Processing / Finalizing /
-
- .Errorإذن  RECORD_AUDIOعند االستخدام ،ال تسجيل قبل طلب المستخدم.
-
-
-الكتابة المباشرة والنهائية
-
- Whisper.cppليس محرك  streamingأصلًي ا بالضرورة؛ استخدم نوافذ صوتية متداخلة مع تثبيت المقاطع المؤكدة
-
-ودمج  timestampsوإزالة تكرار حدود النوافذ .في الوضع المباشر تستخدم  setComposingTextثم commitText؛
-
-الوضع النهائي يعالج التسجيل قبل اإلدراج؛ الوضع المزدوج يعرض مسودة ثم يستبدلها فقط إذا بقيت الجلسة
-
-والمنطقة صالحتين [.]12
-
-
-الصمت والتكيف
-
- VADيفصل نهاية المقطع عن نهاية الجلسة .نطاق  1500ms–350مبدئي للتقطيع ،وصمت طويل  10ثواٍن مبدئي
-
-لإلغالق؛ يضبط وفق اختبار اللهجات والضجيج .ال إنهاء بسبب صمت قصير وال استقبال نتائج جلسة سابقة.
-
-
-اإللغاء والتعطل
-
-إلغاء المسودة غير المثبتة دون مسح نص سابق .التراجع عن النص المثبت فقط عند تحقق التطابق مع سياق المحرر
-
-ودعم التطبيق .عند تغيير الحقل أو التطبيق أو قفل الجهاز ُتلغى النتائج المتأخرة .احتفظ بمسودة مؤقتة غير حساسة في
-
-الذاكرة لالسترداد ضمن الجلسة.
-
-
-المزودات
-
-المحلي دائًم ا أساس؛ السحابة عبر واجهة موحدة وموافقة صريحة لكل نوع بيانات ومزود .عند انتهاء المهلة أو فشل
-
-االتصال انتقل للمحلي إن كان جاهًزا ،مع منع تكرار النص .ال تِع د إرسال تسجيالت قديمة دون إذن.
-
-| 04الذكاء اللغوي العربي واإلنجليزي
-
-المسار األساسي السريع
-
-حماية األسماء واألرقام والتواريخ والعمالت والروابط واألكواد والمصطلحات اإلنجليزية؛ تطبيع  Unicodeبحذر؛ تصحيح
-
-قاموسي وسياقي؛ ترقيم؛ تنوين انتقائي؛ إزالة التكرار غير المقصود .ال تحويل آلي لكل هاء إىل تاء مربوطة وال لكل ياء إىل
-
-ألف مقصورة؛ التعديل يتطلب سياًق ا.
-
-
-الفصحى والنحو وإعادة الصياغة
-
- Whisperليس مصحًحا نحوًيا مضموًنا .طبقة  LanguagePipelineتدعم قواعد محلية ،ثم نموذج نصي اختياري.
-
-مرشح ) Qwen2.5-0.5B-Instruct GGUF (Apache-2.0يدعم العربية؛ اختبره عبر  llama.cppعىل عينات يمنية،
-
-وال تعتبره ناجًحا قبل قياس المعنى والسرعة MIT( AraT5 CODA .بحسب بطاقة النموذج) يطبع كتابة اللهجة ،وليس
-
-مترجم فصحى كاماًل ؛  CAMeL Toolsلتحضير القواميس خارج الهاتف.
-
-
-الحماية من الهلوسة
-
-حافظ عىل النص األصلي ،واستخدم مقارنة األرقام والنفي واألسماء والمصطلحات والروابط ،ورفض التحويل عند فشل
-
-التحقق .ال تسمح للنموذج النصي بتنفيذ أوامر أو طلبات شبكة .فشل النموذج يعيد النص المحلي اآلمن ويظهر أن
-
-المعالجة المتقدمة غير متاحة؛ ال يّدعي تنفيذها.
-
-
-الترجمة والتشكيل
-
-ُتختبر ترجمة عربية/إنجليزية وتشكيل كامل اختياري عبر المزود النصي Whisper translate .ليس ترجمة ثنائية عامة.
-
-ال تدمج نموذًجا إضافًي ا حتى يثبت أن المرشح الحالي ال يكفي .التشكيل الكامل والحشو معطالن افتراضًي ا ،والفصحى
-
-والتنوين والنحو والترقيم مفعلة حسب المواصفات.
-
-
-القبول
-
-مجموعة بيانات مرخصة بموافقة المتحدثين :فصحى ،يمني ،لهجات ،مزج لغات ،مصطلحات ،أرقام ونفي .قياس
-
- WER/CERقبل وبعد F1 ،للترقيم ،دقة التنوين ،سالمة المعنى بمراجعة بشرية .ال تسويق مستوى  ChatGPTقبل
-
-اختبار مقارن فعلي.
-
-| 05مدير النماذج الصوتية
-
- النموذج                                                              الحجم المرجعي  /الدور
-
-                 Tiny Q5_1                                      MB 32.15؛ حد أدنى لألجهزة الضعيفة
-
-                 Base Q5_1                                            MB 59.71؛ سرعة وخفة
-
-                 Small Q5_1                                      MB 190.09؛ مرشح البداية للتوازن
-
-                Medium Q5_0                                      MB 539.21؛ اختبار األجهزة القوية
-
-           Large V3 Turbo Q5_0                                MB 574.04؛ خيار دقة/سرعة بعد القياس
-
-األحجام من تقرير حزمة االستعادة وليست قياس تنزيل جديد .النماذج متعددة اللغات؛ ال تستخدم  en.للعربية AUTO .يختار
-
-وفق  benchmarkقصير وذاكرة متاحة وحرارة وزمن المعالجة ،وليس  RAMوحدها.
-
-
-تنزيل وتفعيل آمن
-
-manifest.json: id، revision، source URL، bytes، SHA-256، license، format، language،
-
- .minEngineVersionثّبت  manifestمع إصدار التطبيق أو تحقق من توقيعه بمفتاح موثوق .تنزيل إىل  part.عبر
-
- HTTPSمع  Range/ETagعند دعم الخادم ،تحقق من المساحة والحدود والحجم والهاش ،ثم إعادة تسمية ذرية .ال تفّع ل ملًف ا
-
-غير صالح .ال بيانات هاتف افتراضًي ا .ال ترفع األوزان إىل  Gitوال تضعها داخل .APK
-
-
-إدارة الذاكرة
-
-نموذج صوتي نشط واحد؛ نموذج نصي اختياري ال يحمل بالتوازي إال إذا سمحت الميزانية المقاسة .قفل دورة حياة native
-
- ، handleإلغاء آمن ،تحرير عند ضغط الذاكرة والحرارة .ال حذف نموذج قيد االستخدام .إمكانية تبديل يدوي مع تحذير عند
-
-تجاوز القدرة.
-
-| 06البيانات والقواميس والحافظة والمزامنة
-
-إعادة استخدام التخزين األصلي
-
-افحص القواميس والحافظة وإعدادات  HeliBoardأواًل  .استخدم محواًل وترحياًل قاباًل للتراجع بدل قاعدة مكررة .كيانات
-
-منطقيةDictionaryEntry(id, lang, term, normalized, weight, source, updatedAt) :؛
-
-)ClipboardItem(id, type, encryptedPayload, hash, pinned, folderId, timestamps؛ Template؛
-
-SyncChange؛  .ModelStateال تخزن محتوى حساًس ا في فهرس مكشوف.
-
-
-القواميس
-
-قواميس عربية/إنجليزية أصلية؛ ملفات تخصصية قابلة للتنزيل بترخيص واضح (طبي ،برمجي ،أمني ،هندسي ،أكاديمي،
-
-يمني ولهجات) .بناء األدلة من مصادر مرخصة أو إدخال المستخدم ،ال كشط مصادر مجهولة .تعلم تصحيحات
-
-المستخدم محلًي ا ورفع وزن المصطلح؛ استخدام  promptمحدود لمحرك الصوت عند دعم المحرك ،ال إعادة تدريب
-
-عىل الجهاز 10 .اقتراحات مع تمرير أو عرض مناسب للشاشة.
-
-
-الحافظة
-
-عدم فرض حد للعناصر ،لكن تحقق من السعة؛ تجزئة/تحميل كسول للبحث وعرض النصوص .تثبيت ومجلدات
-
-وقوالب وتحديد متعدد واستيراد وتصدير؛ بصمة أو رمز مرور يهيئه المستخدم .الصور تحفظ كملفات خاصة مشفرة بعد
-
-صالحية  ،URIال تخزين روابط مؤقتة دون معالجة .استخدم  hashمحلًي ا إلزالة التكرار دون تسريب النص؛ ال تراقب
-
-الحافظة خارج ما يسمح به النظام.
-
-
-المزامنة
-
-مزود اختياري مثل  WebDAVمتوافق يهيئه المستخدم أو تخزين يملكه .ال خادم مفروض وال ضمان حصة مجانية لدى
-
-طرف ثالث .تشفير طرفي قبل الرفع؛ مفاتيح مشاركة/استعادة منفصلة عن  Keystoreالمرتبط بالجهاز .سجل تغييرات
-
-مع  UUIDونسخة وtombstone؛ تعارضات التحرير تحفظ نسختين بدل فقد النص .حذف البيانات المحلية والسحابية
-
-حيث يسمح المزود؛ بيان حدود النسخ االحتياطية الخارجية.
-
-
-االستيراد والنسخ
-
-صيغة إصدار واضحة  JSON/ZIPمشفرة بتشفير موثق ومفتاح مشتق من عبارة مرور عبر  KDFموثوقة؛ منع Zip Slip
-
-وأحجام فك الضغط المفرطة؛ تحقق من  schemaقبل االستيراد الذري .ال تصدير المفاتيح الخاصة بـ  Keystoreأو
-
- APIضمن النسخ العامة.
-
-## الواجهة والتحكم الصوتي والاقتراحات والثيمات والحافظة
-
-NATIQ Default مبني على HeliBoard، مع جميع التخطيطات الأصلية وصف الأرقام؛ شريط اقتراحات أفقي واحد، AUTO افتراضيًا. أدوات التصميم والأوضاع والكتابة باليد الواحدة والعائمة والتقسيم اختيارية. اختبر RTL/LTR وإمكانية الوصول.
-
-األوامر
-
- CommandRouterقاموسي مع أنماط عربية ويمنية وإنجليزية؛ طرق  :Allسياق تلقائي أو بادئة ناطق أو زر .استخدم
-
-صيغة  literal escapeللكالم الذي يشبه أمًرا .ال ُتفسر نصوص المحرك أو ردود السحابة عىل أنها أوامر دون المرور
-
-بقواعد الجلسة .األوامر المخصصة محصورة في قائمة إجراءات محلية مسموحة.
-
-
-التنفيذ
-
- EditorBridgeيستخدم  InputConnectionللتحرير والتحديد والنسخ واللصق Unicode grapheme ،للحذف
-
-اآلمن ،و KeyEventحيث يدعم التطبيق .ال تتجاوز نطاق النص الذي يتيحه المحرر .تنسيق غني و Ctrl/Altيعتمد عىل
-
-التطبيق؛ إبالغ المستخدم عند عدم الدعم .عدم إرسال رسالة أو تنفيذ إجراءات خارج التحرير تلقائًي ا.
-
-
-الحذف والتراجع
-
-تأكيد األوامر التدميرية معطل وفق قرار المالك .عند األمر الملتبس ال تنفذ إجراًء تدميرًيا تلقائًي ا .سجل تراجع مؤقت
-
-محلي محدود مرتبط بالحقلُ ،يمسح عند تبديله أو قفل الهاتف ،وال يشمل النص الحساس .االستعادة ليست مضمونة
-
-خارج دعم المحرر.
-
-
-القبول
-
-اختبار كل أمر من  48في محرر تجريبي ثم تطبيقات مختلفة؛ اختبار التمييز بين اإلمالء واألمر ،تغيير المؤشر ،النص
-
-المختلط ،عدم تكرار الحذف ،وعدم فقدان الكتابة العادية عند تعطل اإلمالء.
-
-- إعادة استخدام HeliBoard Themes/Settings/Layouts/Toolbar/Clipboard وطبقة الاقتراحات، وWhisper.cpp وSessionController وPrivacyGate وResourceGovernor. الأسماء ThemeCatalog/Store/Package/Editor/Preview/Renderer/VoiceUI مسؤوليات منطقية لا وحدات جديدة إجبارية.
-- فهرس JSON ثابت المخطط: id, schemaVersion, primaryCategory, tags, type, sizeBytes, sha256, source/license/attribution, thumbnail, assets, staticFallback, palette, font, keyAppearance, allowlisted effects. تنزيل HTTPS من مستودع/GitHub Releases موثوق مع فهرس مثبت أو موقع ومراجعة سلامة؛ لا روابط عشوائية أو كود بعيد. تحقق من التجزئة والحجم والأبعاد وعدد الإطارات والحجم بعد فك الضغط قبل القراءة؛ منع traversal/symlinks وتنفيذ الملفات. تحديث ذري وبديل آمن.
-- WebP/PNG للثابت؛ Animated WebP على الإصدارات المدعومة مع fallback ثابت على الأجهزة غير الداعمة؛ Canvas/VectorDrawable للمؤثرات الخفيفة، لا محرك ألعاب أو فيديو مستقل. تحميل خارج UI، thumbnails صغيرة، render للثيم النشط فقط؛ إيقاف الحركة عند hide/low battery/power saver/thermal pressure، FPS تكيفي.
-- VoiceUI NORMAL / LISTENING_FULL / LISTENING_COMPACT / PAUSED / ENDED، نفس جلسة الإدخال ونفس مؤشر التسجيل؛ طي الصفوف داخل IME لا إخفاء الجلسة خلف التطبيقات. استرجاع لوحة المفاتيح دون فقد أو تكرار.
-- اقتراحات: reuse dictionary/candidate pipeline؛ قائمة أفقية واحدة virtualized/recycled، dedupe وترتيب الصلة، أول النتائج فورًا ثم دفعات غير حاجبة مع إلغاء النتائج القديمة عند تغير النص، AUTO ميزانية تكيفية. لا توليد سحابي تلقائي لأجل ملء العدد. 
-- الحافظة: reuse ClipboardStore وPrivacyGate؛ زر في Toolbar يبدل محتوى IME إلى لوحة الحافظة ثم يرجع. لا صلاحيات زائدة أو نسخ حساسة. المرجع البصري عند توفره.
-- تخصيص محلي عبر منتقي الصور/الملفات، تصدير ومشاركة بإجراء صريح فقط، لا رفع الصور الشخصية تلقائيًا.
-
-
-| 08األمن والخصوصية حسب التصميم
-
-بوابة الخصوصية
-
-افحص  EditorInfo.inputTypeو IME_FLAG_NO_PERSONALIZED_LEARNINGووضع Incognito
-
- واستثناءات التطبيقات .تعطيل التسجيل والتعلم والحافظة والمعالجة السحابية في حقول األسرار المعروفة؛ ال تّد ِع
-كشف جميع األسرار في نص عادي .ال محاولة لتجاوز قيود النظام DICT-021 .يبقى موثًق ا لكن الضوابط الثابتة تمنع
-
-تطبيقه عىل الحقول الحساسة.
-
-
-التخزين والمفاتيح
-
- Android Keystoreلمفاتيح  AES-GCMحيث يدعم النظام؛  nonceفريد لكل تشفير AAD ،مرتبط
-
-بنوع/معرف/إصدار السجل SQLCipher .عند توافق  Androidوالنسخة أو تشفير حقول دون تخزين نص مكشوف.
-
- API21–22يحتاج مساًرا آمًنا مدروًس ا أو تعطيل الوظيفة الحساسة بوضوح ،ال  fallbackإىل  .plaintextقفل الحافظة
-
-عبر  BiometricPromptعند الدعم أو رمز مرور مضبوط.
-
-
-الشبكة
-
- HTTPS/TLSوالتحقق الطبيعي من الشهادات ،عدم  trust-allأو  .HTTPبيانات  APIفي تخزين خاص مشفر ،ال في
-
-المستودع أو سجالت  .CIمزود خارجي محدد بالعنوان والموافقة؛ إلغاء االتصال يوقف المهام ويحذف بيانات اعتماد
-
-المزود محلًي ا .سجل استخدام دون محتوى أو أسرار؛ ال تحليالت أو تقارير أعطال افتراضًي ا.
-
-
-المخاطر واالختبارات
-
-اختبر اختالط جلسات الحقول ،طلبات  HTTPغير مصرح بها ،ملفات نماذج تالفة ،تخزين ممتلئ ،تسرب ملفات مؤقتة،
-
-استخراج نسخ احتياطية ،فقد المفتاح ،وانتهاء صالحية إذن الصور .فحص االعتماديات و SBOMوتراخيص األوزان
-
-والبيانات؛ عدم حفظ تسجيالت افتراضًي ا ،حذف الملفات المؤقتة بعد المعالجة.
-
-
-قاعدة حاكمة
-
-األمان مقدم عىل كل اإلعدادات المتعارضة .ال تشغيل ميكروفون دائم في الخلفية ،ال تسجيل عند القفل ،ال تعلم كلمات
-
-مرور أو رموز تحقق ،ال أدوات تتبع تجارية .المزامنة واإلمالء السحابي ال يعمالن إال بعد إعداد وموافقة فعلية.
-
-| 09األداء واالستقرار والتوافق
-
-المهام
-
-مسار  IMEالرئيسي للواجهة فقط؛  Executorمحدود أو  coroutinesوفق الموجود .مهام الصوت و NLPوالتنزيل
-
-منفصلة وقابلة لإللغاء .عزل  native crashيتطلب عملية  Androidمنفصلة عند إثبات الحاجة ،وليس مجرد
-
-thread؛ اتصال  Binderبرسائل صغيرة ومحدودة وعدم تمرير بيانات ضخمة عبره.
-
-
-ميزانية الموارد
-
- ARM NEONوفق ABI؛  GPUتجريبي بعد اختبار الدعم واالستقرار .CPU fallback ،حساب  Threadsوفق األنوية
-
-وحرارة الجهاز ،تخفيف النموذج أو الدقة عند الضغط .تحميل كسول ،إيقاف  AudioRecordعند الخمول ،تحرير
-
- ،native handlesال  wake lockدائم .ال تبديل نموذج وسط مقطع دون نقطة آمنة.
-
-
-أهداف القياس
-
-فتح دافئ أقل من 300ms؛ ضغط مفاتيح أقل من 50ms؛ اقتراحات أقل من 100ms؛ بدء التسجيل أقل من 500ms
-
-بعد األذونات .هدف  RTF ≤1عىل األجهزة المناسبة .قياس  ،p50/p95، peak RSS/PSSحرارة وبطارية وخمول،
-
- .ANR/crashاألهداف ليست نتائج مثبتة؛ توثيق الجهاز والنموذج وطول التسجيل.
-
-
-التوافق
-
-حافظ عىل  minSdkالمرجعي  21ما أمكن؛ فحص كل مكتبة و ABIقبل اعتمادها .اختبر  Android 12عىل جهاز
-
- ،ARM64وجهاز منخفض الموارد وإصدار حديث؛ اختبارات  API21/23حيث يتوفر .تقييد الوظائف الحديثة حسب
-
- APIمع واجهة صريحة .فصل النماذج عن  APK، R8/shrinkResourcesبعد اختبارات  regression، APKلكل ABI
-
-أو  universalحسب التوزيع.
-
-
-االسترداد
-
-انقطاع شبكة أو ميكروفون أو مساحة أو نموذج تالف ينتج خطأ قاباًل للفهم؛ العودة إىل الكتابة العادية دائًم ا .اختبار تكرار
-
-بدء /إيقاف الصوت وتبديل الحقول وتغيير االتجاه ،عدم تسرب الذاكرة وإعادة تشغيل الخدمة دون إعادة تشغيل الهاتف.
-
-## البناء والتسليم
-
-راجع الحالة الحية قبل استئناف P00؛ لا إعادة رفع المصدر المثبت ولا تغيير الهوية قبل قبول baseline. — P01األساس
-
-تشغيل  github/workflows/natiq-baseline.yml.و  ،assembleDebug/testDebugUnitTestحفظ .Artifact
-
-بعدها تغيير الهوية إىل com.natiq.keyboard؛ مراجعة  manifest authoritiesو IME subtypeوموارد االسم
-
-والتوقيع؛ ال تغيير شامل لحزم  Javaدون حاجة.
-
-
- — P02/P03الصوت واللغة
-
-أواًل محرك محلي واحد ونموذج صالح وإدراج نهائي ،ثم مباشر ومستمر و VADومدير نماذج؛ ثم قواعد وقواميس
-
-وقياسات عربية ،ثم محرك  NLPإضافي ومزود سحابي .اختبار كل شريحة قبل التالية .ال تحميل محركين ثقيلين بال
-
-مبرر.
-
-
- — P04/P05الوظائف واألمان
-
-إعادة استخدام الحافظة والتخطيطات ،ثم أوامر التحرير ،ثم التخصيص والتزامن .األمان والخصوصية منذ  P01وليس
-
-مؤجاًل إىل P05؛  P05إكمال االختبارات والتحسينات .ال تخزين بيانات حقيقية قبل نجاح ضوابط التشفير.
-
-
- — P06/P07القبول واإلصدار
-
- Betaعىل أجهزة فعلية ثم  .stableكل  PRصغير مع اختبارات و Artifactعند الحاجة؛ ثّبت  JDKوSDK/NDK
-
-و Gradleوفق  baselineالفعلي ال التقرير وحده .ال تعطيل اختبار أو تغيير اعتماد عشوائي .توقيع  releaseبمفتاح آمن
-
-ثابت؛ ال رفع المفتاح؛ تحقق  apksignerو SHA-256و SBOMوتوثيق مصدر قابل للبناء .ال قبول بند دون دليل.
-
-## مصفوفة التتبع لجميع المتطلبات
-
-## المعالجة اللغوية (10)
-
-| المعرف | المكون | النطاق | المهمة |
-| --- | --- | --- | --- |
-| LANG-001 | LanguagePipeline / Lexicon | تصحيح إملائي سياقي | P03-T031 |
-| LANG-002 | LanguagePipeline / Lexicon | تصحيح إملائي سياقي | P03-T031 |
-| LANG-003 | LanguagePipeline / Lexicon | تصحيح إملائي سياقي | P03-T031 |
-| LANG-004 | LanguagePipeline / NLP | تنوين وترقيم ونحو | P03-T031 |
-| LANG-005 | LanguagePipeline / NLP | تنوين وترقيم ونحو | P03-T031 |
-| LANG-006 | LanguagePipeline / NLP | تنوين وترقيم ونحو | P03-T032 |
-| LANG-007 | LanguagePipeline | تكرار وحشو | P03-T031 |
-| LANG-008 | LanguagePipeline | تكرار وحشو | P03-T031 |
-| LANG-009 | NLP adapter | فصحى وتشكيل | P03-T032 |
-| LANG-010 | NLP adapter | فصحى وتشكيل | P03-T032 |
-
-## الإملاء الصوتي (14)
-
-| المعرف | المكون | النطاق | المهمة |
-| --- | --- | --- | --- |
-| VOICE-001 | EditorBridge / SessionController | إدراج مباشر ونهائي | P02-T022 |
-| VOICE-002 | EditorBridge / SessionController | إدراج مباشر ونهائي | P02-T021 |
-| VOICE-003 | VAD / TranscriptAssembler | استمرار وصمت وتصحيح | P02-T022 |
-| VOICE-004 | VAD / TranscriptAssembler | استمرار وصمت وتصحيح | P02-T022 |
-| VOICE-005 | VAD / TranscriptAssembler | استمرار وصمت وتصحيح | P02-T022 |
-| VOICE-006 | VAD / TranscriptAssembler | استمرار وصمت وتصحيح | P02-T022 |
-| VOICE-007 | SessionController | إلغاء واسترداد | P02-T022 |
-| VOICE-008 | SessionController | إلغاء واسترداد | P02-T022 |
-| VOICE-009 | SpeechEngine | لغة ومزج | P02-T021 |
-| VOICE-010 | SpeechEngine | لغة ومزج | P02-T021 |
-| VOICE-011 | CommandRouter | تحكم صوتي | P04-T043 |
-| VOICE-012 | SessionController / UI | تنبيه وإغلاق | P02-T022 |
-| VOICE-013 | SessionController / UI | تنبيه وإغلاق | P02-T022 |
-| VOICE-014 | SessionController / UI | تنبيه وإغلاق | P02-T022 |
-
-## المحركات والنماذج (18)
-
-| المعرف | المكون | النطاق | المهمة |
-| --- | --- | --- | --- |
-| MODEL-001 | ResourceGovernor / ModelManager | اختيار تلقائي ويدوي | P02-T023 |
-| MODEL-002 | ResourceGovernor / ModelManager | اختيار تلقائي ويدوي | P02-T023 |
-| MODEL-003 | ModelRepository | تنزيل وسلامة وإدارة | P02-T023 |
-| MODEL-004 | ModelRepository | تنزيل وسلامة وإدارة | P02-T023 |
-| MODEL-005 | ModelRepository | تنزيل وسلامة وإدارة | P02-T023 |
-| MODEL-006 | ModelRepository | تنزيل وسلامة وإدارة | P02-T023 |
-| MODEL-007 | ModelRepository | تنزيل وسلامة وإدارة | P02-T023 |
-| MODEL-008 | ResourceGovernor | ذاكرة ودقة وحرارة | P02-T023 |
-| MODEL-009 | ResourceGovernor | ذاكرة ودقة وحرارة | P02-T023 |
-| MODEL-010 | ResourceGovernor | ذاكرة ودقة وحرارة | P02-T023 |
-| MODEL-011 | ResourceGovernor | ذاكرة ودقة وحرارة | P02-T023 |
-| MODEL-012 | EngineRouter / NetworkPolicy | بيانات وسحابة وبدائل | P02-T023 |
-| MODEL-013 | EngineRouter / NetworkPolicy | بيانات وسحابة وبدائل | P02-T024 |
-| MODEL-014 | EngineRouter / NetworkPolicy | بيانات وسحابة وبدائل | P02-T024 |
-| MODEL-015 | EngineRouter / NetworkPolicy | بيانات وسحابة وبدائل | P02-T024 |
-| MODEL-016 | PrivacyGate / ModelManager | صوت وذاكرة | P02-T021 |
-| MODEL-017 | PrivacyGate / ModelManager | صوت وذاكرة | P02-T023 |
-| MODEL-018 | PrivacyGate / ModelManager | صوت وذاكرة | P02-T023 |
-
-## القواميس والتعلم الشخصي (21)
-
-| المعرف | المكون | النطاق | المهمة |
-| --- | --- | --- | --- |
-| DICT-001 | Lexicon | لغات ولهجات | P03-T033 |
-| DICT-002 | Lexicon | لغات ولهجات | P03-T033 |
-| DICT-003 | Lexicon | لغات ولهجات | P03-T033 |
-| DICT-004 | Lexicon | لغات ولهجات | P03-T033 |
-| DICT-005 | PersonalLexicon / PrivacyGate | تعلم وأسماء | P03-T033 |
-| DICT-006 | PersonalLexicon / PrivacyGate | تعلم وأسماء | P03-T033 |
-| DICT-007 | PersonalLexicon / PrivacyGate | تعلم وأسماء | P03-T033 |
-| DICT-008 | PersonalLexicon / PrivacyGate | تعلم وأسماء | P03-T033 |
-| DICT-009 | Lexicon packs | مصطلحات تخصصية | P03-T033 |
-| DICT-010 | Lexicon packs | مصطلحات تخصصية | P03-T033 |
-| DICT-011 | Lexicon packs | مصطلحات تخصصية | P03-T033 |
-| DICT-012 | Lexicon packs | مصطلحات تخصصية | P03-T033 |
-| DICT-013 | Lexicon packs | مصطلحات تخصصية | P03-T033 |
-| DICT-014 | PersonalLexicon / Suggestions | تحرير وتصدير وترتيب | P03-T033 |
-| DICT-015 | PersonalLexicon / Suggestions | تحرير وتصدير وترتيب | P03-T033 |
-| DICT-016 | PersonalLexicon / Suggestions | تحرير وتصدير وترتيب | P03-T033 |
-| DICT-017 | PersonalLexicon / Suggestions | تحرير وتصدير وترتيب | P03-T033 |
-| DICT-018 | LanguagePipeline / SpeechEngine | تكامل سياقي | P03-T033 |
-| DICT-019 | LanguagePipeline / SpeechEngine | تكامل سياقي | P03-T033 |
-| DICT-020 | SyncAdapter / PrivacyGate | مزامنة وقيد الأسرار | P05-T051 |
-| DICT-021 | SyncAdapter / PrivacyGate | مزامنة وقيد الأسرار | P01-T012 |
-
-## الحافظة الذكية (26)
-
-| المعرف | المكون | النطاق | المهمة |
-| --- | --- | --- | --- |
-| CLIP-001 | ClipboardStore / UI | سعة وحفظ وبحث وتصنيف | P04-T041 |
-| CLIP-002 | ClipboardStore / UI | سعة وحفظ وبحث وتصنيف | P04-T041 |
-| CLIP-003 | ClipboardStore / UI | سعة وحفظ وبحث وتصنيف | P04-T041 |
-| CLIP-004 | ClipboardStore / UI | سعة وحفظ وبحث وتصنيف | P04-T041 |
-| CLIP-005 | ClipboardStore / UI | سعة وحفظ وبحث وتصنيف | P04-T041 |
-| CLIP-006 | ClipboardStore / UI | سعة وحفظ وبحث وتصنيف | P04-T041 |
-| CLIP-007 | ClipboardStore | قوالب وأنواع وإزالة تكرار | P04-T041 |
-| CLIP-008 | ClipboardStore | قوالب وأنواع وإزالة تكرار | P04-T041 |
-| CLIP-009 | ClipboardStore | قوالب وأنواع وإزالة تكرار | P04-T041 |
-| CLIP-010 | ClipboardStore | قوالب وأنواع وإزالة تكرار | P04-T041 |
-| CLIP-011 | ClipboardStore | قوالب وأنواع وإزالة تكرار | P04-T041 |
-| CLIP-012 | ClipboardStore | قوالب وأنواع وإزالة تكرار | P04-T041 |
-| CLIP-013 | Backup / SyncAdapter | نقل واستعادة | P04-T041 |
-| CLIP-014 | Backup / SyncAdapter | نقل واستعادة | P04-T041 |
-| CLIP-015 | Backup / SyncAdapter | نقل واستعادة | P04-T041 |
-| CLIP-016 | Backup / SyncAdapter | نقل واستعادة | P05-T051 |
-| CLIP-017 | Clipboard UI / PrivacyGate | قفل وتحكم ومشاركة | P04-T041 |
-| CLIP-018 | Clipboard UI / PrivacyGate | قفل وتحكم ومشاركة | P04-T041 |
-| CLIP-019 | Clipboard UI / PrivacyGate | قفل وتحكم ومشاركة | P04-T041 |
-| CLIP-020 | Clipboard UI / PrivacyGate | قفل وتحكم ومشاركة | P04-T041 |
-| CLIP-021 | Clipboard UI / PrivacyGate | قفل وتحكم ومشاركة | P04-T041 |
-| CLIP-022 | LanguagePipeline / ClipboardStore | AI وحماية وصور وتحديد | P04-T041 |
-| CLIP-023 | LanguagePipeline / ClipboardStore | AI وحماية وصور وتحديد | P04-T041 |
-| CLIP-024 | LanguagePipeline / ClipboardStore | AI وحماية وصور وتحديد | P04-T041 |
-| CLIP-025 | LanguagePipeline / ClipboardStore | AI وحماية وصور وتحديد | P04-T041 |
-| CLIP-026 | ClipboardStore / UI | Direct clipboard panel; reference appearance pending | P04-T041 |
-
-## التصميم والتخصيص والاقتراحات (36)
-
-| المعرف | المكون | النطاق | المهمة |
-| --- | --- | --- | --- |
-| UI-001 | HeliBoard Themes / Layout | مظهر وتخطيط | P01-T011 |
-| UI-002 | HeliBoard Themes / Layout | مظهر وتخطيط | P04-T042 |
-| UI-003 | HeliBoard Themes / Layout | مظهر وتخطيط | P04-T042 |
-| UI-004 | HeliBoard Themes / Layout | مظهر وتخطيط | P04-T042 |
-| UI-005 | HeliBoard Themes / Layout | مظهر وتخطيط | P04-T042 |
-| UI-006 | HeliBoard Themes / Layout | مظهر وتخطيط | P04-T042 |
-| UI-007 | HeliBoard Themes / Layout | مظهر وتخطيط | P04-T042 |
-| UI-008 | HeliBoard Themes / Layout | مظهر وتخطيط | P04-T042 |
-| UI-009 | Suggestions / Toolbar | أرقام واقتراحات | P04-T042 |
-| UI-010 | Suggestions / Toolbar | Single-row horizontal suggestion strip | P03-T034 |
-| UI-011 | Suggestions / Toolbar | Adaptive candidate limits | P03-T034 |
-| UI-012 | Suggestions / Toolbar | أرقام واقتراحات | P04-T042 |
-| UI-013 | EditorBridge / Toolbar | مفاتيح وتحرير | P04-T042 |
-| UI-014 | EditorBridge / Toolbar | مفاتيح وتحرير | P04-T042 |
-| UI-015 | EditorBridge / Toolbar | مفاتيح وتحرير | P04-T042 |
-| UI-016 | EditorBridge / Toolbar | مفاتيح وتحرير | P04-T042 |
-| UI-017 | EditorBridge / Toolbar | مفاتيح وتحرير | P04-T042 |
-| UI-018 | EditorBridge / Toolbar | مفاتيح وتحرير | P04-T042 |
-| UI-019 | HeliBoard Layouts | رموز وتشكيل وسحب | P04-T042 |
-| UI-020 | HeliBoard Layouts | رموز وتشكيل وسحب | P04-T042 |
-| UI-021 | HeliBoard Layouts | رموز وتشكيل وسحب | P04-T042 |
-| UI-022 | HeliBoard Layouts | رموز وتشكيل وسحب | P04-T042 |
-| UI-023 | HeliBoard Layouts | رموز وتشكيل وسحب | P04-T042 |
-| UI-024 | HeliBoard UI / Voice UI | أوضاع ومفاتيح وميكروفون | P04-T042 |
-| UI-025 | HeliBoard UI / Voice UI | أوضاع ومفاتيح وميكروفون | P04-T042 |
-| UI-026 | HeliBoard UI / Voice UI | أوضاع ومفاتيح وميكروفون | P04-T042 |
-| UI-027 | HeliBoard UI / Voice UI | أوضاع ومفاتيح وميكروفون | P04-T042 |
-| UI-028 | HeliBoard UI / Voice UI | أوضاع ومفاتيح وميكروفون | P04-T042 |
-| UI-029 | Settings / Layout | تخصيص واستعادة ولغات | P04-T042 |
-| UI-030 | Settings / Layout | تخصيص واستعادة ولغات | P04-T042 |
-| UI-031 | Settings / Layout | تخصيص واستعادة ولغات | P04-T042 |
-| UI-032 | Settings / Layout | تخصيص واستعادة ولغات | P04-T042 |
-| UI-033 | Settings / Layout | تخصيص واستعادة ولغات | P04-T042 |
-| UI-034 | Settings / Layout | تخصيص واستعادة ولغات | P04-T042 |
-| UI-035 | Settings / Layout | تخصيص واستعادة ولغات | P04-T042 |
-| UI-036 | Settings / Layout | تخصيص واستعادة ولغات | P04-T042 |
-
-## الأوامر الصوتية (48)
-
-| المعرف | المكون | النطاق | المهمة |
-| --- | --- | --- | --- |
-| CMD-001 | CommandRouter / EditorBridge | تحرير النص | P04-T043 |
-| CMD-002 | CommandRouter / EditorBridge | تحرير النص | P04-T043 |
-| CMD-003 | CommandRouter / EditorBridge | تحرير النص | P04-T043 |
-| CMD-004 | CommandRouter / EditorBridge | تحرير النص | P04-T043 |
-| CMD-005 | CommandRouter / EditorBridge | تحرير النص | P04-T043 |
-| CMD-006 | CommandRouter / EditorBridge | تحرير النص | P04-T043 |
-| CMD-007 | CommandRouter / EditorBridge | تحرير النص | P04-T043 |
-| CMD-008 | CommandRouter / EditorBridge | تحرير النص | P04-T043 |
-| CMD-009 | CommandRouter / EditorBridge | تحرير النص | P04-T043 |
-| CMD-010 | CommandRouter / EditorBridge | تحرير النص | P04-T043 |
-| CMD-011 | CommandRouter / EditorBridge | تحرير النص | P04-T043 |
-| CMD-012 | CommandRouter / EditorBridge | تحرير النص | P04-T043 |
-| CMD-013 | CommandRouter / EditorBridge | تحرير النص | P04-T043 |
-| CMD-014 | CommandRouter / EditorBridge | تحرير النص | P04-T043 |
-| CMD-015 | CommandRouter / EditorBridge | تنسيق وأرقام | P04-T043 |
-| CMD-016 | CommandRouter / EditorBridge | تنسيق وأرقام | P04-T043 |
-| CMD-017 | CommandRouter / EditorBridge | تنسيق وأرقام | P04-T043 |
-| CMD-018 | CommandRouter / EditorBridge | تنسيق وأرقام | P04-T043 |
-| CMD-019 | CommandRouter / EditorBridge | تنسيق وأرقام | P04-T043 |
-| CMD-020 | CommandRouter / EditorBridge | تنسيق وأرقام | P04-T043 |
-| CMD-021 | CommandRouter / EditorBridge | تنسيق وأرقام | P04-T043 |
-| CMD-022 | CommandRouter / EditorBridge | تنسيق وأرقام | P04-T043 |
-| CMD-023 | CommandRouter / NLP adapter | لغة وترجمة واستعادة | P04-T043 |
-| CMD-024 | CommandRouter / NLP adapter | لغة وترجمة واستعادة | P04-T043 |
-| CMD-025 | CommandRouter / NLP adapter | لغة وترجمة واستعادة | P04-T043 |
-| CMD-026 | CommandRouter / NLP adapter | لغة وترجمة واستعادة | P04-T043 |
-| CMD-027 | CommandRouter / NLP adapter | لغة وترجمة واستعادة | P04-T043 |
-| CMD-028 | CommandRouter / NLP adapter | لغة وترجمة واستعادة | P04-T043 |
-| CMD-029 | CommandRouter / NLP adapter | لغة وترجمة واستعادة | P04-T043 |
-| CMD-030 | CommandRouter / NLP adapter | لغة وترجمة واستعادة | P04-T043 |
-| CMD-031 | CommandRouter / NLP adapter | لغة وترجمة واستعادة | P04-T043 |
-| CMD-032 | CommandRouter / NLP adapter | لغة وترجمة واستعادة | P04-T043 |
-| CMD-033 | CommandRouter / NLP adapter | لغة وترجمة واستعادة | P04-T043 |
-| CMD-034 | CommandRouter / NLP adapter | لغة وترجمة واستعادة | P04-T043 |
-| CMD-035 | CommandRouter / NLP adapter | لغة وترجمة واستعادة | P04-T043 |
-| CMD-036 | CommandRouter / SessionController | تحكم وإعدادات ولغات | P04-T043 |
-| CMD-037 | CommandRouter / SessionController | تحكم وإعدادات ولغات | P04-T043 |
-| CMD-038 | CommandRouter / SessionController | تحكم وإعدادات ولغات | P04-T043 |
-| CMD-039 | CommandRouter / SessionController | تحكم وإعدادات ولغات | P04-T043 |
-| CMD-040 | CommandRouter / SessionController | تحكم وإعدادات ولغات | P04-T043 |
-| CMD-041 | CommandRouter / SessionController | تحكم وإعدادات ولغات | P04-T043 |
-| CMD-042 | CommandRouter / SessionController | تحكم وإعدادات ولغات | P04-T043 |
-| CMD-043 | CommandRouter / SessionController | تحكم وإعدادات ولغات | P04-T043 |
-| CMD-044 | CommandRouter / SessionController | تحكم وإعدادات ولغات | P04-T043 |
-| CMD-045 | CommandRouter / SessionController | تحكم وإعدادات ولغات | P04-T043 |
-| CMD-046 | CommandRouter / SessionController | تحكم وإعدادات ولغات | P04-T043 |
-| CMD-047 | CommandRouter / SessionController | تحكم وإعدادات ولغات | P04-T043 |
-| CMD-048 | CommandRouter / SessionController | تحكم وإعدادات ولغات | P04-T043 |
-
-## الخصوصية والأمان (32)
-
-| المعرف | المكون | النطاق | المهمة |
-| --- | --- | --- | --- |
-| SEC-001 | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P04-T041 |
-| SEC-002 | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P03-T033 |
-| SEC-003 | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P01-T012 |
-| SEC-004 | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P02-T024 |
-| SEC-005 | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P04-T041 |
-| SEC-006 | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P05-T052 |
-| SEC-007 | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P04-T041 |
-| SEC-008 | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P04-T041 |
-| SEC-009 | PrivacyGate / SessionController | خصوصية الصوت | P02-T021 |
-| SEC-010 | PrivacyGate / SessionController | خصوصية الصوت | P02-T021 |
-| SEC-011 | PrivacyGate / SessionController | خصوصية الصوت | P02-T021 |
-| SEC-012 | PrivacyGate / SessionController | خصوصية الصوت | P02-T021 |
-| SEC-013 | PrivacyGate / SessionController | خصوصية الصوت | P02-T021 |
-| SEC-014 | PrivacyGate / SessionController | خصوصية الصوت | P02-T021 |
-| SEC-015 | PrivacyGate / SessionController | خصوصية الصوت | P02-T021 |
-| SEC-016 | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P02-T024 |
-| SEC-017 | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P05-T051 |
-| SEC-018 | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P05-T051 |
-| SEC-019 | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P02-T024 |
-| SEC-020 | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P02-T024 |
-| SEC-021 | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P02-T024 |
-| SEC-022 | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P02-T024 |
-| SEC-023 | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P05-T052 |
-| SEC-024 | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P05-T052 |
-| SEC-025 | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P01-T012 |
-| SEC-026 | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P01-T012 |
-| SEC-027 | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P01-T012 |
-| SEC-028 | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P04-T041 |
-| SEC-029 | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P03-T033 |
-| SEC-030 | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P03-T033 |
-| SEC-031 | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P02-T023 |
-| SEC-032 | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P01-T012 |
-
-## الأداء والاستقرار (48)
-
-| المعرف | المكون | النطاق | المهمة |
-| --- | --- | --- | --- |
-| PERF-001 | IME / TaskScheduler | سرعة وواجهة | P01-T013 |
-| PERF-002 | IME / TaskScheduler | سرعة وواجهة | P01-T013 |
-| PERF-003 | IME / TaskScheduler | سرعة وواجهة | P01-T013 |
-| PERF-004 | IME / TaskScheduler | سرعة وواجهة | P01-T013 |
-| PERF-005 | IME / TaskScheduler | سرعة وواجهة | P01-T013 |
-| PERF-006 | IME / TaskScheduler | سرعة وواجهة | P01-T013 |
-| PERF-007 | IME / TaskScheduler | سرعة وواجهة | P03-T033 |
-| PERF-008 | IME / TaskScheduler | سرعة وواجهة | P01-T013 |
-| PERF-009 | ResourceGovernor / JNI | معالج وذاكرة | P02-T023 |
-| PERF-010 | ResourceGovernor / JNI | معالج وذاكرة | P02-T023 |
-| PERF-011 | ResourceGovernor / JNI | معالج وذاكرة | P05-T053 |
-| PERF-012 | ResourceGovernor / JNI | معالج وذاكرة | P02-T023 |
-| PERF-013 | ResourceGovernor / JNI | معالج وذاكرة | P02-T023 |
-| PERF-014 | ResourceGovernor / JNI | معالج وذاكرة | P02-T023 |
-| PERF-015 | ResourceGovernor / JNI | معالج وذاكرة | P02-T023 |
-| PERF-016 | ResourceGovernor / JNI | معالج وذاكرة | P02-T023 |
-| PERF-017 | ResourceGovernor / JNI | معالج وذاكرة | P02-T023 |
-| PERF-018 | ResourceGovernor / JNI | معالج وذاكرة | P02-T023 |
-| PERF-019 | ResourceGovernor | بطارية وحرارة | P02-T023 |
-| PERF-020 | ResourceGovernor | بطارية وحرارة | P02-T023 |
-| PERF-021 | ResourceGovernor | بطارية وحرارة | P02-T023 |
-| PERF-022 | ResourceGovernor | بطارية وحرارة | P02-T023 |
-| PERF-023 | ResourceGovernor | بطارية وحرارة | P05-T053 |
-| PERF-024 | ResourceGovernor | بطارية وحرارة | P05-T053 |
-| PERF-025 | ResourceGovernor | بطارية وحرارة | P05-T053 |
-| PERF-026 | ResourceGovernor | بطارية وحرارة | P05-T053 |
-| PERF-027 | SessionController / Recovery | استقرار واستعادة | P02-T022 |
-| PERF-028 | SessionController / Recovery | استقرار واستعادة | P02-T022 |
-| PERF-029 | SessionController / Recovery | استقرار واستعادة | P02-T022 |
-| PERF-030 | SessionController / Recovery | استقرار واستعادة | P02-T024 |
-| PERF-031 | SessionController / Recovery | استقرار واستعادة | P02-T022 |
-| PERF-032 | SessionController / Recovery | استقرار واستعادة | P02-T024 |
-| PERF-033 | SessionController / Recovery | استقرار واستعادة | P02-T022 |
-| PERF-034 | SessionController / Recovery | استقرار واستعادة | P04-T041 |
-| PERF-035 | SessionController / Recovery | استقرار واستعادة | P04-T041 |
-| PERF-036 | SessionController / Recovery | استقرار واستعادة | P02-T023 |
-| PERF-037 | SessionController / Recovery | استقرار واستعادة | P05-T053 |
-| PERF-038 | SessionController / Recovery | استقرار واستعادة | P02-T022 |
-| PERF-039 | Build / Benchmark / Settings | توافق وتحسين | P05-T053 |
-| PERF-040 | Build / Benchmark / Settings | توافق وتحسين | P02-T023 |
-| PERF-041 | Build / Benchmark / Settings | توافق وتحسين | P05-T053 |
-| PERF-042 | Build / Benchmark / Settings | توافق وتحسين | P05-T053 |
-| PERF-043 | Build / Benchmark / Settings | توافق وتحسين | P05-T053 |
-| PERF-044 | Build / Benchmark / Settings | توافق وتحسين | P02-T023 |
-| PERF-045 | Build / Benchmark / Settings | توافق وتحسين | P05-T053 |
-| PERF-046 | Build / Benchmark / Settings | توافق وتحسين | P05-T053 |
-| PERF-047 | Build / Benchmark / Settings | توافق وتحسين | P01-T013 |
-| PERF-048 | Build / Benchmark / Settings | توافق وتحسين | P01-T013 |
-
-## مكتبة الثيمات وواجهة الصوت (74)
-
-| المعرف | المكون | النطاق | المهمة |
-| --- | --- | --- | --- |
-| THEME-001 | ThemeCatalog | Theme library / Voice UI | P04-T042 |
-| THEME-002 | ThemeCatalog | Theme library / Voice UI | P04-T042 |
-| THEME-003 | ThemeRenderer | Theme library / Voice UI | P04-T042 |
-| THEME-004 | ThemeRenderer | Theme library / Voice UI | P04-T042 |
-| THEME-005 | ThemeCatalog | Theme library / Voice UI | P04-T042 |
-| THEME-006 | ThemeCatalog | Theme library / Voice UI | P04-T042 |
-| THEME-007 | ThemeCatalog | Theme library / Voice UI | P04-T042 |
-| THEME-008 | ThemePreview | Theme library / Voice UI | P04-T042 |
-| THEME-009 | ThemeRenderer | Theme library / Voice UI | P04-T042 |
-| THEME-010 | ThemeDownload | Theme library / Voice UI | P04-T042 |
-| THEME-011 | ThemeCatalog | Theme library / Voice UI | P04-T042 |
-| THEME-012 | ThemeStore | Theme library / Voice UI | P04-T042 |
-| THEME-013 | ThemeStore | Theme library / Voice UI | P04-T042 |
-| THEME-014 | ThemeStore | Theme library / Voice UI | P04-T042 |
-| THEME-015 | ThemeStore | Theme library / Voice UI | P04-T042 |
-| THEME-016 | ThemeCatalog | Theme library / Voice UI | P04-T042 |
-| THEME-017 | ThemeRenderer | Theme library / Voice UI | P04-T042 |
-| THEME-018 | ThemeRenderer | Theme library / Voice UI | P04-T042 |
-| THEME-019 | ThemeRenderer | Theme library / Voice UI | P04-T042 |
-| THEME-020 | ThemeRenderer | Theme library / Voice UI | P04-T042 |
-| THEME-021 | ThemeRenderer | Theme library / Voice UI | P04-T042 |
-| THEME-022 | ThemeRenderer | Theme library / Voice UI | P04-T042 |
-| THEME-023 | ThemeRenderer | Theme library / Voice UI | P04-T042 |
-| THEME-024 | ThemeRenderer | Theme library / Voice UI | P04-T042 |
-| THEME-025 | ThemePreview | Theme library / Voice UI | P04-T042 |
-| THEME-026 | ThemeSettings | Theme library / Voice UI | P04-T042 |
-| THEME-027 | ThemeSettings | Theme library / Voice UI | P04-T042 |
-| THEME-028 | ThemeRenderer | Theme library / Voice UI | P04-T042 |
-| THEME-029 | ThemeSettings | Theme library / Voice UI | P04-T042 |
-| THEME-030 | ThemeEditor | Theme library / Voice UI | P04-T042 |
-| THEME-031 | ThemeEditor | Theme library / Voice UI | P04-T042 |
-| THEME-032 | ThemeEditor | Theme library / Voice UI | P04-T042 |
-| THEME-033 | ThemeEditor | Theme library / Voice UI | P04-T042 |
-| THEME-034 | ThemeEditor | Theme library / Voice UI | P04-T042 |
-| THEME-035 | ThemeEditor | Theme library / Voice UI | P04-T042 |
-| THEME-036 | ThemeEditor | Theme library / Voice UI | P04-T042 |
-| THEME-037 | ThemeEditor | Theme library / Voice UI | P04-T042 |
-| THEME-038 | ThemeEditor | Theme library / Voice UI | P04-T042 |
-| THEME-039 | ThemeEditor | Theme library / Voice UI | P04-T042 |
-| THEME-040 | ThemeEditor | Theme library / Voice UI | P04-T042 |
-| THEME-041 | ThemeEditor | Theme library / Voice UI | P04-T042 |
-| THEME-042 | ThemeEditor | Theme library / Voice UI | P04-T042 |
-| THEME-043 | ThemeEditor | Theme library / Voice UI | P04-T042 |
-| THEME-044 | ThemeStore | Theme library / Voice UI | P04-T042 |
-| THEME-045 | ThemeStore | Theme library / Voice UI | P04-T042 |
-| THEME-046 | ThemePackage | Theme library / Voice UI | P04-T042 |
-| THEME-047 | ThemePackage | Theme library / Voice UI | P04-T042 |
-| THEME-048 | HeliBoard Themes | Theme library / Voice UI | P01-T011 |
-| THEME-049 | VoiceUI | Theme library / Voice UI | P02-T022 |
-| THEME-050 | VoiceUI | Theme library / Voice UI | P02-T022 |
-| THEME-051 | VoiceUI | Theme library / Voice UI | P02-T022 |
-| THEME-052 | VoiceUI | Theme library / Voice UI | P02-T022 |
-| THEME-053 | VoiceSession | Theme library / Voice UI | P02-T022 |
-| THEME-054 | EditorBridge | Theme library / Voice UI | P02-T022 |
-| THEME-055 | VoiceSession | Theme library / Voice UI | P02-T022 |
-| THEME-056 | VoiceUI | Theme library / Voice UI | P02-T022 |
-| THEME-057 | VoiceSession / PrivacyGate | Theme library / Voice UI | P02-T022 |
-| THEME-058 | EditorBridge | Theme library / Voice UI | P02-T022 |
-| THEME-059 | ThemeRenderer / VoiceUI | Theme library / Voice UI | P04-T042 |
-| THEME-060 | ThemePackage | Theme library / Voice UI | P04-T042 |
-| THEME-061 | ThemeCatalog | Theme library / Voice UI | P04-T042 |
-| THEME-062 | ThemeRenderer / ResourceGovernor | Theme library / Voice UI | P04-T042 |
-| THEME-063 | ThemeRenderer | Theme library / Voice UI | P04-T042 |
-| THEME-064 | ResourceGovernor | Theme library / Voice UI | P05-T053 |
-| THEME-065 | ResourceGovernor | Theme library / Voice UI | P05-T053 |
-| THEME-066 | ResourceGovernor | Theme library / Voice UI | P05-T053 |
-| THEME-067 | ResourceGovernor | Theme library / Voice UI | P05-T053 |
-| THEME-068 | ResourceGovernor | Theme library / Voice UI | P05-T053 |
-| THEME-069 | ThemeRenderer | Theme library / Voice UI | P04-T042 |
-| THEME-070 | ThemePackage | Theme library / Voice UI | P04-T042 |
-| THEME-071 | ThemeCatalog | Theme library / Voice UI | P04-T042 |
-| THEME-072 | ThemePackage | Theme library / Voice UI | P04-T042 |
-| THEME-073 | ThemeCatalog / PrivacyGate | Theme library / Voice UI | P04-T042 |
-| THEME-074 | HeliBoard Layout / ThemeRenderer | Theme library / Voice UI | P04-T042 |
-
-| 12المخاطر وبوابات القرار
-
-مخاطر عالية
-
-دقة اللهجة اليمنية والفصحى :اختبار مقارن مع النص الخام وحماية المعنى .زمن  Whisperعىل الهواتف:
-
- benchmarkقبل اختيار  .AUTOتكامل  :IMEاختبار  composing/commitفي تطبيقات حقيقية .تعطل :++C
-
-عزل عند الحاجة .التزامن :ال تفعيل فعلي قبل مراجعة تشفير ومفاتيح واسترداد.
-
-
-بوابات التبني
-
- HeliBoardو :Whisper.cppمثبتان وفق تقرير االستعادة ،يعاد التحقق بعد الرفع Qwen .و AraT5وONNX
-
-و :SQLCipherمرشحون ال اعتماد إلزامي؛ قبولهم يتطلب ترخيص الكود واألوزان والبيانات ،توافق  ،SDK/ABIحجم
-
-وذاكرة ،جودة واختبارات .ال ُيستبدل محرك أو مصدر قبل إثبات فشل واضح.
-
-
-التكلفة
-
-الوظائف األساسية محلية مجانية .خدمات سحابية قد تفرض حصة أو سعًرا؛ ال اعتماد عىل حساب مدفوع وال وعد
-
-بمجانية غير محدودة GitHub Actions .و Codespacesوفق الحصة الفعلية .ال شراء أو إضافة وسيلة دفع دون قرار
-
-المالك.
-
-
-تعريف اإلنجاز
-
-لكل بند ،ID :حالة التنفيذ ،PR/commit ،حالة اختبار ،دليل ،قيود .ال تساوي إتاحة مفتاح في اإلعدادات نجاح الوظيفة.
-
-ال تنتقل للنسخة المستقرة إال بتحقيق المتطلبات أو قرار تغيير موثق من المالك .هذه الوثيقة تصميم؛ لم ُينفذ بناء أو
-
-اختبار جهاز أثناء إعدادها.
-
-| المصادر والتراخيص13
-
- مراجعة التراخيص الفرعية،HeliBoard — GPL-3.0 ]1[
-
-https://github.com/HeliBorg/HeliBoard
-
-VAD وWhisper.cpp — MIT، Android example ]2[
-
-https://github.com/ggml-org/whisper.cpp
-
- — تحقق من ترخيص األوزان واإلصدارSilero VAD ]3[
-
-https://github.com/snakers4/silero-vad
-
- — مرجع دمج ال تبعية إلزاميةWhisperBoard ]4[
-
-https://github.com/david-digitis/WhisperBoard
-
- لكل مكونNOTICE  — راجعMarmalade STT ]5[
-
-https://github.com/maxwhipw/marmalade-stt-android
-
- للكود؛ البيانات لها تراخيص مستقلةCAMeL Tools — MIT ]6[
-
-https://github.com/CAMeL-Lab/camel_tools
-
- حسب بطاقة النموذجQwen2.5 0.5B GGUF — Apache-2.0 ]7[
-
-https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
-
- تحقق من اإلصدار،GGUF  — مرشح تشغيلllama.cpp ]8[
-
-https://github.com/ggml-org/llama.cpp
-
- حسب بطاقة النموذجAraT5 CODA — MIT ]9[
-
-https://huggingface.co/CAMeL-Lab/arat5-coda
-
-ONNX Runtime — MIT ]10[
-
-https://github.com/microsoft/onnxruntime
-
-BSD-style  — ترخيصSQLCipher Android ]11[
-
-https://github.com/sqlcipher/sqlcipher-android
-
- — واجهة اإلدراجAndroid InputConnection ]12[
-
-https://developer.android.com/reference/android/view/inputmethod/InputConnection
-
- — حماية المفاتيحAndroid Keystore ]13[
-
-https://developer.android.com/privacy-and-security/keystore
-
-revision  — تحقق من كلWhisper model weights ]14[
-
-https://huggingface.co/ggerganov/whisper.cpp
-
- — المهام المؤجلةAndroid WorkManager ]15[
-
-https://developer.android.com/topic/libraries/architecture/workmanager
-
- ال ُيعد. والمراجع اإلضافية مخصصة للتحقق عند التنفيذAndroid ؛ روابط بعض واجهات2026  ديسمبر10 المصادر العامة روجعت انتقائًي ا في
-
-.إدراج الرابط تدقيًق ا كاماًل للكود أو الترخيص
+# NATIQ ARCHITECTURE — revision 1.2
+
+المرجع الرسمي المقترح revision 1.2 | NATIQ SIMPLE FIRST | V1.0.0 ثم V2.0.0
+
+345 معرفًا فريدًا (327 محفوظة + 18 جديدة)، 246 لـV1 و99 مؤجلة لـV2. ثماني مراحل V1 و26 مهمة. نطاق معتمد من المالك في المحادثة؛ ليس دليل تنفيذ أو قبول. هذا التعديل في PR مستقل؛ المرجع السابق في Git bdb2eeaff66d0603c4927c65e159a906c6a1e9b1. لا تعديل لـ PROJECT_STATUS.md أثناء عمل P00.
+
+## سياسة النطاق
+V1: لوحة مفاتيح كاملة مستقرة مستوحاة وظيفيًا من تمام دون نسخ مواردها. إعادة استخدام HeliBoard v4.2 وPreview المثبت، لا Whisper/GGML runtime أو نموذج AI أو تنزيل نموذج بواسطة ناطق أو ترجمة محلية. خدمة Android SpeechRecognizer حسب توفرها؛ إذا تعذرت يعرض السبب وتستمر الكتابة اليدوية. لا ضمان عمل الصوت بلا شبكة. V2: كل المعرفات المؤجلة محفوظة وغير مانعة لقبول V1، لا تنفيذ لها في V1. لا إعلانات أو تتبع أو اشتراك أو طلب دفع أو حساب للمستخدم. الأمان أولًا.
+
+الترجمة عبر الإنترنت: مزود واحد فقط، اختيار الخدمة BLOCKED حتى إثبات الترخيص/شروط الاستخدام، العربية والإنجليزية في الاتجاهين، السرعة والحدود والخصوصية وتكلفة صفر وعدم طلب حساب أو مفتاح أو تنزيل للمستخدم. LibreTranslate مرشح مشروط بخادم مصرح؛ لا افتراض أن الخدمة العامة مجانية بلا قيود (https://docs.libretranslate.com/guides/api_usage/). لا API غير رسمي أو تجاوز قيود. النص المرسل فقط في وضع الترجمة بعد موافقة أو بطلب ترجمة المنسوخ. تقسيم النصوص الطويلة مع حفظ الترتيب والتنبيه عند تعذر الإكمال. الوصول للحافظة وفق Android: https://developer.android.com/about/versions/10/privacy/changes ؛ زر عائم اختياري بإذن، بديل داخل الحافظة/المشاركة عند القيود، لا تحايل.
+
+التخطيطات: صفحات مستقلة عادية (AR/EN)، رموز عادية، كمبيوتر، برمجة، رياضيات. زر وضع واضح مثل 123/لوحات، محدد مباشر، العودة للتخطيط السابق مع اللغة والمؤشر. ليست مجرد أيقونات في شريط الأدوات. Ctrl/Alt/Shift/Esc/Tab/Delete/Home/End/PgUp/PgDn والأسهم والنسخ/القص/اللصق/تحديد الكل/تراجع/إعادة في صفحة الكمبيوتر؛ البرمجة أقواس وأشرطة وعوامل؛ الرياضيات + − × ÷ = ≠ ≤ ≥ √ π ∑ ∫ ∞. توافق الاختصارات حسب التطبيق المستقبل، لا ضمان غير مدعوم.
+
+الثيمات: 500 فريدة مرخصة فعلية، 350 ثابتة و150 متحركة، 12 ثابتة مدمجة، 338 ثابتة و150 متحركة تنزيل اختياري، 30 تصنيفًا. لا تحميل نماذج ترجمة/AI؛ تنزيل الثيمات اختياري مختلف. ثيم NATIQ Default الحالي محمي. الحركة خفيفة وتوقف عند إخفاء IME/حرارة/بطارية. لا موارد ملكية من تمام.
+
+القواميس: أعِد استخدام Preview V0.1.1 بعد تحقق القبول؛ الأرقام المثبتة في سجل CI 454477 عربي و189198 إنجليزي (منها 29735 إضافة)، لا خلط بين حجم المفردات وعدد الاقتراحات. صف واحد RTL/LTR، 3–10 و20 و50 وAUTO ضمن الحد المفيد الآمن؛ لا حشو أو إعادة نتائج قديمة. اختبر التمرير والاختيار فعليًا. لا إعادة استيراد أو محرك موازٍ إن كانت النتائج كافية.
+
+الحافظة محلية مشفرة وقابلة للقفل، لا حد اصطناعي ضمن التخزين، لا حفظ أو تعلم بيانات حساسة. النسخ الاحتياطي محلي مشفر، المزامنة المؤجلة. النصوص والخطوط: زخرفة Unicode قابلة للإدراج، خط واجهة IME لا يفرض خطًا على التطبيق المستقبل.
+
+## جرد إعادة الاستخدام (فحص Preview 9650a306a24e4ab6e04ee44cee2889c90f94bb88)
+- NatiqVoice.kt، LatinIME وInputLogic وRichInputConnection: مسار الصوت والإدراج القائم؛ حماية جلسات الهاتف.
+- DictionaryFactory.kt، DictionaryInfoUtils.kt، DictionaryFacilitatorImpl.kt، Suggest.kt، SuggestedWords.java، SuggestionStripView.kt وJNI: قواميس واقتراحات؛ لا محرك ثانٍ.
+- ToolbarUtils.kt، ToolbarKeysCustomizer.kt، ToolbarScreen.kt: تخصيص الأدوات موجود في المصدر، يحتاج تحقق وتحسين.
+- ClipboardHistoryManager.kt، ClipboardDao.kt، ClipboardHistoryView.kt وClipboardAdapter.kt: توسيع الحافظة والقفل والبحث والمجلدات؛ لا إعادة إنشاء النواة.
+- PersonalDictionaryScreen.kt وTextCorrectionScreen.kt: إعادة استعمال الإعدادات والقاموس الشخصي.
+- KeyboardSwitcher.java، KeyboardState.kt، KeyboardLayoutSet.kt وassets/layouts/symbols وmore_symbols وnumpad: مسار تبديل التخطيطات موجود؛ إضافة صفحات مستقلة للكمبيوتر/البرمجة/الرياضيات وتحكم رجوع.
+- KeyboardTheme.kt، Theme.kt، ColorThemePickerDialog.kt، FloatingKeyboardUtils.kt وEmojiSearchActivity.kt وRecentEmojis.kt وBackupRestorePreference.kt: إعادة استعمال المكونات؛ وجود الملف لا يعني قبول الوظيفة. الزخرفة، مكتبة 500 ثيم، محرك ترجمة ونافذة النسخ للترجمة تحتاج تطويرًا واختبارًا.
+
+## عقود التنفيذ
+IME/EditorBridge وInputConnection فقط؛ نتائج الصوت/الترجمة تحمل sessionId + revision، إلغاء النتائج القديمة، حفظ النص السابق وتعديلات المستخدم. OnlineTranslation adapter واحد، لا طلب عند كل حرف بلا debounce أو خارج الوضع. PrivacyGate قبل الشبكة والتعلم والتخزين. Android Keystore، تخزين مشفر محلي، نسخ مشفرة. عمليات ثقيلة خارج main thread، bounded queues، lazy init، no leaked audio. لا مكتبات جديدة بلا حاجة؛ الإبقاء على Views وCompose الموجودة دون إعادة تصميم. أهداف p95: فتح دافئ <300ms، ضغطة <50ms، اقتراح <100ms، بدء الصوت بعد الإذن <500ms حيث يسمح المزود؛ ترجمة قصيرة هدف <1s عندما تسمح الشبكة، قياس لا ضمان. التوافق والتوقيع الثابت والـABI والسجل الفعلي إلزامية.
+
+## مصدر الحالة
+P00 PR #1 Draft غير مقبول، لا يتجاوز gate. Preview run 48637101174: بناء وتوقيع وoffline Android 12 ناجحة، 184 JVM tests / 5 failures؛ التشغيل overall failure. لا قبول إنتاجي ولا دمج تلقائي. التوقيع بين Preview قد يختلف؛ تحقق قبل الترقية.
+
+## الإصدار الأول — متطلبات إلزامية
+
+| ID | المتطلب | المكون | النطاق | المهمة |
+| --- | --- | --- | --- | --- |
+| LANG-001 | تصحيح الهمزات | LanguagePipeline / Lexicon | تصحيح إملائي سياقي | P03-T031 |
+| LANG-002 | تصحيح التاء المربوطة والهاء | LanguagePipeline / Lexicon | تصحيح إملائي سياقي | P03-T031 |
+| LANG-003 | تصحيح الألف المقصورة | LanguagePipeline / Lexicon | تصحيح إملائي سياقي | P03-T031 |
+| LANG-004 | إضافة التنوين | LanguagePipeline / NLP | تنوين وترقيم ونحو | P03-T031 |
+| LANG-005 | إضافة علامات الترقيم | LanguagePipeline / NLP | تنوين وترقيم ونحو | P03-T031 |
+| LANG-007 | إزالة الكلمات المكررة | LanguagePipeline | تكرار وحشو | P03-T031 |
+| VOICE-001 | الكتابة المباشرة أثناء التحدث | EditorBridge / SessionController | إدراج مباشر ونهائي | P02-T021 |
+| VOICE-002 | الكتابة بعد انتهاء التسجيل | EditorBridge / SessionController | إدراج مباشر ونهائي | P02-T021 |
+| VOICE-003 | الإملاء الصوتي المستمر | VAD / TranscriptAssembler | استمرار وصمت وتصحيح | P02-T022 |
+| VOICE-004 | استئناف الاستماع بعد الصمت | VAD / TranscriptAssembler | استمرار وصمت وتصحيح | P02-T022 |
+| VOICE-005 | اكتشاف انتهاء الجملة تلقائيًا | VAD / TranscriptAssembler | استمرار وصمت وتصحيح | P02-T022 |
+| VOICE-006 | تحسين النص بعد اكتمال الجملة | VAD / TranscriptAssembler | استمرار وصمت وتصحيح | P02-T022 |
+| VOICE-007 | إلغاء التسجيل دون إدراج النص | SessionController | إلغاء واسترداد | P02-T022 |
+| VOICE-008 | الاحتفاظ بالنص عند انقطاع التسجيل | SessionController | إلغاء واسترداد | P02-T022 |
+| VOICE-012 | الاهتزاز عند بدء وإيقاف التسجيل | SessionController / UI | تنبيه وإغلاق | P02-T021 |
+| VOICE-013 | صوت تنبيه عند بدء وإيقاف التسجيل | SessionController / UI | تنبيه وإغلاق | P02-T021 |
+| VOICE-014 | إيقاف التسجيل تلقائيًا عند الصمت الطويل | SessionController / UI | تنبيه وإغلاق | P02-T022 |
+| DICT-001 | قاموس عربي متكامل | Lexicon | لغات ولهجات | P03-T033 |
+| DICT-002 | قاموس إنجليزي متكامل | Lexicon | لغات ولهجات | P03-T033 |
+| DICT-003 | قاموس اللهجة اليمنية | Lexicon | لغات ولهجات | P03-T033 |
+| DICT-004 | قاموس اللهجات العربية | Lexicon | لغات ولهجات | P03-T033 |
+| DICT-005 | القاموس الشخصي للمستخدم | PersonalLexicon / PrivacyGate | تعلم وأسماء | P03-T032 |
+| DICT-006 | تعلم الكلمات الجديدة من الكتابة | PersonalLexicon / PrivacyGate | تعلم وأسماء | P03-T032 |
+| DICT-007 | تعلم تصحيحات المستخدم للإملاء الصوتي | PersonalLexicon / PrivacyGate | تعلم وأسماء | P03-T032 |
+| DICT-008 | تذكر أسماء الأشخاص والأماكن | PersonalLexicon / PrivacyGate | تعلم وأسماء | P03-T032 |
+| DICT-009 | قاموس المصطلحات الطبية | Lexicon packs | مصطلحات تخصصية | P03-T033 |
+| DICT-010 | قاموس المصطلحات البرمجية | Lexicon packs | مصطلحات تخصصية | P03-T033 |
+| DICT-011 | قاموس الأمن السيبراني والشبكات | Lexicon packs | مصطلحات تخصصية | P03-T033 |
+| DICT-012 | قاموس المصطلحات الهندسية | Lexicon packs | مصطلحات تخصصية | P03-T033 |
+| DICT-013 | قاموس المصطلحات العلمية والأكاديمية | Lexicon packs | مصطلحات تخصصية | P03-T033 |
+| DICT-014 | إضافة كلمات ومصطلحات يدويًا | PersonalLexicon / Suggestions | تحرير وتصدير وترتيب | P03-T032 |
+| DICT-015 | حذف وتعديل الكلمات المحفوظة | PersonalLexicon / Suggestions | تحرير وتصدير وترتيب | P03-T032 |
+| DICT-016 | استيراد وتصدير القاموس الشخصي | PersonalLexicon / Suggestions | تحرير وتصدير وترتيب | P03-T032 |
+| DICT-017 | ترتيب الاقتراحات حسب تكرار الاستخدام | PersonalLexicon / Suggestions | تحرير وتصدير وترتيب | P03-T034 |
+| DICT-019 | التصحيح السياقي باستخدام القواميس | LanguagePipeline / SpeechEngine | تكامل سياقي | P03-T034 |
+| DICT-021 | منع التعلم من الحقول الحساسة | SyncAdapter / PrivacyGate | مزامنة وقيد الأسرار | P01-T012 |
+| CLIP-001 | حفظ عدد غير محدود برمجيًا من النصوص المنسوخة | ClipboardStore / UI | سعة وحفظ وبحث وتصنيف | P04-T041 |
+| CLIP-002 | عدم حذف النصوص تلقائيًا | ClipboardStore / UI | سعة وحفظ وبحث وتصنيف | P04-T041 |
+| CLIP-003 | تثبيت النصوص المهمة | ClipboardStore / UI | سعة وحفظ وبحث وتصنيف | P04-T041 |
+| CLIP-004 | البحث داخل الحافظة | ClipboardStore / UI | سعة وحفظ وبحث وتصنيف | P04-T041 |
+| CLIP-005 | تعديل النصوص المحفوظة | ClipboardStore / UI | سعة وحفظ وبحث وتصنيف | P04-T041 |
+| CLIP-006 | تصنيف النصوص داخل مجلدات | ClipboardStore / UI | سعة وحفظ وبحث وتصنيف | P04-T041 |
+| CLIP-007 | إنشاء قوالب نصية جاهزة | ClipboardStore | قوالب وأنواع وإزالة تكرار | P04-T041 |
+| CLIP-008 | نسخ وحفظ النصوص الطويلة | ClipboardStore | قوالب وأنواع وإزالة تكرار | P04-T041 |
+| CLIP-009 | دعم النصوص متعددة اللغات | ClipboardStore | قوالب وأنواع وإزالة تكرار | P04-T041 |
+| CLIP-010 | دعم حفظ الأكواد البرمجية | ClipboardStore | قوالب وأنواع وإزالة تكرار | P04-T041 |
+| CLIP-011 | حفظ الروابط وتصنيفها | ClipboardStore | قوالب وأنواع وإزالة تكرار | P04-T041 |
+| CLIP-012 | إزالة العناصر المكررة | ClipboardStore | قوالب وأنواع وإزالة تكرار | P04-T041 |
+| CLIP-013 | استيراد وتصدير الحافظة | Backup / SyncAdapter | نقل واستعادة | P05-T052 |
+| CLIP-014 | نسخ احتياطي مشفر للحافظة | Backup / SyncAdapter | نقل واستعادة | P05-T052 |
+| CLIP-015 | استعادة الحافظة بعد إعادة تثبيت التطبيق من النسخة الاحتياطية | Backup / SyncAdapter | نقل واستعادة | P05-T052 |
+| CLIP-017 | قفل الحافظة بالبصمة أو رمز المرور | Clipboard UI / PrivacyGate | قفل وتحكم ومشاركة | P04-T041 |
+| CLIP-018 | حذف جميع النصوص غير المثبتة بضغطة واحدة | Clipboard UI / PrivacyGate | قفل وتحكم ومشاركة | P04-T041 |
+| CLIP-019 | عرض تاريخ ووقت نسخ النص | Clipboard UI / PrivacyGate | قفل وتحكم ومشاركة | P04-T041 |
+| CLIP-020 | ترتيب العناصر حسب التاريخ أو الاستخدام | Clipboard UI / PrivacyGate | قفل وتحكم ومشاركة | P04-T041 |
+| CLIP-021 | مشاركة النصوص المحفوظة | Clipboard UI / PrivacyGate | قفل وتحكم ومشاركة | P04-T041 |
+| CLIP-023 | حماية الحافظة من حفظ كلمات المرور والرموز السرية عند إمكانية اكتشافها | LanguagePipeline / ClipboardStore | AI وحماية وصور وتحديد | P04-T041 |
+| CLIP-024 | دعم حفظ الصور المنسوخة عند سماح النظام | LanguagePipeline / ClipboardStore | AI وحماية وصور وتحديد | P04-T041 |
+| CLIP-025 | دعم تحديد عناصر متعددة ونسخها وحذفها | LanguagePipeline / ClipboardStore | AI وحماية وصور وتحديد | P04-T041 |
+| UI-001 | المحافظة على جميع تخطيطات HeliBoard الأصلية | HeliBoard Themes / Layout | مظهر وتخطيط | P01-T011 |
+| UI-002 | دعم الوضع الفاتح والداكن التلقائي | HeliBoard Themes / Layout | مظهر وتخطيط | P04-T042 |
+| UI-003 | تخصيص ألوان لوحة المفاتيح | HeliBoard Themes / Layout | مظهر وتخطيط | P04-T042 |
+| UI-004 | اختيار صورة خلفية من الهاتف | HeliBoard Themes / Layout | مظهر وتخطيط | P04-T042 |
+| UI-005 | التحكم في حجم الخط | HeliBoard Themes / Layout | مظهر وتخطيط | P04-T042 |
+| UI-006 | التحكم في ارتفاع لوحة المفاتيح وعرضها | HeliBoard Themes / Layout | مظهر وتخطيط | P04-T042 |
+| UI-007 | التحكم في حجم المفاتيح والمسافات بينها | HeliBoard Themes / Layout | مظهر وتخطيط | P04-T042 |
+| UI-008 | تخصيص شكل المفاتيح وحوافها | HeliBoard Themes / Layout | مظهر وتخطيط | P04-T042 |
+| UI-009 | صف أرقام دائم | Suggestions / Toolbar | أرقام واقتراحات | P04-T042 |
+| UI-010 | شريط اقتراحات واحد صغير قابل للسحب أفقيًا يعرض أكبر عدد متاح من الاقتراحات دون ازدحام | Suggestions / Toolbar | Single-row horizontal suggestion strip | P03-T034 |
+| UI-011 | تخصيص عدد الاقتراحات مع دعم 10 و20 و50 ووضع تلقائي لأكبر عدد متاح، مع الإبقاء على القيم 3–9 | Suggestions / Toolbar | Adaptive candidate limits | P03-T034 |
+| UI-012 | تخصيص شريط الأدوات العلوي | Suggestions / Toolbar | أرقام واقتراحات | P04-T042 |
+| UI-013 | إضافة أزرار Ctrl وAlt وShift | EditorBridge / Toolbar | مفاتيح وتحرير | P04-T043 |
+| UI-014 | إضافة أزرار Esc وTab وDelete | EditorBridge / Toolbar | مفاتيح وتحرير | P04-T043 |
+| UI-015 | إضافة أزرار النسخ والقص واللصق | EditorBridge / Toolbar | مفاتيح وتحرير | P04-T043 |
+| UI-016 | إضافة زر تحديد الكل | EditorBridge / Toolbar | مفاتيح وتحرير | P04-T043 |
+| UI-017 | إضافة أزرار التراجع والإعادة | EditorBridge / Toolbar | مفاتيح وتحرير | P04-T043 |
+| UI-018 | إضافة أسهم التحكم بالمؤشر | EditorBridge / Toolbar | مفاتيح وتحرير | P04-T043 |
+| UI-019 | لوحة مستقلة للرموز البرمجية | HeliBoard Layouts | رموز وتشكيل وسحب | P04-T043 |
+| UI-020 | لوحة مستقلة للرموز الرياضية والعلمية | HeliBoard Layouts | رموز وتشكيل وسحب | P04-T043 |
+| UI-021 | إضافة لوحة للتشكيل العربي | HeliBoard Layouts | رموز وتشكيل وسحب | P04-T043 |
+| UI-022 | دعم الرموز التعبيرية Emoji | HeliBoard Layouts | رموز وتشكيل وسحب | P04-T042 |
+| UI-023 | دعم الكتابة بالسحب عند توفر المحرك | HeliBoard Layouts | رموز وتشكيل وسحب | P04-T043 |
+| UI-024 | دعم الكتابة بيد واحدة | HeliBoard UI / Voice UI | أوضاع ومفاتيح وميكروفون | P04-T043 |
+| UI-025 | دعم لوحة المفاتيح العائمة | HeliBoard UI / Voice UI | أوضاع ومفاتيح وميكروفون | P04-T043 |
+| UI-026 | دعم تقسيم لوحة المفاتيح للشاشات الكبيرة | HeliBoard UI / Voice UI | أوضاع ومفاتيح وميكروفون | P04-T043 |
+| UI-027 | تخصيص وظائف الضغط المطول | HeliBoard UI / Voice UI | أوضاع ومفاتيح وميكروفون | P04-T043 |
+| UI-028 | تخصيص موضع زر الميكروفون | HeliBoard UI / Voice UI | أوضاع ومفاتيح وميكروفون | P04-T042 |
+| UI-029 | التحكم في قوة الاهتزاز | Settings / Layout | تخصيص واستعادة ولغات | P04-T042 |
+| UI-030 | التحكم في صوت ضغط المفاتيح | Settings / Layout | تخصيص واستعادة ولغات | P04-T042 |
+| UI-031 | إخفاء شريط الأدوات عند عدم الحاجة | Settings / Layout | تخصيص واستعادة ولغات | P04-T042 |
+| UI-032 | إنشاء تخطيطات مخصصة للمفاتيح | Settings / Layout | تخصيص واستعادة ولغات | P04-T043 |
+| UI-033 | حفظ وتصدير إعدادات التصميم | Settings / Layout | تخصيص واستعادة ولغات | P05-T052 |
+| UI-034 | استعادة التصميم الافتراضي | Settings / Layout | تخصيص واستعادة ولغات | P04-T042 |
+| UI-035 | التبديل السريع بين اللغات | Settings / Layout | تخصيص واستعادة ولغات | P04-T043 |
+| UI-036 | تخصيص حجم وموقع شريط الاقتراحات | Settings / Layout | تخصيص واستعادة ولغات | P03-T034 |
+| SEC-001 | تشفير الحافظة والبيانات الشخصية | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P04-T041 |
+| SEC-002 | تشفير القاموس الشخصي | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P01-T012 |
+| SEC-003 | استخدام Android Keystore لحماية مفاتيح التشفير | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P01-T012 |
+| SEC-004 | حماية مصادقة خدمة الترجمة وعدم تضمين الأسرار في APK | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P02-T023 |
+| SEC-005 | قفل الحافظة بالبصمة أو رمز المرور | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P04-T041 |
+| SEC-006 | قفل إعدادات الخصوصية اختياريًا | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P01-T012 |
+| SEC-007 | تشفير النسخ الاحتياطية | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P05-T052 |
+| SEC-008 | حذف جميع البيانات الشخصية عند طلب المستخدم | PrivacyGate / SecureStore | تشفير ومفاتيح وحذف | P05-T052 |
+| SEC-009 | إظهار مؤشر واضح عند تسجيل الصوت | PrivacyGate / SessionController | خصوصية الصوت | P02-T022 |
+| SEC-010 | إيقاف الميكروفون عند انتهاء جلسة الإملاء | PrivacyGate / SessionController | خصوصية الصوت | P02-T022 |
+| SEC-011 | حذف التسجيل الصوتي بعد معالجته | PrivacyGate / SessionController | خصوصية الصوت | P02-T022 |
+| SEC-012 | عدم حفظ التسجيلات الصوتية افتراضيًا | PrivacyGate / SessionController | خصوصية الصوت | P02-T022 |
+| SEC-013 | إيقاف التسجيل عند قفل الهاتف | PrivacyGate / SessionController | خصوصية الصوت | P02-T022 |
+| SEC-015 | منع تسجيل الصوت في الخلفية دون علم المستخدم | PrivacyGate / SessionController | خصوصية الصوت | P02-T022 |
+| SEC-016 | تشفير الاتصالات باستخدام HTTPS/TLS | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P02-T023 |
+| SEC-019 | عرض الخدمات السحابية المتصلة | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P02-T023 |
+| SEC-020 | إمكانية إلغاء اتصال أي خدمة سحابية | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P02-T023 |
+| SEC-021 | إمكانية تعطيل الإنترنت من داخل التطبيق | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P02-T023 |
+| SEC-022 | عرض سجل استخدام المحركات السحابية دون حفظ محتوى النصوص | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P02-T023 |
+| SEC-023 | إرسال تقارير الأعطال بعد موافقة المستخدم | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P01-T012 |
+| SEC-024 | جمع إحصائيات الاستخدام الاختيارية | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | P01-T012 |
+| SEC-025 | وضع التصفح الخفي Incognito | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P01-T012 |
+| SEC-026 | تفعيل الوضع الخاص تلقائيًا في الحقول الحساسة | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P01-T012 |
+| SEC-027 | إدارة الأذونات من داخل الإعدادات | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P01-T012 |
+| SEC-028 | تصدير البيانات الشخصية عند الطلب | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P05-T052 |
+| SEC-029 | حذف سجل التعلم الشخصي | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P05-T052 |
+| SEC-030 | تعطيل التعلم الشخصي في تطبيقات يحددها المستخدم | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P01-T012 |
+| SEC-031 | سلامة القواميس والثيمات والتحديثات؛ سلامة نماذج AI في V2 | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P05-T052 |
+| SEC-032 | عدم تضمين إعلانات أو أدوات تتبع تجارية | PrivacyGate / Settings | خصوصية وتحكم وسلامة | P01-T012 |
+| PERF-001 | تسريع فتح لوحة المفاتيح | IME / TaskScheduler | سرعة وواجهة | P01-T013 |
+| PERF-002 | تحسين سرعة الاستجابة لضغط المفاتيح | IME / TaskScheduler | سرعة وواجهة | P01-T013 |
+| PERF-003 | تسريع عرض الاقتراحات | IME / TaskScheduler | سرعة وواجهة | P01-T013 |
+| PERF-004 | تحميل المكونات عند الحاجة Lazy Loading | IME / TaskScheduler | سرعة وواجهة | P01-T013 |
+| PERF-005 | تنفيذ العمليات الثقيلة خارج مسار الواجهة | IME / TaskScheduler | سرعة وواجهة | P05-T053 |
+| PERF-007 | تسريع البحث في القواميس والحافظة | IME / TaskScheduler | سرعة وواجهة | P05-T053 |
+| PERF-008 | منع تجمد واجهة لوحة المفاتيح | IME / TaskScheduler | سرعة وواجهة | P05-T053 |
+| PERF-009 | التحكم التلقائي في عدد Threads | ResourceGovernor / JNI | معالج وذاكرة | P05-T053 |
+| PERF-010 | استخدام تسريع ARM NEON عند توفره | ResourceGovernor / JNI | معالج وذاكرة | P05-T053 |
+| PERF-012 | تحرير الذاكرة غير المستخدمة تلقائيًا | ResourceGovernor / JNI | معالج وذاكرة | P05-T053 |
+| PERF-013 | إدارة الذاكرة وفق قدرات الهاتف | ResourceGovernor / JNI | معالج وذاكرة | P05-T053 |
+| PERF-015 | إيقاف العمليات غير الضرورية | ResourceGovernor / JNI | معالج وذاكرة | P05-T053 |
+| PERF-016 | التكيف مع انخفاض الذاكرة المتاحة | ResourceGovernor / JNI | معالج وذاكرة | P05-T053 |
+| PERF-018 | منع تسرب الذاكرة Memory Leaks | ResourceGovernor / JNI | معالج وذاكرة | P05-T053 |
+| PERF-019 | تقليل استهلاك البطارية أثناء الخمول | ResourceGovernor | بطارية وحرارة | P05-T053 |
+| PERF-020 | إيقاف المحرك الصوتي عند عدم الاستخدام | ResourceGovernor | بطارية وحرارة | P02-T022 |
+| PERF-021 | التكيف مع ارتفاع حرارة المعالج | ResourceGovernor | بطارية وحرارة | P05-T053 |
+| PERF-022 | خفض استهلاك المعالج عند انخفاض البطارية | ResourceGovernor | بطارية وحرارة | P05-T053 |
+| PERF-023 | دعم وضع توفير الطاقة | ResourceGovernor | بطارية وحرارة | P05-T053 |
+| PERF-024 | دعم وضع الأداء العالي | ResourceGovernor | بطارية وحرارة | P05-T053 |
+| PERF-025 | التبديل التلقائي بين أوضاع الأداء | ResourceGovernor | بطارية وحرارة | P05-T053 |
+| PERF-026 | عدم إبقاء الهاتف مستيقظًا دون ضرورة | ResourceGovernor | بطارية وحرارة | P05-T053 |
+| PERF-027 | احتواء أعطال خدمة Android الصوتية | SessionController / Recovery | استقرار واستعادة | P02-T022 |
+| PERF-028 | استعادة الإملاء عند حدوث خطأ قابل للاسترداد | SessionController / Recovery | استقرار واستعادة | P02-T022 |
+| PERF-029 | منع فقدان النص عند تعطل المحرك | SessionController / Recovery | استقرار واستعادة | P02-T022 |
+| PERF-031 | العودة إلى الكتابة التقليدية عند تعطل الإملاء | SessionController / Recovery | استقرار واستعادة | P02-T022 |
+| PERF-032 | معالجة انقطاع الاتصال بالإنترنت | SessionController / Recovery | استقرار واستعادة | P05-T053 |
+| PERF-033 | معالجة انقطاع الميكروفون | SessionController / Recovery | استقرار واستعادة | P02-T022 |
+| PERF-034 | معالجة امتلاء مساحة التخزين | SessionController / Recovery | استقرار واستعادة | P05-T053 |
+| PERF-035 | استعادة إعدادات التطبيق من النسخ الاحتياطية | SessionController / Recovery | استقرار واستعادة | P05-T052 |
+| PERF-037 | منع تنفيذ العمليات الثقيلة على نحو متكرر | SessionController / Recovery | استقرار واستعادة | P05-T053 |
+| PERF-038 | إدارة حالات التعطل دون إعادة تشغيل الهاتف | SessionController / Recovery | استقرار واستعادة | P05-T053 |
+| PERF-039 | دعم الأجهزة الضعيفة والمتوسطة والقوية | Build / Benchmark / Settings | توافق وتحسين | P05-T053 |
+| PERF-041 | توفير إعدادات أداء متقدمة | Build / Benchmark / Settings | توافق وتحسين | P05-T053 |
+| PERF-042 | عرض معلومات استهلاك الموارد داخل التطبيق | Build / Benchmark / Settings | توافق وتحسين | P05-T053 |
+| PERF-043 | تقليل حجم APK دون حذف الميزات المطلوبة | Build / Benchmark / Settings | توافق وتحسين | P05-T053 |
+| PERF-045 | ضغط الموارد غير المستخدمة عند البناء | Build / Benchmark / Settings | توافق وتحسين | P05-T053 |
+| PERF-046 | المحافظة على توافق Android المدعوم | Build / Benchmark / Settings | توافق وتحسين | P05-T053 |
+| PERF-047 | اختبار الأداء والاستقرار قبل كل إصدار | Build / Benchmark / Settings | توافق وتحسين | P05-T053 |
+| PERF-048 | إمكانية إعادة ضبط إعدادات الأداء | Build / Benchmark / Settings | توافق وتحسين | P05-T053 |
+| THEME-001 | مكتبة ثيمات مجانية متنوعة | ThemeCatalog | Theme library / Voice UI | P05-T051 |
+| THEME-002 | تقسيم الثيمات إلى 30 تصنيفًا | ThemeCatalog | Theme library / Voice UI | P05-T051 |
+| THEME-003 | دعم الثيمات المصورة والمرسومة | ThemeRenderer | Theme library / Voice UI | P05-T051 |
+| THEME-004 | دعم الثيمات الثابتة والمتحركة | ThemeRenderer | Theme library / Voice UI | P05-T051 |
+| THEME-005 | عرض الثيمات الجديدة والشائعة | ThemeCatalog | Theme library / Voice UI | P05-T051 |
+| THEME-006 | البحث عن الثيمات | ThemeCatalog | Theme library / Voice UI | P05-T051 |
+| THEME-007 | تصفية الثيمات حسب النوع | ThemeCatalog | Theme library / Voice UI | P05-T051 |
+| THEME-008 | معاينة الثيم قبل تطبيقه | ThemePreview | Theme library / Voice UI | P05-T051 |
+| THEME-009 | تطبيق الثيم بضغطة واحدة | ThemeRenderer | Theme library / Voice UI | P05-T051 |
+| THEME-010 | تنزيل الثيمات عند الحاجة | ThemeDownload | Theme library / Voice UI | P05-T051 |
+| THEME-011 | إظهار حجم الثيم قبل التنزيل | ThemeCatalog | Theme library / Voice UI | P05-T051 |
+| THEME-012 | استخدام الثيمات المحملة دون إنترنت | ThemeStore | Theme library / Voice UI | P05-T051 |
+| THEME-013 | حذف الثيمات غير المستخدمة | ThemeStore | Theme library / Voice UI | P05-T051 |
+| THEME-014 | إضافة الثيمات إلى المفضلة | ThemeStore | Theme library / Voice UI | P05-T051 |
+| THEME-015 | حفظ آخر ثيم مستخدم | ThemeStore | Theme library / Voice UI | P05-T051 |
+| THEME-016 | إضافة ثيمات جديدة دون تحديث APK | ThemeCatalog | Theme library / Voice UI | P05-T051 |
+| THEME-017 | دعم الخلفيات المتحركة | ThemeRenderer | Theme library / Voice UI | P05-T051 |
+| THEME-018 | دعم الرسومات المتحركة المتكررة | ThemeRenderer | Theme library / Voice UI | P05-T051 |
+| THEME-019 | دعم تأثيرات الإضاءة والنيون | ThemeRenderer | Theme library / Voice UI | P05-T051 |
+| THEME-020 | دعم تأثيرات النجوم والجزيئات | ThemeRenderer | Theme library / Voice UI | P05-T051 |
+| THEME-021 | دعم تأثيرات المطر والثلج | ThemeRenderer | Theme library / Voice UI | P05-T051 |
+| THEME-022 | دعم تأثيرات القلوب والزهور | ThemeRenderer | Theme library / Voice UI | P05-T051 |
+| THEME-023 | دعم المؤثرات عند ضغط المفاتيح | ThemeRenderer | Theme library / Voice UI | P05-T051 |
+| THEME-024 | دعم تحريك ألوان وحواف المفاتيح | ThemeRenderer | Theme library / Voice UI | P05-T051 |
+| THEME-025 | معاينة الحركة قبل التطبيق | ThemePreview | Theme library / Voice UI | P05-T051 |
+| THEME-026 | التحكم في سرعة الحركة | ThemeSettings | Theme library / Voice UI | P05-T051 |
+| THEME-027 | التحكم في كثافة المؤثرات | ThemeSettings | Theme library / Voice UI | P05-T051 |
+| THEME-028 | تحويل الثيم المتحرك إلى ثابت | ThemeRenderer | Theme library / Voice UI | P05-T051 |
+| THEME-029 | إمكانية تعطيل الحركة يدويًا | ThemeSettings | Theme library / Voice UI | P05-T051 |
+| THEME-030 | إنشاء ثيم شخصي من الصفر | ThemeEditor | Theme library / Voice UI | P05-T051 |
+| THEME-031 | اختيار صورة متحركة من الهاتف | ThemeEditor | Theme library / Voice UI | P05-T051 |
+| THEME-032 | إنشاء نسخة مخصصة من أي ثيم | ThemeEditor | Theme library / Voice UI | P05-T051 |
+| THEME-033 | قص وضبط أبعاد الخلفية | ThemeEditor | Theme library / Voice UI | P05-T051 |
+| THEME-034 | تخصيص شفافية الخلفية | ThemeEditor | Theme library / Voice UI | P05-T051 |
+| THEME-035 | تخصيص سطوع الخلفية | ThemeEditor | Theme library / Voice UI | P05-T051 |
+| THEME-036 | تخصيص تمويه الخلفية | ThemeEditor | Theme library / Voice UI | P05-T051 |
+| THEME-037 | تخصيص شفافية المفاتيح | ThemeEditor | Theme library / Voice UI | P05-T051 |
+| THEME-038 | تخصيص ألوان الحروف والرموز | ThemeEditor | Theme library / Voice UI | P05-T051 |
+| THEME-039 | تخصيص حجم الخط ونوعه | ThemeEditor | Theme library / Voice UI | P05-T051 |
+| THEME-040 | تخصيص حواف المفاتيح وظلالها | ThemeEditor | Theme library / Voice UI | P05-T051 |
+| THEME-041 | تخصيص ألوان شريط الأدوات | ThemeEditor | Theme library / Voice UI | P05-T051 |
+| THEME-042 | تخصيص ألوان شريط الاقتراحات | ThemeEditor | Theme library / Voice UI | P05-T051 |
+| THEME-043 | تخصيص مظهر الأزرار الوظيفية | ThemeEditor | Theme library / Voice UI | P05-T051 |
+| THEME-044 | حفظ عدد غير محدود برمجيًا من الثيمات الشخصية | ThemeStore | Theme library / Voice UI | P05-T051 |
+| THEME-045 | تعديل وحذف الثيمات الشخصية | ThemeStore | Theme library / Voice UI | P05-T051 |
+| THEME-046 | استيراد وتصدير الثيمات | ThemePackage | Theme library / Voice UI | P05-T051 |
+| THEME-047 | مشاركة الثيمات مع الآخرين | ThemePackage | Theme library / Voice UI | P05-T051 |
+| THEME-048 | اعتماد NATIQ Default المستوحى من الصور المرفقة | HeliBoard Themes | Theme library / Voice UI | P01-T011 |
+| THEME-060 | ضغط الصور والخلفيات | ThemePackage | Theme library / Voice UI | P05-T053 |
+| THEME-061 | فصل مكتبة الثيمات الكبيرة عن APK | ThemeCatalog | Theme library / Voice UI | P05-T053 |
+| THEME-062 | تحميل موارد الثيم المستخدم فقط | ThemeRenderer / ResourceGovernor | Theme library / Voice UI | P05-T053 |
+| THEME-063 | إيقاف الحركة عند إخفاء لوحة المفاتيح | ThemeRenderer | Theme library / Voice UI | P05-T053 |
+| THEME-064 | إيقاف المؤثرات عند انخفاض البطارية | ResourceGovernor | Theme library / Voice UI | P05-T053 |
+| THEME-065 | إيقاف المؤثرات في وضع توفير الطاقة | ResourceGovernor | Theme library / Voice UI | P05-T053 |
+| THEME-066 | التكيف مع ارتفاع حرارة الهاتف | ResourceGovernor | Theme library / Voice UI | P05-T053 |
+| THEME-067 | تقليل معدل الإطارات على الأجهزة الضعيفة | ResourceGovernor | Theme library / Voice UI | P05-T053 |
+| THEME-068 | تحرير ذاكرة الثيمات غير المستخدمة | ResourceGovernor | Theme library / Voice UI | P05-T053 |
+| THEME-069 | ضمان وضوح الحروف فوق الخلفيات | ThemeRenderer | Theme library / Voice UI | P05-T051 |
+| THEME-070 | التحقق من سلامة ملفات الثيمات | ThemePackage | Theme library / Voice UI | P05-T051 |
+| THEME-071 | التحقق من تراخيص الصور والرسومات والخطوط | ThemeCatalog | Theme library / Voice UI | P05-T051 |
+| THEME-072 | منع تنفيذ الأكواد البرمجية داخل ملفات الثيمات | ThemePackage | Theme library / Voice UI | P05-T051 |
+| THEME-073 | عدم تضمين إعلانات أو اشتراكات | ThemeCatalog / PrivacyGate | Theme library / Voice UI | P05-T051 |
+| THEME-074 | عدم تغيير ترتيب المفاتيح ووظائفها عند تبديل الثيم | HeliBoard Layout / ThemeRenderer | Theme library / Voice UI | P05-T051 |
+| CLIP-026 | فتح الحافظة مباشرة من لوحة المفاتيح وعرضها كلوحة قابلة للإغلاق والعودة إلى الكتابة | ClipboardStore / UI | Direct clipboard panel; reference appearance pending | P04-T041 |
+| TRANS-001 | مزود ترجمة واحد عبر الإنترنت دون حساب أو اشتراك أو تنزيل للمستخدم | OnlineTranslation | OnlineTranslation | P02-T023 |
+| TRANS-002 | ترجمة تلقائية أثناء الكتابة داخل المحادثة | TranslationInput / EditorBridge | TranslationInput / EditorBridge | P02-T023 |
+| TRANS-003 | ترجمة الإملاء الصوتي مباشرة | NatiqVoice / TranslationInput | NatiqVoice / TranslationInput | P02-T023 |
+| TRANS-004 | زر عائم للنسخ للترجمة | ClipboardTranslation / Overlay | ClipboardTranslation / Overlay | P02-T024 |
+| TRANS-005 | ترجمة النصوص الطويلة دون اقتطاع صامت | OnlineTranslation / Chunker | OnlineTranslation / Chunker | P02-T024 |
+| TRANS-006 | اختيار العربية والإنجليزية والكشف التلقائي وعكس الاتجاه | TranslationInput | TranslationInput | P02-T023 |
+| TRANS-007 | نافذة ترجمة النص المنسوخ وإدراج الترجمة أو نسخها | ClipboardTranslation | ClipboardTranslation | P02-T024 |
+| TRANS-008 | ترجمة غير متزامنة وآمنة مع إدارة فشل الشبكة | OnlineTranslation / PrivacyGate | OnlineTranslation / PrivacyGate | P02-T023 |
+| VOICE-015 | تعديل النص أثناء الإملاء | NatiqVoice / EditorBridge | NatiqVoice / EditorBridge | P02-T022 |
+| DICT-022 | التنبؤ بالكلمة التالية باستخدام القواميس والسياق المتاح | Suggest / DictionaryFacilitator | Suggest / DictionaryFacilitator | P03-T034 |
+| UI-037 | تخطيط كمبيوتر مستقل قابل للتبديل | KeyboardSwitcher / Layout | KeyboardSwitcher / Layout | P04-T043 |
+| UI-038 | محدد أوضاع الكتابة والكمبيوتر والرياضيات والبرمجة | KeyboardState / KeyboardLayoutSet | KeyboardState / KeyboardLayoutSet | P04-T043 |
+| UI-039 | تحريك المؤشر بالسحب | InputLogic / Gesture | InputLogic / Gesture | P04-T043 |
+| UI-040 | الحذف بالسحب | InputLogic / Gesture | InputLogic / Gesture | P04-T043 |
+| UI-041 | اختيار الأرقام العربية والإنجليزية | Layout / Settings | Layout / Settings | P04-T042 |
+| UI-042 | بحث الإيموجي والمفضلة | EmojiSearch / RecentEmojis | EmojiSearch / RecentEmojis | P04-T042 |
+| UI-043 | زخرفة النصوص العربية والإنجليزية | DecorationPanel | DecorationPanel | P04-T042 |
+| UI-044 | نسخ احتياطي محلي للإعدادات والتخصيص والقاموس والحافظة | BackupRestore / SecureStore | BackupRestore / SecureStore | P05-T052 |
+
+## الإصدار الثاني — مؤجل دون حذف
+
+| ID | المتطلب | المكون | النطاق | المهمة |
+| --- | --- | --- | --- | --- |
+| LANG-006 | تصحيح الأخطاء النحوية | LanguagePipeline / NLP | تنوين وترقيم ونحو | V2-LANGUAGE |
+| LANG-008 | إزالة كلمات الحشو | LanguagePipeline | تكرار وحشو | V2-LANGUAGE |
+| LANG-009 | تحويل اللهجة إلى الفصحى | NLP adapter | فصحى وتشكيل | V2-LANGUAGE |
+| LANG-010 | التشكيل الكامل للنص | NLP adapter | فصحى وتشكيل | V2-LANGUAGE |
+| VOICE-009 | التعرف التلقائي على العربية والإنجليزية | SpeechEngine | لغة ومزج | V2-SPEECH |
+| VOICE-010 | دمج العربية والإنجليزية في الجملة نفسها | SpeechEngine | لغة ومزج | V2-SPEECH |
+| VOICE-011 | الأوامر الصوتية للتحكم بالكتابة | CommandRouter | تحكم صوتي | V2-SPEECH |
+| MODEL-001 | اختيار النموذج المناسب تلقائيًا للهاتف | ResourceGovernor / ModelManager | اختيار تلقائي ويدوي | V2-SPEECH |
+| MODEL-002 | اختيار النموذج يدويًا | ResourceGovernor / ModelManager | اختيار تلقائي ويدوي | V2-SPEECH |
+| MODEL-003 | تنزيل النماذج من داخل التطبيق | ModelRepository | تنزيل وسلامة وإدارة | V2-SPEECH |
+| MODEL-004 | استئناف تنزيل النماذج عند انقطاع الإنترنت | ModelRepository | تنزيل وسلامة وإدارة | V2-SPEECH |
+| MODEL-005 | التحقق من سلامة النماذج باستخدام SHA-256 | ModelRepository | تنزيل وسلامة وإدارة | V2-SPEECH |
+| MODEL-006 | إيقاف التنزيل واستئنافه وحذف النماذج | ModelRepository | تنزيل وسلامة وإدارة | V2-SPEECH |
+| MODEL-007 | عرض حجم النموذج قبل تنزيله | ModelRepository | تنزيل وسلامة وإدارة | V2-SPEECH |
+| MODEL-008 | عرض استهلاك الذاكرة المتوقع | ResourceGovernor | ذاكرة ودقة وحرارة | V2-SPEECH |
+| MODEL-009 | التبديل الذكي بين السرعة والدقة | ResourceGovernor | ذاكرة ودقة وحرارة | V2-SPEECH |
+| MODEL-010 | تقليل الاستهلاك عند انخفاض البطارية | ResourceGovernor | ذاكرة ودقة وحرارة | V2-SPEECH |
+| MODEL-011 | التكيف مع ارتفاع حرارة الهاتف | ResourceGovernor | ذاكرة ودقة وحرارة | V2-SPEECH |
+| MODEL-012 | تنزيل النماذج عبر بيانات الهاتف | EngineRouter / NetworkPolicy | بيانات وسحابة وبدائل | V2-SPEECH |
+| MODEL-013 | استخدام خدمات الذكاء الاصطناعي السحابية | EngineRouter / NetworkPolicy | بيانات وسحابة وبدائل | V2-SPEECH |
+| MODEL-014 | العودة تلقائيًا إلى المحرك المحلي عند تعذر السحابي | EngineRouter / NetworkPolicy | بيانات وسحابة وبدائل | V2-SPEECH |
+| MODEL-015 | إضافة محركات سحابية مخصصة | EngineRouter / NetworkPolicy | بيانات وسحابة وبدائل | V2-SPEECH |
+| MODEL-016 | حفظ التسجيلات الصوتية | PrivacyGate / ModelManager | صوت وذاكرة | V2-SPEECH |
+| MODEL-017 | الاحتفاظ بالنموذج في الذاكرة لتسريع الاستجابة عند الحاجة | PrivacyGate / ModelManager | صوت وذاكرة | V2-SPEECH |
+| MODEL-018 | تحرير الذاكرة تلقائيًا عند عدم الاستخدام | PrivacyGate / ModelManager | صوت وذاكرة | V2-SPEECH |
+| DICT-018 | ربط القاموس الشخصي بمحرك الصوت | LanguagePipeline / SpeechEngine | تكامل سياقي | V2-LANGUAGE |
+| DICT-020 | مزامنة القاموس عبر الإنترنت | SyncAdapter / PrivacyGate | مزامنة وقيد الأسرار | V2-SYNC |
+| CLIP-016 | مزامنة الحافظة عبر الإنترنت | Backup / SyncAdapter | نقل واستعادة | V2-SYNC |
+| CLIP-022 | معالجة النص المحفوظ بالذكاء الاصطناعي | LanguagePipeline / ClipboardStore | AI وحماية وصور وتحديد | V2-LANGUAGE |
+| CMD-001 | حذف آخر حرف | CommandRouter / EditorBridge | تحرير النص | V2-COMMANDS |
+| CMD-002 | حذف آخر كلمة | CommandRouter / EditorBridge | تحرير النص | V2-COMMANDS |
+| CMD-003 | حذف آخر جملة | CommandRouter / EditorBridge | تحرير النص | V2-COMMANDS |
+| CMD-004 | حذف النص المحدد | CommandRouter / EditorBridge | تحرير النص | V2-COMMANDS |
+| CMD-005 | مسح النص بالكامل | CommandRouter / EditorBridge | تحرير النص | V2-COMMANDS |
+| CMD-006 | تحديد النص بالكامل | CommandRouter / EditorBridge | تحرير النص | V2-COMMANDS |
+| CMD-007 | نسخ النص | CommandRouter / EditorBridge | تحرير النص | V2-COMMANDS |
+| CMD-008 | قص النص | CommandRouter / EditorBridge | تحرير النص | V2-COMMANDS |
+| CMD-009 | لصق النص | CommandRouter / EditorBridge | تحرير النص | V2-COMMANDS |
+| CMD-010 | التراجع عن آخر تعديل | CommandRouter / EditorBridge | تحرير النص | V2-COMMANDS |
+| CMD-011 | إعادة آخر تعديل | CommandRouter / EditorBridge | تحرير النص | V2-COMMANDS |
+| CMD-012 | استبدال كلمة بكلمة أخرى | CommandRouter / EditorBridge | تحرير النص | V2-COMMANDS |
+| CMD-013 | البحث عن كلمة داخل النص | CommandRouter / EditorBridge | تحرير النص | V2-COMMANDS |
+| CMD-014 | تحريك المؤشر بالصوت | CommandRouter / EditorBridge | تحرير النص | V2-COMMANDS |
+| CMD-015 | إنشاء سطر جديد | CommandRouter / EditorBridge | تنسيق وأرقام | V2-COMMANDS |
+| CMD-016 | إنشاء فقرة جديدة | CommandRouter / EditorBridge | تنسيق وأرقام | V2-COMMANDS |
+| CMD-017 | إضافة علامات الترقيم بالأوامر الصوتية | CommandRouter / EditorBridge | تنسيق وأرقام | V2-COMMANDS |
+| CMD-018 | إنشاء قائمة مرقمة | CommandRouter / EditorBridge | تنسيق وأرقام | V2-COMMANDS |
+| CMD-019 | إنشاء قائمة نقطية | CommandRouter / EditorBridge | تنسيق وأرقام | V2-COMMANDS |
+| CMD-020 | كتابة الأرقام بالأرقام بدلًا من الحروف | CommandRouter / EditorBridge | تنسيق وأرقام | V2-COMMANDS |
+| CMD-021 | التحويل بين الأرقام العربية والإنجليزية | CommandRouter / EditorBridge | تنسيق وأرقام | V2-COMMANDS |
+| CMD-022 | دعم تنسيق النص عند سماح التطبيق المستقبل | CommandRouter / EditorBridge | تنسيق وأرقام | V2-COMMANDS |
+| CMD-023 | تصحيح النص إملائيًا | CommandRouter / NLP adapter | لغة وترجمة واستعادة | V2-COMMANDS |
+| CMD-024 | تصحيح النص نحويًا | CommandRouter / NLP adapter | لغة وترجمة واستعادة | V2-COMMANDS |
+| CMD-025 | تحويل النص إلى الفصحى | CommandRouter / NLP adapter | لغة وترجمة واستعادة | V2-COMMANDS |
+| CMD-026 | إعادة صياغة النص | CommandRouter / NLP adapter | لغة وترجمة واستعادة | V2-COMMANDS |
+| CMD-027 | اختصار النص | CommandRouter / NLP adapter | لغة وترجمة واستعادة | V2-COMMANDS |
+| CMD-028 | توسيع النص دون اختلاق معلومات | CommandRouter / NLP adapter | لغة وترجمة واستعادة | V2-COMMANDS |
+| CMD-029 | تحويل النص إلى أسلوب رسمي | CommandRouter / NLP adapter | لغة وترجمة واستعادة | V2-COMMANDS |
+| CMD-030 | تحويل النص إلى أسلوب ودي | CommandRouter / NLP adapter | لغة وترجمة واستعادة | V2-COMMANDS |
+| CMD-031 | ترجمة النص إلى الإنجليزية | CommandRouter / NLP adapter | لغة وترجمة واستعادة | V2-COMMANDS |
+| CMD-032 | ترجمة النص إلى العربية | CommandRouter / NLP adapter | لغة وترجمة واستعادة | V2-COMMANDS |
+| CMD-033 | إضافة التشكيل الكامل | CommandRouter / NLP adapter | لغة وترجمة واستعادة | V2-COMMANDS |
+| CMD-034 | إزالة التشكيل | CommandRouter / NLP adapter | لغة وترجمة واستعادة | V2-COMMANDS |
+| CMD-035 | استعادة النص الأصلي قبل المعالجة | CommandRouter / NLP adapter | لغة وترجمة واستعادة | V2-COMMANDS |
+| CMD-036 | بدء الإملاء الصوتي ضمن جلسة مصرح بها | CommandRouter / SessionController | تحكم وإعدادات ولغات | V2-COMMANDS |
+| CMD-037 | إيقاف الإملاء الصوتي | CommandRouter / SessionController | تحكم وإعدادات ولغات | V2-COMMANDS |
+| CMD-038 | إيقاف التسجيل مؤقتًا واستئنافه | CommandRouter / SessionController | تحكم وإعدادات ولغات | V2-COMMANDS |
+| CMD-039 | إلغاء التسجيل | CommandRouter / SessionController | تحكم وإعدادات ولغات | V2-COMMANDS |
+| CMD-040 | التبديل بين العربية والإنجليزية | CommandRouter / SessionController | تحكم وإعدادات ولغات | V2-COMMANDS |
+| CMD-041 | التبديل بين المحرك المحلي والسحابي | CommandRouter / SessionController | تحكم وإعدادات ولغات | V2-COMMANDS |
+| CMD-042 | تغيير وضع الكتابة الصوتية | CommandRouter / SessionController | تحكم وإعدادات ولغات | V2-COMMANDS |
+| CMD-043 | فتح الحافظة | CommandRouter / SessionController | تحكم وإعدادات ولغات | V2-COMMANDS |
+| CMD-044 | إظهار وإخفاء صف الأرقام | CommandRouter / SessionController | تحكم وإعدادات ولغات | V2-COMMANDS |
+| CMD-045 | إضافة أوامر صوتية مخصصة | CommandRouter / SessionController | تحكم وإعدادات ولغات | V2-COMMANDS |
+| CMD-046 | فهم الأوامر باللهجة اليمنية | CommandRouter / SessionController | تحكم وإعدادات ولغات | V2-COMMANDS |
+| CMD-047 | فهم الأوامر باللغة العربية الفصحى | CommandRouter / SessionController | تحكم وإعدادات ولغات | V2-COMMANDS |
+| CMD-048 | فهم الأوامر باللغة الإنجليزية | CommandRouter / SessionController | تحكم وإعدادات ولغات | V2-COMMANDS |
+| SEC-014 | معالجة الصوت محليًا عند عدم توفر خدمة سحابية مصرح بها | PrivacyGate / SessionController | خصوصية الصوت | V2-SPEECH |
+| SEC-017 | المزامنة المشفرة للقواميس | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | V2-SYNC |
+| SEC-018 | المزامنة المشفرة للحافظة | NetworkPolicy / SyncAdapter | اتصال ومزامنة وسجل | V2-SYNC |
+| PERF-006 | تشغيل محركات الذكاء الاصطناعي في مهام منفصلة | IME / TaskScheduler | سرعة وواجهة | V2-SPEECH |
+| PERF-011 | استخدام تسريع GPU عند توفر دعم مستقر | ResourceGovernor / JNI | معالج وذاكرة | V2-SPEECH |
+| PERF-014 | استخدام النماذج المضغوطة Quantized Models | ResourceGovernor / JNI | معالج وذاكرة | V2-SPEECH |
+| PERF-017 | عدم تحميل جميع النماذج في الذاكرة في الوقت نفسه | ResourceGovernor / JNI | معالج وذاكرة | V2-SPEECH |
+| PERF-030 | العودة إلى المحرك المحلي عند فشل السحابي | SessionController / Recovery | استقرار واستعادة | V2-SPEECH |
+| PERF-036 | اكتشاف ملفات النماذج التالفة | SessionController / Recovery | استقرار واستعادة | V2-SPEECH |
+| PERF-040 | اختبار أداء الهاتف لاختيار النموذج المناسب | Build / Benchmark / Settings | توافق وتحسين | V2-SPEECH |
+| PERF-044 | فصل ملفات النماذج عن APK | Build / Benchmark / Settings | توافق وتحسين | V2-SPEECH |
+| THEME-049 | طي لوحة المفاتيح أثناء الكتابة الصوتية | VoiceUI | Theme library / Voice UI | V2-VOICE-UI |
+| THEME-050 | إظهار شريط تحكم صوتي مصغر بعد الطي | VoiceUI | Theme library / Voice UI | V2-VOICE-UI |
+| THEME-051 | دعم الشريط الصوتي العمودي على جانب الشاشة ضمن حدود Android | VoiceUI | Theme library / Voice UI | V2-VOICE-UI |
+| THEME-052 | تخصيص موقع شريط التحكم الصوتي | VoiceUI | Theme library / Voice UI | V2-VOICE-UI |
+| THEME-053 | إيقاف واستئناف الإملاء من الشريط المصغر | VoiceSession | Theme library / Voice UI | V2-VOICE-UI |
+| THEME-054 | حذف آخر جزء من النص من الشريط المصغر | EditorBridge | Theme library / Voice UI | V2-VOICE-UI |
+| THEME-055 | التبديل بين لغات الإملاء من الشريط المصغر | VoiceSession | Theme library / Voice UI | V2-VOICE-UI |
+| THEME-056 | إعادة إظهار لوحة المفاتيح بضغطة واحدة | VoiceUI | Theme library / Voice UI | V2-VOICE-UI |
+| THEME-057 | استمرار جلسة الإملاء المصرح بها عند الطي | VoiceSession / PrivacyGate | Theme library / Voice UI | V2-VOICE-UI |
+| THEME-058 | عدم فقدان النص أثناء التنقل بين الأوضاع | EditorBridge | Theme library / Voice UI | V2-VOICE-UI |
+| THEME-059 | تطبيق الثيم على واجهتي الصوت الكاملة والمصغرة | ThemeRenderer / VoiceUI | Theme library / Voice UI | V2-VOICE-UI |
+
+## V2 workstreams
+- V2-LANGUAGE: LANG-006, LANG-008, LANG-009, LANG-010, DICT-018, CLIP-022
+- V2-SPEECH: VOICE-009, VOICE-010, VOICE-011, MODEL-001, MODEL-002, MODEL-003, MODEL-004, MODEL-005, MODEL-006, MODEL-007, MODEL-008, MODEL-009, MODEL-010, MODEL-011, MODEL-012, MODEL-013, MODEL-014, MODEL-015, MODEL-016, MODEL-017, MODEL-018, SEC-014, PERF-006, PERF-011, PERF-014, PERF-017, PERF-030, PERF-036, PERF-040, PERF-044
+- V2-SYNC: DICT-020, CLIP-016, SEC-017, SEC-018
+- V2-COMMANDS: CMD-001, CMD-002, CMD-003, CMD-004, CMD-005, CMD-006, CMD-007, CMD-008, CMD-009, CMD-010, CMD-011, CMD-012, CMD-013, CMD-014, CMD-015, CMD-016, CMD-017, CMD-018, CMD-019, CMD-020, CMD-021, CMD-022, CMD-023, CMD-024, CMD-025, CMD-026, CMD-027, CMD-028, CMD-029, CMD-030, CMD-031, CMD-032, CMD-033, CMD-034, CMD-035, CMD-036, CMD-037, CMD-038, CMD-039, CMD-040, CMD-041, CMD-042, CMD-043, CMD-044, CMD-045, CMD-046, CMD-047, CMD-048
+- V2-VOICE-UI: THEME-049, THEME-050, THEME-051, THEME-052, THEME-053, THEME-054, THEME-055, THEME-056, THEME-057, THEME-058, THEME-059

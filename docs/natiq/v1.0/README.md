@@ -1,14 +1,27 @@
-# NATIQ — consolidated engineering reference (revision 1.1)
+# NATIQ — engineering references revision 1.2
 
-327 unique requirements, 26 tasks, 8 phases; app target V1.0.0. All owner-approved changes have been integrated into the original five documents and unified JSON. Original filenames remain stable; revision 1.1 is current. Older versions remain in Git history, not as independent active documents.
+المرجع الرسمي المقترح revision 1.2 | NATIQ SIMPLE FIRST | V1.0.0 ثم V2.0.0
 
-- [NATIQ_MASTER_SPECIFICATION — current revision.txt](NATIQ_MASTER_SPECIFICATION_V1.0.txt)
-- [NATIQ_ARCHITECTURE — current revision.txt](NATIQ_ARCHITECTURE_V1.0.txt)
-- [NATIQ_DEVELOPMENT_ROADMAP — current revision.txt](NATIQ_DEVELOPMENT_ROADMAP_V1.0.txt)
-- [NATIQ_ACCEPTANCE_CRITERIA — current revision.txt](NATIQ_ACCEPTANCE_CRITERIA_V1.0.txt)
-- [NATIQ_MASTER_PROMPT — current revision.md](NATIQ_MASTER_PROMPT_V1.0.md)
-- [Unified requirements JSON](NATIQ_REQUIREMENTS_V1.0.json)
-- [Agent instructions](../../../AGENTS.md)
+345 معرفًا فريدًا (327 محفوظة + 18 جديدة)، 246 لـV1 و99 مؤجلة لـV2. ثماني مراحل V1 و26 مهمة. نطاق معتمد من المالك في المحادثة؛ ليس دليل تنفيذ أو قبول. هذا التعديل في PR مستقل؛ المرجع السابق في Git bdb2eeaff66d0603c4927c65e159a906c6a1e9b1. لا تعديل لـ PROJECT_STATUS.md أثناء عمل P00.
+
+- [Specification](NATIQ_MASTER_SPECIFICATION_V1.0.txt)
+- [Architecture](NATIQ_ARCHITECTURE_V1.0.txt)
+- [Roadmap](NATIQ_DEVELOPMENT_ROADMAP_V1.0.txt)
+- [Acceptance](NATIQ_ACCEPTANCE_CRITERIA_V1.0.txt)
+- [Master prompt](NATIQ_MASTER_PROMPT_V1.0.md)
+- [Canonical JSON](NATIQ_REQUIREMENTS_V1.0.json)
+- [Agent policy](../../../AGENTS.md)
 - [Live checkpoint](../../PROJECT_STATUS.md)
 
-Read main and live PR/CI. P00 gate unchanged; scope includes 500 themes (350 static, 150 animated), 30 categories, compact voice UI, single scrollable suggestion strip and direct clipboard. No feature implementation is claimed by this documentation update.
+## سياسة النطاق
+V1: لوحة مفاتيح كاملة مستقرة مستوحاة وظيفيًا من تمام دون نسخ مواردها. إعادة استخدام HeliBoard v4.2 وPreview المثبت، لا Whisper/GGML runtime أو نموذج AI أو تنزيل نموذج بواسطة ناطق أو ترجمة محلية. خدمة Android SpeechRecognizer حسب توفرها؛ إذا تعذرت يعرض السبب وتستمر الكتابة اليدوية. لا ضمان عمل الصوت بلا شبكة. V2: كل المعرفات المؤجلة محفوظة وغير مانعة لقبول V1، لا تنفيذ لها في V1. لا إعلانات أو تتبع أو اشتراك أو طلب دفع أو حساب للمستخدم. الأمان أولًا.
+
+الترجمة عبر الإنترنت: مزود واحد فقط، اختيار الخدمة BLOCKED حتى إثبات الترخيص/شروط الاستخدام، العربية والإنجليزية في الاتجاهين، السرعة والحدود والخصوصية وتكلفة صفر وعدم طلب حساب أو مفتاح أو تنزيل للمستخدم. LibreTranslate مرشح مشروط بخادم مصرح؛ لا افتراض أن الخدمة العامة مجانية بلا قيود (https://docs.libretranslate.com/guides/api_usage/). لا API غير رسمي أو تجاوز قيود. النص المرسل فقط في وضع الترجمة بعد موافقة أو بطلب ترجمة المنسوخ. تقسيم النصوص الطويلة مع حفظ الترتيب والتنبيه عند تعذر الإكمال. الوصول للحافظة وفق Android: https://developer.android.com/about/versions/10/privacy/changes ؛ زر عائم اختياري بإذن، بديل داخل الحافظة/المشاركة عند القيود، لا تحايل.
+
+التخطيطات: صفحات مستقلة عادية (AR/EN)، رموز عادية، كمبيوتر، برمجة، رياضيات. زر وضع واضح مثل 123/لوحات، محدد مباشر، العودة للتخطيط السابق مع اللغة والمؤشر. ليست مجرد أيقونات في شريط الأدوات. Ctrl/Alt/Shift/Esc/Tab/Delete/Home/End/PgUp/PgDn والأسهم والنسخ/القص/اللصق/تحديد الكل/تراجع/إعادة في صفحة الكمبيوتر؛ البرمجة أقواس وأشرطة وعوامل؛ الرياضيات + − × ÷ = ≠ ≤ ≥ √ π ∑ ∫ ∞. توافق الاختصارات حسب التطبيق المستقبل، لا ضمان غير مدعوم.
+
+الثيمات: 500 فريدة مرخصة فعلية، 350 ثابتة و150 متحركة، 12 ثابتة مدمجة، 338 ثابتة و150 متحركة تنزيل اختياري، 30 تصنيفًا. لا تحميل نماذج ترجمة/AI؛ تنزيل الثيمات اختياري مختلف. ثيم NATIQ Default الحالي محمي. الحركة خفيفة وتوقف عند إخفاء IME/حرارة/بطارية. لا موارد ملكية من تمام.
+
+القواميس: أعِد استخدام Preview V0.1.1 بعد تحقق القبول؛ الأرقام المثبتة في سجل CI 454477 عربي و189198 إنجليزي (منها 29735 إضافة)، لا خلط بين حجم المفردات وعدد الاقتراحات. صف واحد RTL/LTR، 3–10 و20 و50 وAUTO ضمن الحد المفيد الآمن؛ لا حشو أو إعادة نتائج قديمة. اختبر التمرير والاختيار فعليًا. لا إعادة استيراد أو محرك موازٍ إن كانت النتائج كافية.
+
+الحافظة محلية مشفرة وقابلة للقفل، لا حد اصطناعي ضمن التخزين، لا حفظ أو تعلم بيانات حساسة. النسخ الاحتياطي محلي مشفر، المزامنة المؤجلة. النصوص والخطوط: زخرفة Unicode قابلة للإدراج، خط واجهة IME لا يفرض خطًا على التطبيق المستقبل.
