@@ -1,0 +1,17 @@
+# NATIQ_MASTER_PROMPT V1.1
+
+NATIQ SIMPLE FIRST | Target app V1.0.0 | Approved 2026-12-10
+
+**Active revision**: 327 canonical requirements, 26 tasks, 8 phases. Inherits all unaffected content from [V1.0 original](../v1.0/NATIQ_MASTER_PROMPT_V1.0.md). This delta and the consolidated [JSON](NATIQ_REQUIREMENTS_V1.1.json) supersede prior counts/defaults/scope only where explicitly changed; no other baseline content is deleted. Historical V1.0 is read-only. P00 is unchanged. No implementation or acceptance is claimed.
+
+Read [AGENTS.md](../../../AGENTS.md), [live checkpoint](../../PROJECT_STATUS.md), this active index and the four V1.1 deltas with the inherited V1.0 originals. Use the unified JSON as machine-readable traceability. Continue from live Git/Actions evidence; do not redo P00 or add themes while baseline is unaccepted. Owner approved the 80 theme/voice items, revisions UI-010/011, direct clipboard panel. Implement in existing 26 tasks, no artificial subprojects. At phase gates execute required tests; no paid services; keep all privacy guarantees. Do not announce PASS for untested features. Record evidence and blockers in PROJECT_STATUS, preserve concurrent work. At final release validate 327/327 IDs, all approval-level checks, 500 real unique licensed downloadable/bundled packages (350 static, 150 animated), 30 categories, and keyboard/voice/clipboard behavior. Preserve original scope and licenses. Do not claim picture match for clipboard until reference available.
+
+- 500 ثيم مجاني فريد: 350 ثابتًا و150 متحركًا. 30 تصنيفًا أساسيًا؛ لا يشترط توزيع متساوٍ، ولا تحسب الصورة الثابتة البديلة للثيم المتحرك كثيم إضافي. كل ثيم بمعرف فريد وتصنيف رئيسي ووسوم اختيارية.
+- تنفيذ مقترح مبسط: 12 ثيمًا ثابتًا مدمجًا ضمن الـ350، و488 قابلة للتنزيل (338 ثابتًا و150 متحركًا). لا تنزيل جماعي تلقائي ولا اشتراك أو إعلانات أو خادم مدفوع.
+- NATIQ Default يحل محل HeliBoard كقيمة مظهر افتراضية فقط؛ تبقى التخطيطات الأصلية وصف الأرقام. المظهر المستوحى من المرجع: أزرار منفصلة مستديرة، خلفية داكنة رمادية/بنفسجية هادئة، خط عربي واضح، ميكروفون يسار وشريط علوي وقائمة يمين، ودعم فاتح/داكن. لا نسخ لأصول تطبيق آخر.
+- أثناء الصوت: حالة جار الاستماع، طي الصفوف، شريط مصغر بميكروفون وإيقاف مؤقت/استئناف وإنهاء وحذف ولغة وإعادة إظهار اللوحة. شريط عمودي جانبي ضمن نافذة IME وحدود Android، مع بديل مصغر ظاهر إذا تعذر. لا overlay/Accessibility لمجرد محاكاة المرجع. توقف عند فقد اتصال الإدخال/القفل/الإذن/إخفاء IME، لا تسجيل خفي.
+- Theme مظهر فقط، Layout ترتيب ووظائف، VoiceUI حالة جلسة. لا تغيير تخطيط عند تغيير الثيم. لا إضافة لتوسعة القوالب النصية المقترحة سابقًا.
+- شريط اقتراحات واحد فقط صغير قابل للسحب عرضيًا في الاتجاهين المناسبين RTL/LTR، لا صفوف إضافية. الخيارات 3–10 و20 و50 وAUTO؛ AUTO افتراضي (قرار تنفيذي)، يعرض أكبر مجموعة فعلية متاحة وفق قدرة المحرك والموارد مع هدف 50 فأكثر حين تتوفر النتائج، لا أعداد وهمية أو تكرار. يبقى P95 المستهدف أقل من 100ms للعرض الأولي، تحميل بقية النتائج كسول، عدم إعاقة الكتابة. لا حد ثابت مصطنع على AUTO، مع ميزانية تشغيل آمنة.
+- الحافظة: زر وصول مباشر يفتح لوحة داخل IME مع العودة للوحة واللصق والتثبيت والبحث والمجلدات والحماية الأصلية. مرجع الصورة الأخيرة غير متاح للفحص؛ لا ادعاء مطابقة شكلها ولا حذف أي وظيفة. اضبط التفاصيل البصرية عند توفير المرجع دون إيقاف بقية المهام.
+- الأصول أصلية أو مرخصة لإعادة التوزيع؛ لا استخدام شخصيات/شعارات/وجوه محمية دون حقوق مناسبة. التصنيفات لا تعني وجود حق في نسخ علامة/لعبة/فيلم. لا تتبع لقياس الشائع؛ قوائم تحريرية معلنة.
+- لا يبدأ تنزيل أو حركة أو ميكروفون دون اختيار المستخدم وسياق مصرح. الضوابط الأمنية والأداء الأصلية مستمرة. لا بدء لأي تطوير ميزات قبل قبول P00.
