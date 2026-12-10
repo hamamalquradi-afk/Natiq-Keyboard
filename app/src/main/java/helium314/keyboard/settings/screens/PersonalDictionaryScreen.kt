@@ -2,9 +2,12 @@
 package helium314.keyboard.settings.screens
 
 import android.content.ContentResolver
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.provider.UserDictionary
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -114,22 +117,22 @@ private fun EditWordDialog(word: Word, locale: Locale?, onDismissRequest: () -> 
     var newWord by remember { mutableStateOf(word) }
     var newLocale by remember { mutableStateOf(locale) }
     val wordValid = (newWord.word == word.word && locale == newLocale) || !doesWordExist(newWord.word, newLocale, ctx)
-    fun save() {
-        if (newWord != word || locale != newLocale) {
-            deleteWord(word, locale, ctx.contentResolver)
-            val saveWeight = newWord.weight ?: WEIGHT_FOR_USER_DICTIONARY_ADDS
-            UserDictionary.Words.addWord(ctx, newWord.word, saveWeight, newWord.shortcut, newLocale)
-        }
+    fun save(): Boolean {
+        if (newWord == word && locale == newLocale) return true
+        val saved = runCatching { savePersonalWord(ctx, newWord, newLocale) }.getOrDefault(false)
+        if (!saved) Toast.makeText(ctx, R.string.natiq_personal_dictionary_write_failed, Toast.LENGTH_SHORT).show()
+        return saved
     }
     ThreeButtonAlertDialog(
         onDismissRequest = onDismissRequest,
         onConfirmed = { save() },
         checkOk = { newWord.word.isNotBlank() && wordValid },
         confirmButtonText = stringResource(R.string.save),
-        neutralButtonText = stringResource(R.string.delete),
+        neutralButtonText = if (word.id != null) stringResource(R.string.delete) else null,
         onNeutral = {
-            deleteWord(word, locale, ctx.contentResolver) // delete the originally selected word
-            onDismissRequest()
+            val deleted = runCatching { deletePersonalWord(ctx.contentResolver, word) }.getOrDefault(false)
+            if (deleted) onDismissRequest()
+            else Toast.makeText(ctx, R.string.natiq_personal_dictionary_write_failed, Toast.LENGTH_SHORT).show()
         },
         title = {
             Column {
@@ -154,10 +157,7 @@ private fun EditWordDialog(word: Word, locale: Locale?, onDismissRequest: () -> 
                     singleLine = true,
                     label = { Text(stringResource(R.string.user_dict_settings_add_word_hint))},
                     keyboardActions = KeyboardActions {
-                        if (newWord.word.isNotBlank() && wordValid) {
-                            save()
-                            onDismissRequest()
-                        }
+                        if (newWord.word.isNotBlank() && wordValid && save()) onDismissRequest()
                     }
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -206,34 +206,29 @@ private fun EditWordDialog(word: Word, locale: Locale?, onDismissRequest: () -> 
     )
 }
 
-private fun deleteWord(wordDetails: Word, locale: Locale?, resolver: ContentResolver) {
-    val (word, shortcut, weightInt) = wordDetails
-    val weight = weightInt.toString()
-    if (shortcut.isNullOrBlank()) {
-        if (locale == null) {
-            resolver.delete(
-                UserDictionary.Words.CONTENT_URI, DELETE_SELECTION_WITHOUT_SHORTCUT_AND_WITH_ALL_LOCALES,
-                arrayOf(word, weight)
-            )
-        } else {
-            resolver.delete( // requires use of locale string for interaction with Android system
-                UserDictionary.Words.CONTENT_URI, DELETE_SELECTION_WITHOUT_SHORTCUT_AND_WITH_LOCALE,
-                arrayOf(word, weight, locale.toString())
-            )
-        }
-    } else {
-        if (locale == null) {
-            resolver.delete(
-                UserDictionary.Words.CONTENT_URI, DELETE_SELECTION_WITH_SHORTCUT_AND_WITH_ALL_LOCALES,
-                arrayOf(word, shortcut, weight)
-            )
-        } else {
-            resolver.delete( // requires use of locale string for interaction with Android system
-                UserDictionary.Words.CONTENT_URI, DELETE_SELECTION_WITH_SHORTCUT_AND_WITH_LOCALE,
-                arrayOf(word, shortcut, weight, locale.toString())
-            )
-        }
+internal fun savePersonalWord(context: Context, word: Word, locale: Locale?): Boolean {
+    if (word.word.isBlank()) return false
+    val weight = word.weight ?: WEIGHT_FOR_USER_DICTIONARY_ADDS
+    val id = word.id
+    if (id == null) {
+        UserDictionary.Words.addWord(context, word.word, weight, word.shortcut, locale)
+        return true
     }
+    // Update the original row in place. A denied or failed update must never delete it first.
+    val values = ContentValues(4).apply {
+        put(UserDictionary.Words.WORD, word.word)
+        put(UserDictionary.Words.SHORTCUT, word.shortcut)
+        put(UserDictionary.Words.FREQUENCY, weight)
+        put(UserDictionary.Words.LOCALE, locale?.toString())
+    }
+    val row = ContentUris.withAppendedId(UserDictionary.Words.CONTENT_URI, id)
+    return context.contentResolver.update(row, values, null, null) == 1
+}
+
+internal fun deletePersonalWord(resolver: ContentResolver, word: Word): Boolean {
+    val id = word.id ?: return false
+    val row = ContentUris.withAppendedId(UserDictionary.Words.CONTENT_URI, id)
+    return resolver.delete(row, null, null) == 1
 }
 
 private fun doesWordExist(word: String, locale: Locale?, context: Context): Boolean {
@@ -270,17 +265,19 @@ fun Locale?.getLocaleDisplayNameForUserDictSettings(context: Context) =
     this?.localizedDisplayName(context.resources) ?: context.resources.getString(R.string.user_dict_settings_all_languages)
 
 // weight is frequency but different name towards user
-internal data class Word(val word: String, val shortcut: String?, val weight: Int?)
+internal data class Word(val word: String, val shortcut: String?, val weight: Int?, val id: Long? = null)
 
 // Search filters the in-memory result; the provider is read once per locale or editor dismissal.
 internal fun readPersonalVocabulary(source: Cursor?): List<Word> {
     return source?.use { cursor ->
+        val idIndex = cursor.getColumnIndexOrThrow(UserDictionary.Words._ID)
         val wordIndex = cursor.getColumnIndexOrThrow(UserDictionary.Words.WORD)
         val shortcutIndex = cursor.getColumnIndexOrThrow(UserDictionary.Words.SHORTCUT)
         val frequencyIndex = cursor.getColumnIndexOrThrow(UserDictionary.Words.FREQUENCY)
         buildList {
             while (cursor.moveToNext()) {
-                add(Word(cursor.getString(wordIndex), cursor.getString(shortcutIndex), cursor.getInt(frequencyIndex)))
+                add(Word(cursor.getString(wordIndex), cursor.getString(shortcutIndex),
+                    cursor.getInt(frequencyIndex), cursor.getLong(idIndex)))
             }
         }
     }.orEmpty()
@@ -320,33 +317,5 @@ private const val SORT_ORDER = "UPPER(" + UserDictionary.Words.WORD + ")"
 // or the word equals our current locale
 private const val QUERY_SELECTION = UserDictionary.Words.LOCALE + "=?"
 private const val QUERY_SELECTION_ALL_LOCALES = UserDictionary.Words.LOCALE + " is null"
-
-private const val DELETE_SELECTION_WITH_SHORTCUT_AND_WITH_LOCALE = (UserDictionary.Words.WORD + "=? AND "
-        + UserDictionary.Words.SHORTCUT + "=? AND "
-        + UserDictionary.Words.FREQUENCY + "=? AND "
-        + UserDictionary.Words.LOCALE + "=?")
-
-private const val DELETE_SELECTION_WITH_SHORTCUT_AND_WITH_ALL_LOCALES = (UserDictionary.Words.WORD + "=? AND "
-        + UserDictionary.Words.SHORTCUT + "=? AND "
-        + UserDictionary.Words.FREQUENCY + "=? AND "
-        + UserDictionary.Words.LOCALE + " is null")
-
-private const val DELETE_SELECTION_WITHOUT_SHORTCUT_AND_WITH_LOCALE = (UserDictionary.Words.WORD + "=? AND "
-        + UserDictionary.Words.SHORTCUT + " is null AND "
-        + UserDictionary.Words.FREQUENCY + "=? AND "
-        + UserDictionary.Words.LOCALE + "=? OR "
-
-        + UserDictionary.Words.SHORTCUT + "='' AND "
-        + UserDictionary.Words.FREQUENCY + "=? AND "
-        + UserDictionary.Words.LOCALE + "=?")
-
-private const val DELETE_SELECTION_WITHOUT_SHORTCUT_AND_WITH_ALL_LOCALES = (UserDictionary.Words.WORD + "=? AND "
-        + UserDictionary.Words.SHORTCUT + " is null AND "
-        + UserDictionary.Words.FREQUENCY + "=? AND "
-        + UserDictionary.Words.LOCALE + " is null OR "
-
-        + UserDictionary.Words.SHORTCUT + "='' AND "
-        + UserDictionary.Words.FREQUENCY + "=? AND "
-        + UserDictionary.Words.LOCALE + " is null")
 
 private const val WEIGHT_FOR_USER_DICTIONARY_ADDS = 250

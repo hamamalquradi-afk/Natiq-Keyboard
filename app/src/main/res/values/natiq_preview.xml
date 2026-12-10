@@ -17,4 +17,5 @@
     <string name="natiq_candidates_count">Suggestions: %1$d</string>
     <string name="natiq_candidates_setting">Suggestion count</string>
     <string name="natiq_candidates_shown">Available now: %1$d</string>
+    <string name="natiq_personal_dictionary_write_failed">Could not change the personal dictionary. Try again with NATIQ enabled.</string>
 </resources>

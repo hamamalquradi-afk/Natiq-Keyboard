@@ -30,6 +30,14 @@
 - Exact local targeted result: **133 passed, 0 failures, 0 skipped** (NatiqPersonalDictionaryTest 2; XLinkTest 2; StringUtilsTest 18; NatiqVoiceTextTest 7; InputLogicTest 71; SuggestTest 30; NatiqToolbarPreferencesTest 3). No APK assembled. Existing dictionary assets were reused and checked against the previous APK evidence.
 - Next F1 work: verify personal vocabulary write/edit/delete and locale handling through the existing provider, and run outstanding live documentation/catalog checks separately from deterministic tests. Physical microphone/latency and production acceptance remain pending; no F2 transition claimed.
 
+## F1 direct second round — personal dictionary writes
+
+- Starting checkpoint `dec067e38fe0059d9369ea5479b7ad4c6a31bbef`: [GitHub run 48665286599](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48665286599) completed successfully. Exact downloaded XML showed 133 passed, zero skipped or failed.
+- Fixed the edit path that deleted the original record before attempting the replacement: edit now updates the selected Android UserDictionary row in place; delete also targets only that row. New words still use the existing Android add API. Preserved ID, language/global locale, frequency, shortcuts, and off-UI-thread vocabulary reads. A provider denial does not delete the original word. [AOSP row-update reference](https://android.googlesource.com/platform/packages/providers/UserDictionaryProvider/%2B/refs/heads/android13-mainline-media-release/src/com/android/providers/userdictionary/UserDictionaryProvider.java).
+- Verified exact local focused Gradle XML: 135 tests passed, zero skipped or failed, including four personal dictionary fixtures (synthetic provider add/edit/delete and rejected edit). No APK assembled and no real user dictionary touched. The broader local console again showed a background uncaught-handler message without a stack; confirm independent CI and do not treat JVM evidence as a physical editor/device test.
+- Four bounded external HEAD samples returned HTTP 200: the two HeliBoard layout documentation links and representative Arabic/Turkish Codeberg dictionaries. This is not an exhaustive run of the external link suite.
+- Next: reconcile the new exact CI, then verify remaining voice/runtime and F1 source acceptance. Personal-dictionary support on OEM devices, live corpus quality, and real-device microphone timing remain unverified. Do not start an intermediate APK merely to mark a phase complete.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint
