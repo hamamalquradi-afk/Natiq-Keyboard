@@ -34,11 +34,7 @@ jobs:
       - name: Run F1 focused checks without assembling an APK
         run: |
           ./gradlew --no-daemon -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :app:testPreviewUnitTest \
-            --tests '*InputLogicTest.contextualEnterCommitsCompositionAndDispatchesExactlyOnce' \
-            --tests '*InputLogicTest.customActionDoesNotFallBackToEnterWhenHostReturnsFalse' \
-            --tests '*InputLogicTest.unspecifiedSingleLineSendsOnlyAnEnterKeyPair' \
-            --tests '*InputLogicTest.noEnterActionAndMultilineUseNewlinesWithoutSubmitting' \
-            --tests '*InputLogicTest.previewSuggestionStripRendersAndReachesCandidateFiftyInBothDirections' \
+            --tests '*InputLogicTest' \
             --tests '*NatiqVoiceTextTest' \
             --tests '*XLinkTest.readmeLinks' \
             --tests '*XLinkTest.dictionaryCatalogResolvesBuiltInCatalogFormats' \

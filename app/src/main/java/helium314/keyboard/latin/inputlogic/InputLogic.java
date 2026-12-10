@@ -498,6 +498,19 @@ public final class InputLogic {
         if (GestureDataGatheringKt.useBackgroundGathering && mWordComposer.isComposingWord() && mWordComposer.isCursorFrontOrMiddleOfComposingWord())
             BackgroundGatheringCache.INSTANCE.onEditWord(mWordComposer.getTypedWord());
 
+        if ("hangul".equals(mWordComposer.getCombiningSpec())
+                && mWordComposer.isCursorFrontOrMiddleOfComposingWord()
+                && !event.isFunctionalKeyEvent() && Character.isLetter(event.getCodePoint())) {
+            // The Hangul combiner appends to its feedback buffer, not to the editor's caret.
+            // Finish the old span without changing its text before starting the new syllable here.
+            mConnection.beginBatchEdit();
+            try {
+                resetEntireInputState(mConnection.getExpectedSelectionStart(),
+                        mConnection.getExpectedSelectionEnd(), true /* clearSuggestionStrip */);
+            } finally {
+                mConnection.endBatchEdit();
+            }
+        }
         Event processedEvent = mWordComposer.processEvent(event);
         InputTransaction inputTransaction = new InputTransaction(settingsValues,
                 processedEvent, SystemClock.uptimeMillis(), mSpaceState,

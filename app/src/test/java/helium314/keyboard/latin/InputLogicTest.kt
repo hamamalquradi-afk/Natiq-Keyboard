@@ -282,18 +282,27 @@ class InputLogicTest {
         assertEquals("\uD83E\uDD70", text)
     }
 
-    // todo: make it work, but it might not be that simple because adding is done in combiner
-    //  https://github.com/HeliBorg/HeliBoard/issues/214
-    @Test fun insertLetterIntoWordHangulFails() {
-        if (BuildConfig.BUILD_TYPE == "runTests") return
+    @Test fun insertLetterIntoWordHangulAtCaret() {
         latinIME.switchToSubtype(SubtypeSettings.getResourceSubtypesForLocale("ko".constructLocale()).first())
+        currentScript = ScriptUtils.SCRIPT_HANGUL
         chainInput("ㅛㅎㄹㅎㅕㅛ")
         setCursorPosition(3)
-        input('ㄲ') // fails, as expected from the hangul issue when processing the event in onCodeInput
+        // The new Hangul span starts at this caret; the earlier whole-word span is finished.
+        latinIME.onEvent(Event.createEventForCodePointFromUnknownSource('ㄲ'.code))
+        handleMessages()
         assertEquals("ㅛㅎㄹㄲ혀ㅛ", getWordAtCursor())
         assertEquals("ㅛㅎㄹㄲ혀ㅛ", getTextFromConnection())
         assertEquals("ㅛㅎㄹㄲ혀ㅛ", textBeforeCursor + textAfterCursor)
         assertEquals(4, getCursorPosition())
+        assertEquals(4, cursor)
+
+        assertEquals("혀ㅛ", textAfterCursor)
+        assertEquals("ㄲ", composingText)
+        latinIME.onEvent(Event.createEventForCodePointFromUnknownSource('ㅏ'.code))
+        handleMessages()
+        assertEquals("ㅛㅎㄹ까혀ㅛ", text)
+        assertEquals("혀ㅛ", textAfterCursor)
+        assertEquals("까", composingText)
         assertEquals(4, cursor)
     }
 

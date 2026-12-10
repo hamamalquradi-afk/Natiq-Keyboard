@@ -18,7 +18,9 @@
 - Personal vocabulary: provider reads run away from the UI thread, search filters the current locale snapshot, and empty/populated cursors close correctly. Existing provider schema and write path are unchanged.
 - Restored the original failing trailing emoji modifier assertion without disabling it; preserved valid combined emoji coverage.
 - Exact local focused Gradle result: **34 passed, 0 failed, 0 skipped** (5 InputLogic, 7 voice, 18 StringUtils, 2 dictionary cursor, 2 doc/catalog tests; no APK). Integration CI is configured for the same scope. Full live-link, Hangul mid-word, real voice, toolbar customization and broader F1 gates remain open.
-- Next eligible step: isolate Hangul editor suffix/cursor behavior with the proper script/harness, then verify current toolbar customization before changing it. Translation has no approved provider yet; V1 is not release-ready.
+- F1 Hangul regression: with the correct keyboard script, inserting inside an existing composition reproduced append-at-end and caret movement rather than suffix loss. The original editor assertions now pass, with added checks that the right-hand text survives and the new syllable composes at the insertion point. The fix finishes the earlier Hangul span before a letter is processed at an interior caret.
+- Exact local targeted XML for the combined source: 98 passed / 0 failed / 0 skipped (69 InputLogic, 7 voice, 18 StringUtils, 2 doc/catalog, 2 vocabulary). The console reported one background-worker uncaught-handler message without a stack in the broader run; a separate three-test Korean run was clean. Review runner logs before declaring broader acceptance. Prior checkpoint [CI 48663207102](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48663207102) validates the voice/Unicode/vocabulary revision separately.
+- Next eligible step: verify existing toolbar management (ordering, pinning, restoring defaults) before changing it, then address remaining personal vocabulary and live-link/physical verification. Translation has no approved provider yet; V1 is not release-ready.
 
 ## Historical checkpoint (retained for traceability)
 
