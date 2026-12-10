@@ -205,6 +205,11 @@ class ProximityInfoState {
     int mGridWidth;
     bool mIsContinuousSuggestionPossible;
     bool mHasBeenUpdatedByGeometricInput;
+#if defined(NATIQ_PREVIEW)
+    // Touch coordinates/timestamps can be reused by non-touch input.
+    int mPreviousTypedInputSize = 0;
+    int mPreviousTypedInputCodes[MAX_WORD_LENGTH]{};
+#endif
 
     std::vector<int> mSampledInputXs;
     std::vector<int> mSampledInputYs;

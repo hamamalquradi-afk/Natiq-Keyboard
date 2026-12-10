@@ -48,6 +48,23 @@ void ProximityInfoState::initInputParams(const int pointerId, const float maxPoi
             false : ProximityInfoStateUtils::checkAndReturnIsContinuousSuggestionPossible(
                     inputSize, xCoordinates, yCoordinates, times, mSampledInputSize,
                     &mSampledInputXs, &mSampledInputYs, &mSampledTimes, &mSampledInputIndice);
+#if defined(NATIQ_PREVIEW)
+    if (!isGeometric) {
+        // Reuse cached search only when the preceding code points really match.
+        // In particular, a new word from a hardware editor can reuse all touch data.
+        const bool validInputSize = inputSize >= 0 && inputSize <= MAX_WORD_LENGTH;
+        mIsContinuousSuggestionPossible = mIsContinuousSuggestionPossible && validInputSize
+                && inputSize >= mPreviousTypedInputSize
+                && std::equal(mPreviousTypedInputCodes,
+                        mPreviousTypedInputCodes + mPreviousTypedInputSize, inputCodes);
+        mPreviousTypedInputSize = validInputSize ? inputSize : 0;
+        if (mPreviousTypedInputSize > 0) {
+            std::copy_n(inputCodes, mPreviousTypedInputSize, mPreviousTypedInputCodes);
+        }
+    } else {
+        mPreviousTypedInputSize = 0;
+    }
+#endif
     if (DEBUG_DICT) {
         AKLOGI("isContinuousSuggestionPossible = %s",
                 (mIsContinuousSuggestionPossible ? "true" : "false"));

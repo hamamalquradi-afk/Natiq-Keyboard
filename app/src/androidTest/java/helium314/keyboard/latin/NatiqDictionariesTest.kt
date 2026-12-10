@@ -43,6 +43,8 @@ class NatiqDictionariesTest {
                 }
                 for (prefix in prefixes) {
                     val pointers = InputPointers(prefix.length)
+                    // Intentionally reuse coordinates, timestamps and session across independent
+                    // prefixes, as non-touch input can. Cached words must not leak between queries.
                     prefix.forEachIndexed { i, _ -> pointers.addPointer(-1, -1, 0, i) }
                     val data = ComposedData(pointers, false, prefix)
                     val start = SystemClock.elapsedRealtimeNanos()
