@@ -17,6 +17,8 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.inputmethod.InputConnection
 import androidx.core.content.ContextCompat
+import helium314.keyboard.event.Event
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.utils.prefs
 import java.util.Locale
 
@@ -34,6 +36,7 @@ internal class NatiqVoice(private val ime: LatinIME) {
     private var preferLocal = false
     private var retries = 0
     private var segments = 0
+    private var editing = false
     private val inactivity = Runnable { stop(true, R.string.natiq_voice_stopped) }
     private val expiry = Runnable { stop(true, R.string.natiq_voice_stopped) }
     private val screenOff = object : BroadcastReceiver() {
@@ -77,6 +80,48 @@ internal class NatiqVoice(private val ime: LatinIME) {
         receiverRegistered = true
         handler.postDelayed(expiry, 60_000)
         beginSegment(false)
+    }
+
+    /**
+     * A printable soft key or Backspace pauses capture without losing what is already on screen.
+     * Cancel the previous provider before the ordinary IME event modifies the editor, then re-anchor
+     * only after typing settles. A field change or explicit stop cancels this continuation.
+     */
+    fun pauseForManualEdit(event: Event): Boolean {
+        if (!active || !isNatiqVoiceManualEdit(event)) return false
+        if (!eligible()) { stop(false); return false }
+        val id = ++generation
+        if (!editing) {
+            editing = true
+            handler.removeCallbacks(inactivity)
+            destroyRecognizer()
+            if (text.hasPartial) ime.finishNatiqVoiceComposition()
+            text.clearPartial()
+            ime.showNatiqVoiceStatus(true, R.string.natiq_voice_reconnecting)
+        }
+        handler.removeCallbacks(resumeManualEdit)
+        resumeManualEditGeneration = id
+        handler.postDelayed(resumeManualEdit, 420L)
+        return true
+    }
+
+    private var resumeManualEditGeneration = -1L
+    private val resumeManualEdit = Runnable {
+        if (!editing || resumeManualEditGeneration != generation) return@Runnable
+        if (!eligible()) { stop(false); return@Runnable }
+        val connection = editor ?: return@Runnable
+        val position = ime.prepareNatiqVoiceEditor()
+        if (position < 0 || !eligible() || ime.currentInputConnection !== connection) {
+            stop(false)
+            return@Runnable
+        }
+        val previous = try { connection.getTextBeforeCursor(2, 0) }
+        catch (_: RuntimeException) { stop(false); return@Runnable }
+        start = position
+        expected = position
+        text.rebaseAfterManualEdit(previous)
+        editing = false
+        beginSegment(true)
     }
 
     private fun remoteAllowed() = ime.prefs().getBoolean(REMOTE_CONSENT, false)
@@ -189,6 +234,11 @@ internal class NatiqVoice(private val ime: LatinIME) {
     /** The first non-matching selection change relinquishes this editor, without changing selection. */
     fun selectionChanged(cursorStart: Int, cursorEnd: Int, spanStart: Int, spanEnd: Int): Boolean {
         if (!active) return false
+        if (editing) {
+            // Let the regular keyboard process the edit's selection notifications.
+            if (!eligible() || cursorStart != cursorEnd) stop(false)
+            return false
+        }
         val ownedSpan = !text.hasPartial || (spanStart == start && spanEnd == expected)
         if (cursorStart == expected && cursorEnd == expected && ownedSpan) return true
         // Do not overwrite the user's new selection or a different application's editor.
@@ -211,6 +261,7 @@ internal class NatiqVoice(private val ime: LatinIME) {
         ++generation
         handler.removeCallbacksAndMessages(null)
         if (clearEditor) clearProvisional()
+        editing = false
         editor = null
         start = -1
         expected = -1
@@ -241,6 +292,12 @@ internal class NatiqVoice(private val ime: LatinIME) {
     }
 }
 
+internal fun isNatiqVoiceManualEdit(event: Event): Boolean =
+    event.metaState == 0 && !event.isConsumed &&
+        (event.keyCode == KeyCode.DELETE || (!event.isFunctionalKeyEvent &&
+            !event.isGesture && !event.isSuggestionStripPress && Character.isValidCodePoint(event.codePoint) &&
+            !Character.isISOControl(event.codePoint)))
+
 /** Pure state used by the IME bridge and exercised without a microphone. */
 internal class NatiqVoiceText {
     private var provisional = ""
@@ -259,5 +316,12 @@ internal class NatiqVoiceText {
     }
     fun clearPartial() { provisional = "" }
     fun reset() { provisional = ""; committed = false }
+    fun rebaseAfterManualEdit(previous: CharSequence?) {
+        provisional = ""
+        val end = previous?.lastOrNull()
+        // Avoid joining manual text to recognition, without doubling typed whitespace or
+        // inserting a space after opening punctuation. Further speech segments use the same rule as before.
+        committed = end != null && !end.isWhitespace() && end !in "([{«“"
+    }
     private fun prefix(value: String) = if (committed) " $value" else value
 }

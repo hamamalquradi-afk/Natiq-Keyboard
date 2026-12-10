@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import helium314.keyboard.event.Event
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.suggestions.NATIQ_CANDIDATE_CHOICES
 import helium314.keyboard.latin.suggestions.natiqCandidateLimit
 import helium314.keyboard.latin.suggestions.natiqCandidateScrollX
@@ -31,6 +33,32 @@ class NatiqVoiceTextTest {
         voice.reset()
         assertEquals("second", voice.partial("second"))
     }
+    @Test fun manualEditRebasesSpacingAndDiscardsTheOldPartial() {
+        val voice = NatiqVoiceText()
+        assertEquals("مرح", voice.partial("مرح"))
+        voice.rebaseAfterManualEdit("حب")
+        assertFalse(voice.hasPartial)
+        assertEquals(" كيف", voice.partial("كيف"))
+        voice.rebaseAfterManualEdit("ب ")
+        assertEquals("كيف", voice.final("كيف"))
+        voice.rebaseAfterManualEdit("(")
+        assertEquals("مرحبا", voice.partial("مرحبا"))
+        voice.rebaseAfterManualEdit(null)
+        assertEquals("hello", voice.final("hello"))
+    }
+
+    @Test fun onlyPlainTextOrDeleteMayResumeAnExistingSession() {
+        fun event(cp: Int, key: Int = cp, meta: Int = 0) =
+            Event.createSoftwareKeypressEvent(cp, key, meta, 0, 0, false)
+        assertTrue(isNatiqVoiceManualEdit(event('م'.code)))
+        assertTrue(isNatiqVoiceManualEdit(event(0x1F600)))
+        assertTrue(isNatiqVoiceManualEdit(event(' '.code)))
+        assertTrue(isNatiqVoiceManualEdit(event(Event.NOT_A_CODE_POINT, KeyCode.DELETE)))
+        assertFalse(isNatiqVoiceManualEdit(event(10)))
+        assertFalse(isNatiqVoiceManualEdit(event(Event.NOT_A_CODE_POINT, KeyCode.VOICE_INPUT)))
+        assertFalse(isNatiqVoiceManualEdit(event('a'.code, meta = 1)))
+    }
+
     @Test fun compactCandidateOptionsAndExistingThirtyRemainAvailable() {
         assertEquals(listOf(0, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 50), NATIQ_CANDIDATE_CHOICES)
         for (limit in 3..10) {

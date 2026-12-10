@@ -1496,7 +1496,7 @@ public class LatinIME extends InputMethodService implements
                 return;
             }
             mRichImm.switchToShortcutIme(this);
-        } else {
+        } else if (mNatiqVoice != null && !mNatiqVoice.pauseForManualEdit(event)) {
             stopNatiqVoice(true);
         }
         final InputTransaction completeInputTransaction =
