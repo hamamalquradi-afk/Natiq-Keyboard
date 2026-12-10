@@ -38,6 +38,14 @@
 - Four bounded external HEAD samples returned HTTP 200: the two HeliBoard layout documentation links and representative Arabic/Turkish Codeberg dictionaries. This is not an exhaustive run of the external link suite.
 - Next: reconcile the new exact CI, then verify remaining voice/runtime and F1 source acceptance. Personal-dictionary support on OEM devices, live corpus quality, and real-device microphone timing remain unverified. Do not start an intermediate APK merely to mark a phase complete.
 
+## F1 scheduled continuation — speech/editor regression coverage
+
+- Starting checkpoint `d6e0118d7f3923b24b5be153dd2895513cb8e165`: [GitHub run 48667088728](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48667088728) concluded successfully. Its independent XML artifact, 16466310825, shows 135 tests passed, zero failed or skipped; the GitHub job log does not show the local background-worker warning.
+- Added four Robolectric editor fixtures using the Android speech recognizer shadow. They exercise replacement of partial text and exactly-once completion, manual typing with safe re-anchoring and rejection of the old recognizer's callback, keyguard blocking of late results, and a simulated screen-off receiver stopping a pending retry. These are simulated callbacks and editor operations; they do not exercise a microphone or a live speech provider.
+- Exact local targeted XML: **139 passed, zero failed or skipped** (75 InputLogic, 7 voice/text, 18 StringUtils, 30 suggestions, 4 personal dictionary, 3 toolbar, 2 link/catalog). The known local background-worker warning appeared without a stack; the Gradle run succeeded. Check the exact independent runner before treating this as broader acceptance.
+- The canonical registry assigns 72 requirements to F1. The focused checks do not clear that gate. Optional dictation-specific start/stop vibration and sound are still missing (VOICE-012/013), and NATIQ personal vocabulary still uses Android's UserDictionary provider; there is no evidence of application-layer encryption for SEC-002. Real-device microphone behavior and timings, broader vocabulary quality, and production acceptance remain pending. No APK was assembled.
+- Next F1 source task: add opt-in voice start/stop feedback, off by default and silent during automatic reconnects, with focused tests. Keep SEC-002 open pending a data-preserving encrypted-store design and migration validation.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

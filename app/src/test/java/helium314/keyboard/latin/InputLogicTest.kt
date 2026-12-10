@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import android.Manifest
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
 import android.os.Handler
+import android.os.Looper
 import android.os.Message
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.text.InputType
 import android.view.ContextThemeWrapper
 import android.view.View
@@ -44,6 +52,8 @@ import org.junit.runner.RunWith
 import org.mockito.Mockito
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowSpeechRecognizer
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
@@ -55,6 +65,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -505,6 +516,126 @@ class InputLogicTest {
         chainInput("fixture ")
         assertEquals("fixture ", text)
         assertEquals("", lastAddedWord)
+    }
+
+    private fun newVoiceSession(): Pair<NatiqVoice, ShadowSpeechRecognizer> {
+        shadowOf(latinIME.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
+        val voice = NatiqVoice(latinIME)
+        voice.start(Locale.ENGLISH)
+        assertTrue(voice.active)
+        shadowOf(Looper.getMainLooper()).idle()
+        val provider = shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+        assertEquals("en", provider.lastRecognizerIntent.getStringExtra(
+            RecognizerIntent.EXTRA_LANGUAGE))
+        return voice to provider
+    }
+
+    private fun speechResult(word: String) = Bundle().apply {
+        putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(word))
+    }
+
+    @Test fun voiceProviderPartialsReplaceAndFinalCommitsOnlyOnce() {
+        setText("keep ")
+        val (voice, provider) = newVoiceSession()
+        try {
+            provider.triggerOnPartialResults(speechResult("par"))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("keep par", text)
+            provider.triggerOnPartialResults(speechResult("partial"))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("keep partial", text)
+            provider.triggerOnResults(speechResult("final"))
+            provider.triggerOnResults(speechResult("duplicate"))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("keep final", text)
+            assertTrue(provider.isDestroyed)
+        } finally {
+            voice.stop(true)
+        }
+    }
+
+    // This fixture intercepts Handler messages so the IME's internal message IDs can be
+    // handled synchronously. Capture the voice Runnable separately; those messages do not
+    // belong to LatinIME.UIHandler and must not be consumed by handleMessages().
+    private fun voiceTimerScheduledBy(action: () -> Unit): Runnable {
+        val before = delayedMessages.toList()
+        action()
+        val message = delayedMessages.single { it !in before && it.callback != null }
+        delayedMessages.remove(message)
+        return message.callback
+    }
+
+    @Test fun voiceManualTypingPreservesTextAndRejectsTheOldProvider() {
+        val (voice, provider) = newVoiceSession()
+        val previous = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
+        try {
+            provider.triggerOnPartialResults(speechResult("hello"))
+            assertEquals("hello", text)
+            val resume = voiceTimerScheduledBy {
+                assertTrue(voice.pauseForManualEdit(Event.createSoftwareKeypressEvent(
+                    'x'.code, 'x'.code, 0, 0, 0, false)))
+            }
+            input('x')
+            provider.triggerOnResults(speechResult("stale"))
+            assertEquals("hellox", text)
+            resume.run()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(voice.active)
+            val current = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
+            assertNotSame(previous, current)
+            shadowOf(current).triggerOnResults(speechResult("world"))
+            assertEquals("hellox world", text)
+        } finally {
+            voice.stop(true)
+        }
+    }
+
+    @Test fun voiceScreenOffDestroysProviderAndCancelsPendingRestart() {
+        val (voice, provider) = newVoiceSession()
+        val instance = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
+        try {
+            val pendingRestart = voiceTimerScheduledBy {
+                provider.triggerOnError(SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+            }
+            assertTrue(voice.active)
+            assertTrue(provider.isDestroyed)
+            // SCREEN_OFF is a protected system broadcast. Invoke the actually registered
+            // receiver rather than pretending the test app is the system broadcaster.
+            val event = Intent(Intent.ACTION_SCREEN_OFF)
+            val application = shadowOf(latinIME.application)
+            val registration = application.registeredReceivers.single {
+                it.intentFilter.hasAction(event.action)
+            }
+            assertTrue(registration.flags and Context.RECEIVER_NOT_EXPORTED != 0)
+            val receiver = registration.broadcastReceiver
+            receiver.onReceive(latinIME, event)
+            pendingRestart.run()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertFalse(voice.active)
+            assertFalse(application.registeredReceivers.any { it.broadcastReceiver === receiver })
+            assertTrue(ShadowSpeechRecognizer.getLatestSpeechRecognizer() === instance)
+            provider.triggerOnResults(speechResult("outdated"))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("", text)
+        } finally {
+            voice.stop(true)
+        }
+    }
+
+    @Test fun voiceKeyguardBlocksLateResultsEvenBeforeScreenOffNotification() {
+        val (voice, provider) = newVoiceSession()
+        val keyguard = shadowOf(latinIME.getSystemService(KeyguardManager::class.java))
+        try {
+            keyguard.setKeyguardLocked(true)
+            provider.triggerOnResults(speechResult("private"))
+            assertFalse(voice.active)
+            assertTrue(provider.isDestroyed)
+            assertEquals("", text)
+        } finally {
+            keyguard.setKeyguardLocked(false)
+            voice.stop(true)
+        }
     }
 
     @Test fun noComposingForPasswordFields() {
