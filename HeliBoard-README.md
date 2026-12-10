@@ -84,7 +84,7 @@ You can share your themes, layouts and dictionaries with other people:
   * this applies to main keyboard layouts and to special layouts adjustable in advanced settings
   * see [layouts.md](layouts.md) for details
   * you can share custom layouts in a separate [discussion section](https://github.com/HeliBorg/HeliBoard/discussions/categories/custom-layout)
-  * [Roccobot's Layout Maker](https://roccobot.github.io/HeliBoard-RLM/) is a browser-based editor for json layout files
+  * [Roccobot’s Layout Maker discussion](https://github.com/HeliBorg/HeliBoard/discussions/2494) describes a browser-based editor for JSON layout files
 * Creating dictionaries is a little more work
   * first you will need a wordlist in the format from [here](https://codeberg.org/Helium314/aosp-dictionaries/src/branch/main/wordlists/sample.combined) and in the repository readme
     * you can load the wordlist dictionary directly in HeliBoard like you would load a dictionary, but other AOSP keyboard forks will likely need the .dict file
@@ -103,7 +103,7 @@ See [Contribution Guidelines](CONTRIBUTING.md)
   * [For creating custom dictionaries](https://codeberg.org/Helium314/aosp-dictionaries#wordlist-information) (see also top of the linked readme)
 * Community
   * [Lemmy](https://lemmy.world/c/Heliboard)
-  * [Reddit](https://www.reddit.com/r/HeliBoard)
+  * Reddit community listed in the [upstream v4.2 README](https://github.com/HeliBorg/HeliBoard/blob/0c60dffb03a4e2e7a37cb82210f5299f93c03979/README.md#links)
   * GitHub [discussions](https://github.com/HeliBorg/HeliBoard/discussions)
 * Other
   * [Translations](https://translate.codeberg.org/projects/heliboard/)

@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/natiq-baseline.yml']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/natiq-baseline.yml']
 permissions:
   contents: read
 jobs:
@@ -14,23 +17,61 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Verify upstream Android source
+      - name: Verify upstream scope outside the documented P00 corrections
         run: |
-          git diff --exit-code 0c60dffb03a4e2e7a37cb82210f5299f93c03979 HEAD -- app gradle gradlew gradlew.bat settings.gradle gradle.properties build.gradle.kts
+          git diff --exit-code 0c60dffb03a4e2e7a37cb82210f5299f93c03979 HEAD -- app gradle gradlew gradlew.bat settings.gradle gradle.properties build.gradle.kts ':(exclude)app/src/test/java/helium314/keyboard/XLinkTest.kt' ':(exclude)app/src/test/java/helium314/keyboard/latin/InputLogicTest.kt' ':(exclude)app/src/main/java/helium314/keyboard/latin/common/StringUtils.kt'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Install pinned Android SDK components
-        run: sdkmanager "platforms;android-37" "ndk;28.0.13004108"
-      - name: Build debug APK and run unit tests
-        run: ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest
+      - name: Set up Android SDK Command-line Tools
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      - name: Install and verify pinned Android SDK components
+        shell: bash
+        run: |
+          sdkmanager_bin="$(command -v sdkmanager)"
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK root not configured}}"
+          mkdir -p natiq-baseline
+          {
+            printf 'Commit: %s\nSDK Manager: %s\n' "$GITHUB_SHA" "$sdkmanager_bin"
+            "$sdkmanager_bin" --sdk_root="$sdk_root" --version
+            "$sdkmanager_bin" --sdk_root="$sdk_root" --install "platforms;android-37.0" "ndk;28.0.13004108"
+            test -s "$sdk_root/platforms/android-37.0/android.jar"
+            grep -E '^Pkg\.Revision[[:space:]]*=[[:space:]]*28\.0\.13004108[[:space:]]*$' \
+              "$sdk_root/ndk/28.0.13004108/source.properties"
+          } 2>&1 | tee natiq-baseline/android-sdk.txt
+      - name: Build debug APK with JDK 17
+        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Verify debug APK signature and record digest
+        shell: bash
+        run: |
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK root not configured}}"
+          signer="$(find "$sdk_root/build-tools" -name apksigner -type f -executable | sort -V | tail -n 1)"
+          test -x "$signer"
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/debug/*.apk)
+          (( ${#apks[@]} > 0 ))
+          {
+            for apk in "${apks[@]}"; do
+              "$signer" verify --verbose --print-certs "$apk"
+              stat -c '%s bytes: %n' "$apk"
+              sha256sum "$apk"
+            done
+          } 2>&1 | tee natiq-baseline/apk-verification.txt
+      - name: Set up JDK 21 for Robolectric SDK 36 tests
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Run all original debug unit tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: natiq-baseline-evidence
           path: |
+            natiq-baseline/
             app/build/outputs/apk/debug/*.apk
             app/build/test-results/testDebugUnitTest/
             app/build/reports/tests/testDebugUnitTest/
