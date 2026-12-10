@@ -22,6 +22,14 @@
 - Exact local targeted XML for the combined source: 98 passed / 0 failed / 0 skipped (69 InputLogic, 7 voice, 18 StringUtils, 2 doc/catalog, 2 vocabulary). The console reported one background-worker uncaught-handler message without a stack in the broader run; a separate three-test Korean run was clean. Review runner logs before declaring broader acceptance. Prior checkpoint [CI 48663207102](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48663207102) validates the voice/Unicode/vocabulary revision separately.
 - Next eligible step: verify existing toolbar management (ordering, pinning, restoring defaults) before changing it, then address remaining personal vocabulary and live-link/physical verification. Translation has no approved provider yet; V1 is not release-ready.
 
+## F1 continuation 003 — toolbar and privacy verification
+
+- Verified incoming integration HEAD `6ab20271155697c446b751d9443dc84e099e624a` and [run 48663992956](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48663992956): downloaded XML shows 98 passed, zero skipped or failed, including the Hangul mid-word fix. The old workflow was allowed to complete; the integration workflow now queues a new checkpoint rather than canceling a valid running job.
+- Reused the existing reorder, visibility and pin controls. Restoring defaults now invokes the same live refresh as saving custom order. Preview toolbar/pinned rows respect the configured RTL/LTR direction without moving the microphone shell; a legacy clipboard toolbar can recover the default Close History control without overriding explicit choices.
+- Added verification for ordering, visibility and pin persistence, default restoration, and real View RTL/LTR toggling in Robolectric. Sensitive editor fixtures check blocked microphone eligibility and no personalized learning while normal typing continues. Arabic and English ranking and prediction checks use synthetic dictionary fixtures; this is not real-device correction quality or microphone verification.
+- Exact local targeted result: **133 passed, 0 failures, 0 skipped** (NatiqPersonalDictionaryTest 2; XLinkTest 2; StringUtilsTest 18; NatiqVoiceTextTest 7; InputLogicTest 71; SuggestTest 30; NatiqToolbarPreferencesTest 3). No APK assembled. Existing dictionary assets were reused and checked against the previous APK evidence.
+- Next F1 work: verify personal vocabulary write/edit/delete and locale handling through the existing provider, and run outstanding live documentation/catalog checks separately from deterministic tests. Physical microphone/latency and production acceptance remain pending; no F2 transition claimed.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

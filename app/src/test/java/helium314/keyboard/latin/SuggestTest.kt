@@ -317,6 +317,27 @@ class SuggestTest {
         assertEquals(listOf("suge", "suge", "surge", "sure", "siege"), results2.mSuggestedWordInfoList.map { it.mWord })
     }
 
+    @Test fun arabicCorrectionAndNextWordRankingUseTheActiveLocale() {
+        val arabic = Locale.forLanguageTag("ar")
+        currentTypingLocale = arabic
+        enableAutocorrect(confidenceVeryAggressive)
+        tapTypingSuggestions = suggestionResults(listOf(
+            suggestion("كتاب", Int.MAX_VALUE, arabic),
+            suggestion("كتابة", 600_000, arabic),
+        ))
+        val correction = getSuggestedWords(false, "كتااب", CapsMode.OFF)
+        assertEquals(true, correction.mWillAutoCorrect)
+        assertEquals("كتاب", correction.getWord(SuggestedWords.INDEX_OF_AUTO_CORRECTION))
+        assertEquals("كتااب", correction.getWord(SuggestedWords.INDEX_OF_TYPED_WORD))
+
+        nextWordSuggestions = suggestionResults(listOf(
+            suggestion("غدا", 75, arabic),
+            suggestion("اليوم", 240, arabic),
+        ))
+        val prediction = getSuggestedWords(false, "", CapsMode.OFF)
+        assertEquals(listOf("اليوم", "غدا"), prediction.mSuggestedWordInfoList.map { it.mWord })
+    }
+
     @Test fun `empty typed word gives next word suggestions`() {
         nextWordSuggestions = suggestionResults(listOf(
             suggestion("another", 24, currentTypingLocale),

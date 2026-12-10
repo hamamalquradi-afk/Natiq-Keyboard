@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.preferences
 
+import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -46,7 +47,11 @@ fun ReorderSwitchPreference(setting: Setting, default: String) {
                 KeyboardSwitcher.getInstance().setThemeNeedsReload()
             },
             onDismissRequest = { showDialog = false },
-            onNeutral = { prefs.edit { remove(setting.key)} },
+            onNeutral = {
+                resetReorderedPreference(prefs, setting.key) {
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                }
+            },
             neutralButtonText = if (prefs.contains(setting.key)) stringResource(R.string.button_default) else null,
             items = items,
             title = { Text(setting.title) },
@@ -70,3 +75,10 @@ fun ReorderSwitchPreference(setting: Setting, default: String) {
 }
 
 private class KeyAndState(var name: String, var state: Boolean)
+
+
+// Apply and reset share the same live reload behavior so a saved default is visible immediately.
+internal fun resetReorderedPreference(prefs: SharedPreferences, key: String, reload: () -> Unit) {
+    prefs.edit { remove(key) }
+    reload()
+}

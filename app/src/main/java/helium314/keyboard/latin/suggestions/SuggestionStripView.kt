@@ -406,6 +406,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             toolbarExpandKey.scaleX = (if (toolbarContainer.visibility != VISIBLE) 1f else -1f) * direction
         }
         layoutDirection = newLayoutDirection
+        if (natiqPreview) {
+            // The outer Preview row stays LTR to anchor its microphone and expand controls.
+            // Keep the actual tools and pins aligned with the configured toolbar direction.
+            toolbarContainer.layoutDirection = newLayoutDirection
+            toolbar.layoutDirection = newLayoutDirection
+            pinnedKeys.layoutDirection = newLayoutDirection
+        }
         // The toolbar follows its preference; prediction order follows the typing language.
         val candidateDirection = if (natiqPreview) {
             if (isRtlLanguage) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR

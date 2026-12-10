@@ -157,23 +157,21 @@ fun upgradeToolbarPrefs(prefs: SharedPreferences) {
 
 private fun upgradeToolbarPref(prefs: SharedPreferences, pref: String, default: String) {
     if (!prefs.contains(pref)) return
-    val list = prefs.getString(pref, default)!!.split(Separators.ENTRY).toMutableList()
-    val splitDefault = defaultToolbarPref.split(Separators.ENTRY)
-    splitDefault.forEach { entry ->
-        val keyWithSeparator = entry.substringBefore(Separators.KV) + Separators.KV
-        if (list.none { it.startsWith(keyWithSeparator) })
-            list.add("${keyWithSeparator}false")
-    }
-    // likely not needed, but better prepare for possibility of key removal
-    list.removeAll {
-        try {
-            ToolbarKey.valueOf(it.substringBefore(Separators.KV))
-            false
-        } catch (_: IllegalArgumentException) {
-            true
+    val saved = prefs.getString(pref, default) ?: return
+    val list = saved.split(Separators.ENTRY).toMutableList()
+    default.split(Separators.ENTRY).forEach { entry ->
+        val key = entry.substringBefore(Separators.KV)
+        val keyWithSeparator = key + Separators.KV
+        if (list.none { it.startsWith(keyWithSeparator) }) {
+            // Close History belongs only to the clipboard catalog. An older saved layout that
+            // never contained it should still have the default way to close the history panel.
+            list.add(if (key == CLOSE_HISTORY.name) entry else "${keyWithSeparator}false")
         }
     }
-    prefs.edit { putString(pref, list.joinToString(Separators.ENTRY)) }
+    // Keep existing choices and order; only invalid names from removed keys are discarded.
+    list.removeAll { entry -> entries.none { it.name == entry.substringBefore(Separators.KV) } }
+    val updated = list.joinToString(Separators.ENTRY)
+    if (updated != saved) prefs.edit { putString(pref, updated) }
 }
 
 fun getEnabledToolbarKeys(prefs: SharedPreferences) = getEnabledToolbarKeys(prefs, Settings.PREF_TOOLBAR_KEYS, defaultToolbarPref)

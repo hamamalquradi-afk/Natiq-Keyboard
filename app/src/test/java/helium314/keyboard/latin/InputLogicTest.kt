@@ -54,6 +54,7 @@ import kotlin.streams.asSequence
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -156,6 +157,36 @@ class InputLogicTest {
         latinIME.onEvent(Event.createSoftwareKeypressEvent(Constants.CODE_ENTER, Constants.CODE_ENTER,
             0, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, repeat))
         handleMessages()
+    }
+
+    @Test fun previewToolbarToolsFollowDirectionAndToggleWithoutMovingTheMicShell() {
+        latinIME.prefs().edit { putBoolean(Settings.PREF_VARIABLE_TOOLBAR_DIRECTION, true) }
+        val editor = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
+        Settings.getInstance().loadSettings(latinIME, Locale.ENGLISH,
+            InputAttributes(editor, false, latinIME.packageName))
+        val ctx = ContextThemeWrapper(latinIME, R.style.KeyboardTheme_Rounded_Base)
+        val strip = SuggestionStripView(ctx, null)
+        val shell = strip.findViewById<LinearLayout>(R.id.suggestions_strip_wrapper)
+        val toolbar = strip.findViewById<LinearLayout>(R.id.toolbar)
+        val scroller = strip.findViewById<HorizontalScrollView>(R.id.toolbar_container)
+        val pinned = strip.findViewById<LinearLayout>(R.id.pinned_keys)
+        val candidates = strip.findViewById<LinearLayout>(R.id.suggestions_strip)
+        for (rtl in listOf(false, true)) {
+            val direction = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+            strip.setRtl(rtl)
+            assertEquals(View.LAYOUT_DIRECTION_LTR, shell.layoutDirection)
+            assertEquals(direction, scroller.layoutDirection)
+            assertEquals(direction, toolbar.layoutDirection)
+            assertEquals(direction, pinned.layoutDirection)
+            strip.setToolbarVisibility(true)
+            assertEquals(View.VISIBLE, scroller.visibility)
+            assertEquals(View.GONE, pinned.visibility)
+            assertEquals(View.GONE, candidates.visibility)
+            strip.setToolbarVisibility(false)
+            assertEquals(View.GONE, scroller.visibility)
+            assertEquals(View.VISIBLE, pinned.visibility)
+            assertEquals(View.VISIBLE, candidates.visibility)
+        }
     }
 
     @Test fun previewSuggestionStripRendersAndReachesCandidateFiftyInBothDirections() {
@@ -446,6 +477,34 @@ class InputLogicTest {
         setText("this is some text")
         setCursorPosition(3, 8)
         assertEquals("s is ", text.substring(3, 8))
+    }
+
+    @Test fun sensitiveEditorsBlockVoiceAndPersonalLearningButKeepTypingAvailable() {
+        assertTrue(latinIME.natiqVoiceEditorAllowed())
+        chainInput("control ")
+        assertEquals("control", lastAddedWord)
+
+        val editor = ShadowInputMethodService
+        editor.currentImeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        setText("")
+        Settings.getInstance().loadSettings(latinIME, Locale.ENGLISH,
+            InputAttributes(latinIME.currentInputEditorInfo, false, latinIME.packageName))
+        assertTrue(settingsValues.mIncognitoModeEnabled)
+        assertFalse(latinIME.natiqVoiceEditorAllowed())
+        lastAddedWord = ""
+        chainInput("fixture ")
+        assertEquals("fixture ", text)
+        assertEquals("", lastAddedWord)
+
+        editor.currentImeOptions = EditorInfo.IME_ACTION_NONE
+        currentInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        setText("")
+        assertTrue(settingsValues.mIncognitoModeEnabled)
+        assertFalse(latinIME.natiqVoiceEditorAllowed())
+        lastAddedWord = ""
+        chainInput("fixture ")
+        assertEquals("fixture ", text)
+        assertEquals("", lastAddedWord)
     }
 
     @Test fun noComposingForPasswordFields() {
