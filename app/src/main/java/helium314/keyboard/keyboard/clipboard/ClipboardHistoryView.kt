@@ -236,6 +236,11 @@ class ClipboardHistoryView @JvmOverloads constructor(
         clipboardAdapter.notifyItemRangeRemoved(position, count)
     }
 
+    @SuppressLint("NotifyDataSetChanged") // reselection can remove non-contiguous rows
+    override fun onClipsReset() {
+        clipboardAdapter.notifyDataSetChanged()
+    }
+
     override fun onClipMoved(oldPosition: Int, newPosition: Int) {
         clipboardAdapter.notifyItemMoved(oldPosition, newPosition)
         clipboardAdapter.notifyItemChanged(newPosition)

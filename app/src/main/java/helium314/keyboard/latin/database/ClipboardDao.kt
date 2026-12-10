@@ -10,6 +10,7 @@ import android.os.SystemClock
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.core.database.getStringOrNull
+import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.ClipboardHistoryEntry
 import helium314.keyboard.latin.common.FileUtils
 import helium314.keyboard.latin.settings.Defaults
@@ -26,6 +27,7 @@ class ClipboardDao private constructor(private val db: Database) {
     interface Listener {
         fun onClipInserted(position: Int)
         fun onClipsRemoved(position: Int, count: Int)
+        fun onClipsReset()
         fun onClipMoved(oldPosition: Int, newPosition: Int)
     }
 
@@ -145,7 +147,7 @@ class ClipboardDao private constructor(private val db: Database) {
         db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = ${entry.id}", null)
     }
 
-    fun isPinned(index: Int) = cache[index].isPinned
+    fun canDeleteEntry(entry: ClipboardHistoryEntry) = synchronized(this) { cache.any { it === entry && !it.isPinned } }
 
     fun getAt(index: Int) = cache[index]
 
@@ -175,19 +177,23 @@ class ClipboardDao private constructor(private val db: Database) {
         db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = ${entry.id}", null)
     }
 
-    // RecyclerView initiates this, so we don't call listener (or we'll get an IndexOutOfRangeException from RecyclerView)
-    fun deleteClipAt(index: Int) {
+    fun deleteUnpinnedEntry(entry: ClipboardHistoryEntry): Boolean = synchronized(this) {
+        val index = cache.indexOfFirst { it === entry && !it.isPinned }
+        if (index < 0) return@synchronized false
         delete(listOf(cache[index]))
+        listener?.onClipsRemoved(index, 1)
+        true
     }
 
     private fun delete(entries: List<ClipboardHistoryEntry>) = synchronized(this) {
         if (entries.isEmpty()) return@synchronized
-        cache.removeAll(entries)
         db.writableDatabase.delete(TABLE, "$COLUMN_ID IN (${entries.joinToString(",") { it.id.toString() }})", null)
+        cache.removeAll(entries)
         entries.forEach { if (it.filename != null) File(clipFilesDir, it.filename).delete() }
     }
 
     fun clearOldClips(now: Boolean = false) {
+        if (BuildConfig.BUILD_TYPE == "preview") return // NATIQ history does not expire by age
         if (listener != null)
             return // never clear when clipboard is visible
         if (!now && lastClearOldClips > SystemClock.elapsedRealtime() - 5 * 1000)
@@ -201,23 +207,19 @@ class ClipboardDao private constructor(private val db: Database) {
         delete(toRemove)
     }
 
-    fun clearNonPinned() {
-        val indicesToRemove = mutableListOf<Int>()
-        cache.forEachIndexed { idx, clip ->
-            if (!clip.isPinned)
-                indicesToRemove.add(idx)
-        }
-        if (indicesToRemove.isEmpty())
-            return // nothing to remove
-        delete(cache.filter { !it.isPinned })
-        listener?.onClipsRemoved(indicesToRemove[0], indicesToRemove.size)
+    fun clearNonPinned() = synchronized(this) {
+        val unpinned = cache.filterNot { it.isPinned }
+        if (unpinned.isEmpty()) return@synchronized
+        delete(unpinned)
+        listener?.onClipsReset()
     }
 
-    fun clear() {
-        if (count() == 0) return
-        cache.clear()
-        listener?.onClipsRemoved(0, count())
+    fun clear() = synchronized(this) {
+        val previousCount = count()
+        if (previousCount == 0) return@synchronized
         db.writableDatabase.delete(TABLE, null, null)
+        cache.clear()
+        listener?.onClipsRemoved(0, previousCount)
     }
 
     fun cleanupFiles(prefs: SharedPreferences) {

@@ -8,6 +8,8 @@ import android.view.View
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import helium314.keyboard.latin.ClipboardHistoryManager
+import helium314.keyboard.latin.ClipboardHistoryEntry
+import java.util.WeakHashMap
 import androidx.core.view.isVisible
 import androidx.core.view.isInvisible
 
@@ -23,13 +25,33 @@ class ClipboardHistoryRecyclerView @JvmOverloads constructor(
     private val touchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT) {
         override fun onMove(recyclerView: RecyclerView, viewHolder: ViewHolder, target: ViewHolder) = false
         override fun getSwipeDirs(recyclerView: RecyclerView, viewHolder: ViewHolder): Int {
-            if (historyManager?.canRemove(viewHolder.absoluteAdapterPosition) == false)
-                return 0 // block swipe for pinned items
+            val entry = (viewHolder as? ClipboardAdapter.ViewHolder)?.boundEntry ?: return 0
+            if (historyManager?.canRemove(entry) != true)
+                return 0 // block swipes for missing or pinned items
             return super.getSwipeDirs(recyclerView, viewHolder)
         }
+        private val swipedEntries = WeakHashMap<ViewHolder, ClipboardHistoryEntry>()
+
+        override fun onSelectedChanged(viewHolder: ViewHolder?, actionState: Int) {
+            super.onSelectedChanged(viewHolder, actionState)
+            if (actionState == ItemTouchHelper.ACTION_STATE_SWIPE && viewHolder != null) {
+                (viewHolder as? ClipboardAdapter.ViewHolder)?.boundEntry?.let {
+                    swipedEntries[viewHolder] = it
+                }
+            }
+        }
+
+        override fun clearView(recyclerView: RecyclerView, viewHolder: ViewHolder) {
+            swipedEntries.remove(viewHolder)
+            super.clearView(recyclerView, viewHolder)
+        }
+
         override fun onSwiped(viewHolder: ViewHolder, dir: Int) {
-            historyManager?.removeEntry(viewHolder.absoluteAdapterPosition)
-            adapter?.notifyItemRemoved(viewHolder.absoluteAdapterPosition)
+            val entry = swipedEntries.remove(viewHolder)
+            if (entry != null && historyManager?.removeEntry(entry) == true) return
+            // A pin or reorder between gesture start and completion must not delete another clip.
+            val position = viewHolder.absoluteAdapterPosition
+            if (position in 0 until (adapter?.itemCount ?: 0)) adapter?.notifyItemChanged(position)
         }
     }).attachToRecyclerView(this)
 

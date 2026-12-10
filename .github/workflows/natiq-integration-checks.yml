@@ -31,11 +31,12 @@ jobs:
           test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
           grep -E '^Pkg.Revision[[:space:]]*=[[:space:]]*28\.0\.13004108$' "$ANDROID_HOME/ndk/28.0.13004108/source.properties"
           python3 tools/natiq-preview-dictionaries/prepare.py "$RUNNER_TEMP/natiq-dicts"
-      - name: Run F1 focused checks without assembling an APK
+      - name: Run focused integration checks without assembling an APK
         run: |
           ./gradlew --no-daemon -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :app:testPreviewUnitTest \
             --tests '*InputLogicTest' \
             --tests '*NatiqVoiceTextTest' \
+            --tests '*NatiqClipboardTest' \
             --tests '*XLinkTest.readmeLinks' \
             --tests '*XLinkTest.dictionaryCatalogResolvesBuiltInCatalogFormats' \
             --tests '*StringUtilsTest' \

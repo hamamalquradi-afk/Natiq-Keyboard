@@ -54,6 +54,15 @@
 - Translation remains blocked pending one authorized, compliant zero-cost service. [Hosted LibreTranslate](https://docs.libretranslate.com/guides/faq/) requires a purchased production key; [Apertium's published pairs](https://apertium.org/apy/listPairs) do not expose Arabic–English. Two [public LibreTranslate mirrors](https://docs.libretranslate.com/community/mirrors/) returned HTTP 503 and 403 from this environment's metadata probes respectively; neither was established as a production service for NATIQ. No user text was transmitted and no vendor was selected.
 - Next: close the remaining F1 engineering gate, including evidence for personal-dictionary encryption and migration, before promoting F2. Continue independent clipboard/layout work once eligible even if the translation dependency remains blocked. Maintain the consolidated F4 APK strategy.
 
+## F2 direct start — clipboard safety
+
+- The owner directed F2 implementation to start while missing F1 acceptance evidence remains explicit. Neither phase is marked accepted, and the release is not promoted.
+- CLIP-002: Preview history no longer expires by age, even when an older Preview preference selected a time limit. Turning capture off no longer deletes saved rows in Preview. The incompatible time-limit setting is removed for Preview; limits related to file size and actual available storage are separate.
+- CLIP-018: bulk deletion removes only unpinned items, refreshes the list coherently, and in Preview leaves the Android system clipboard alone. Swipe uses the bound entry, rechecks its pinned state at deletion, and notifies the list once. Stale entries cannot delete a replacement even when SQLite reuses a row ID.
+- CLIP-023: Preview automatic capture and suggestions reject missing editor, incognito, no-learning and password/PIN contexts, including fresh editor metadata. Sensitive-marked clips get neither history entries nor automatic suggestions. Preview does not repopulate history by reading a stale system clip on IME startup. Explicit paste is unchanged.
+- Local focused JVM XML: **144 passed, 0 failed, 0 skipped**, including three clipboard tests for aged entries with an actual legacy one-minute setting, pinned/stale rows with recycled SQLite IDs, and protected editor metadata. Prior independent [CI 48668977018](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48668977018) yielded 141 passed. No APK assembled or device UI acceptance claimed.
+- Still open: encrypted clipboard migration and lock, search/edit/folders and other advanced history controls, independent layouts, compliant Arabic–English translation provider, and on-device acceptance. No intermediate APK is intended. Keep the earlier F1 encryption gate active as well.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

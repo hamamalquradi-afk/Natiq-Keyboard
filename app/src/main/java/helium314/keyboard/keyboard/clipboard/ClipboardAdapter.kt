@@ -77,7 +77,11 @@ class ClipboardAdapter(
             colors.setColor(pinnedIconView, ColorType.CLIPBOARD_PIN)
         }
 
+        var boundEntry: ClipboardHistoryEntry? = null
+            private set
+
         fun setContent(historyEntry: ClipboardHistoryEntry?) {
+            boundEntry = historyEntry
             if (historyEntry == null) return
             itemView.tag = historyEntry.id
             if (historyEntry.filename != null) {
