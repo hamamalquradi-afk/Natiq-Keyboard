@@ -4,11 +4,11 @@ Scope: this independent repository only. Target V1.0.0. Policy: NATIQ SIMPLE FIR
 
 ## Read first
 1. [Current checkpoint](docs/PROJECT_STATUS.md)
-2. [Engineering reference index](docs/natiq/v1.0/README.md)
-3. [Master execution prompt](docs/natiq/v1.0/NATIQ_MASTER_PROMPT_V1.0.md)
-4. [Machine-readable requirements](docs/natiq/v1.0/NATIQ_REQUIREMENTS_V1.0.json)
+2. [Engineering reference index](docs/natiq/v1.1/README.md)
+3. [Master execution prompt](docs/natiq/v1.1/NATIQ_MASTER_PROMPT_V1.1.md)
+4. [Machine-readable requirements](docs/natiq/v1.1/NATIQ_REQUIREMENTS_V1.1.json)
 
-Use the four engineering references for details and all 252 requirements, 26 tasks, eight phases. The JSON is a requirements baseline, not a test-results report. Preserve IDs, defaults and security precedence. Current observed Git/CI state takes priority over stale historical checkpoints. If source documents conflict, preserve security invariants and report conflicts; never silently drop scope.
+Use the four engineering references for details and all 327 canonical requirements, 26 tasks, eight phases. The JSON is a requirements baseline, not a test-results report. Preserve IDs, active V1.1 defaults and security precedence. V1.1 deltas inherit V1.0; V1.1 prevails on approved changes. All 80 theme/voice approvals (including merged checks), revised single-row suggestions and direct clipboard access are mandatory. 500 unique free licensed themes (350 static, 150 animated), 30 categories; do not reduce target. P00 remains unchanged. Read live status and do not overwrite P00 agent's checkpoint. Current observed Git/CI state takes priority over stale historical checkpoints. If source documents conflict, preserve security invariants and report conflicts; never silently drop scope.
 
 ## Execution
 - Verify current main, active PRs, CI and artifacts before changing code; resume the first unaccepted task whose dependencies are met. Do not repeat completed work.

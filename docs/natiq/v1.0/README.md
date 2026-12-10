@@ -1,3 +1,5 @@
+> **Historical baseline:** V1.0 is retained; use the [active V1.1 reference](../v1.1/README.md) for current scope, defaults and acceptance. Live status may still cite V1.0 during P00.
+
 # NATIQ engineering references — V1.0
 
 Canonical planning baseline: 252 requirements, 26 tasks, 8 phases (P00–P07); target V1.0.0.
