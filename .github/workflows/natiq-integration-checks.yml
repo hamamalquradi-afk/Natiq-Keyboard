@@ -1,0 +1,49 @@
+name: NATIQ integration focused verification
+on:
+  push:
+    branches: ['integration/natiq-v1.0-simple-first']
+    paths:
+      - 'app/**'
+      - 'tools/natiq-preview-dictionaries/**'
+      - '.github/workflows/natiq-integration-checks.yml'
+permissions:
+  contents: read
+concurrency:
+  group: natiq-integration-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  focused-jvm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Verify pinned SDK and prepare licensed dictionaries
+        run: |
+          sdkmanager --install 'platforms;android-37.0' 'ndk;28.0.13004108'
+          test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
+          grep -E '^Pkg.Revision[[:space:]]*=[[:space:]]*28\.0\.13004108$' "$ANDROID_HOME/ndk/28.0.13004108/source.properties"
+          python3 tools/natiq-preview-dictionaries/prepare.py "$RUNNER_TEMP/natiq-dicts"
+      - name: Run F1 focused checks without assembling an APK
+        run: |
+          ./gradlew --no-daemon -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :app:testPreviewUnitTest \
+            --tests '*InputLogicTest.contextualEnterCommitsCompositionAndDispatchesExactlyOnce' \
+            --tests '*InputLogicTest.customActionDoesNotFallBackToEnterWhenHostReturnsFalse' \
+            --tests '*InputLogicTest.unspecifiedSingleLineSendsOnlyAnEnterKeyPair' \
+            --tests '*InputLogicTest.noEnterActionAndMultilineUseNewlinesWithoutSubmitting' \
+            --tests '*InputLogicTest.previewSuggestionStripRendersAndReachesCandidateFiftyInBothDirections' \
+            --tests '*NatiqVoiceTextTest'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: natiq-integration-focused-results
+          path: |
+            app/build/test-results/testPreviewUnitTest/
+            ${{ runner.temp }}/natiq-dicts/dictionary-audit.json
