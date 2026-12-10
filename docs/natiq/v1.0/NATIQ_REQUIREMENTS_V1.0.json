@@ -1,11 +1,11 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "status": "reference_only_not_execution_results",
   "source_documents": [
-    "NATIQ_MASTER_SPECIFICATION_V1.0",
-    "NATIQ_ARCHITECTURE_V1.0",
-    "NATIQ_DEVELOPMENT_ROADMAP_V1.0",
-    "NATIQ_ACCEPTANCE_CRITERIA_V1.0"
+    "NATIQ_MASTER_SPECIFICATION_V1.0.txt",
+    "NATIQ_ARCHITECTURE_V1.0.txt",
+    "NATIQ_DEVELOPMENT_ROADMAP_V1.0.txt",
+    "NATIQ_ACCEPTANCE_CRITERIA_V1.0.txt"
   ],
   "defaults": [
     {
@@ -21,12 +21,12 @@
       "setting": "وضع الأداء"
     },
     {
-      "value": "HeliBoard",
+      "value": "NATIQ Default",
       "setting": "التصميم الافتراضي"
     },
     {
-      "value": "10",
-      "setting": "عدد الاقتراحات؛ قابل للتعديل من 3 إلى 10"
+      "setting": "عدد الاقتراحات؛ صف أفقي واحد؛ 3–10، 20، 50، AUTO",
+      "value": "AUTO"
     },
     {
       "value": "Unlimited",
@@ -1018,23 +1018,23 @@
     },
     {
       "id": "UI-010",
-      "requirement": "شريط اقتراحات يعرض 10 كلمات",
+      "requirement": "شريط اقتراحات واحد صغير قابل للسحب أفقيًا يعرض أكبر عدد متاح من الاقتراحات دون ازدحام",
       "default": "مفعّل",
       "task": "P03-T034",
-      "verification_types": "I+D",
-      "acceptance": "في سياق يوفر 10 مرشحات يعرض 10 افتراضيًا (تمرير/صفوف) دون قص أو تكرار.",
+      "verification_types": "U+I+P",
+      "acceptance": "مع مصدر يتيح 50 اقتراحًا فريدًا صالحًا تظهر في صف واحد قابل للتمرير ويصل المستخدم للأول والأخير؛ اختبار RTL/LTR واختيار أي كلمة دون فقد الحقل أو تجمد؛ لا اختلاق أو تكرار لبلوغ العدد؛ احترام زمن عرض الاقتراحات الأصلي.",
       "component": "Suggestions / Toolbar",
-      "architecture_scope": "أرقام واقتراحات"
+      "architecture_scope": "Single-row horizontal suggestion strip"
     },
     {
       "id": "UI-011",
-      "requirement": "تخصيص عدد الاقتراحات من 3 إلى 10",
+      "requirement": "تخصيص عدد الاقتراحات مع دعم 10 و20 و50 ووضع تلقائي لأكبر عدد متاح، مع الإبقاء على القيم 3–9",
       "default": "مفعّل",
       "task": "P03-T034",
-      "verification_types": "I",
-      "acceptance": "اختبر 3 و5 و10؛ عدد المرشحات المعروضة يطابق الإعداد عند توفرها.",
+      "verification_types": "U+I+P",
+      "acceptance": "اختبر 3–10 و20 و50 وAUTO؛ يطبق الحد المختار على النتائج الفعلية، AUTO يحدد ميزانية تكيفية لا تقل عن 50 حين توفر المحرك والموارد ذلك، ولا توجد حشوة أو تكرارات؛ حفظ الاختيار، تحميل كسول، ترتيب حسب الصلة، وعدم تعطيل الخصوصية.",
       "component": "Suggestions / Toolbar",
-      "architecture_scope": "أرقام واقتراحات"
+      "architecture_scope": "Adaptive candidate limits"
     },
     {
       "id": "UI-012",
@@ -2565,6 +2565,756 @@
       "acceptance": "غيّر إعدادات الأداء ثم أعد الضبط؛ تعود Adaptive والقيم الافتراضية دون حذف البيانات الشخصية.",
       "component": "Build / Benchmark / Settings",
       "architecture_scope": "توافق وتحسين"
+    },
+    {
+      "id": "THEME-001",
+      "requirement": "مكتبة ثيمات مجانية متنوعة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "توفر مكتبة مجانية فعلية تضم 500 حزمة فريدة عند الإصدار النهائي",
+      "component": "ThemeCatalog",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-002",
+      "requirement": "تقسيم الثيمات إلى 30 تصنيفًا",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تظهر التصنيفات الثلاثون المعتمدة وكل منها غير فارغ",
+      "component": "ThemeCatalog",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-003",
+      "requirement": "دعم الثيمات المصورة والمرسومة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تطبيق صورة ورسمة أصلية مع وضوح الحروف",
+      "component": "ThemeRenderer",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-004",
+      "requirement": "دعم الثيمات الثابتة والمتحركة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تطبيق حزمة من كل نوع والتحقق من الحصص النهائية",
+      "component": "ThemeRenderer",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-005",
+      "requirement": "عرض الثيمات الجديدة والشائعة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "الجديدة حسب التاريخ والشائعة بقائمة تحريرية دون تتبع",
+      "component": "ThemeCatalog",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-006",
+      "requirement": "البحث عن الثيمات",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "بحث بالاسم العربي والإنجليزي يعيد نتائج مطابقة",
+      "component": "ThemeCatalog",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-007",
+      "requirement": "تصفية الثيمات حسب النوع",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تصفية حسب التصنيف وثابت أو متحرك دون نتائج مخالفة",
+      "component": "ThemeCatalog",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-008",
+      "requirement": "معاينة الثيم قبل تطبيقه",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "إلغاء المعاينة لا يغير الثيم النشط",
+      "component": "ThemePreview",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-009",
+      "requirement": "تطبيق الثيم بضغطة واحدة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تطبيق حزمة محملة بنقرة دون تغيير التخطيط",
+      "component": "ThemeRenderer",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-010",
+      "requirement": "تنزيل الثيمات عند الحاجة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تنزيل الحزمة المختارة فقط والانقطاع لا يفسد الثيم النشط",
+      "component": "ThemeDownload",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-011",
+      "requirement": "إظهار حجم الثيم قبل التنزيل",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "إظهار الحجم المطابق للفهرس قبل التنزيل",
+      "component": "ThemeCatalog",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-012",
+      "requirement": "استخدام الثيمات المحملة دون إنترنت",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تطبيق حزمة محملة في وضع الطيران",
+      "component": "ThemeStore",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-013",
+      "requirement": "حذف الثيمات غير المستخدمة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تحرير مساحة الحزمة غير النشطة مع حماية الافتراضي",
+      "component": "ThemeStore",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-014",
+      "requirement": "إضافة الثيمات إلى المفضلة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "إضافة وإزالة مفضلة واستمرارها بعد إعادة التشغيل",
+      "component": "ThemeStore",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-015",
+      "requirement": "حفظ آخر ثيم مستخدم",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "استعادة الثيم بعد إعادة تشغيل IME أو بديل آمن",
+      "component": "ThemeStore",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-016",
+      "requirement": "إضافة ثيمات جديدة دون تحديث APK",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تحديث فهرس موثوق يظهر حزمة جديدة دون APK جديد",
+      "component": "ThemeCatalog",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-017",
+      "requirement": "دعم الخلفيات المتحركة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "عرض إطارات مختلفة في جلسة نشطة",
+      "component": "ThemeRenderer",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-018",
+      "requirement": "دعم الرسومات المتحركة المتكررة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تشغيل دورتين متتاليتين دون تسرب",
+      "component": "ThemeRenderer",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-019",
+      "requirement": "دعم تأثيرات الإضاءة والنيون",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "ظهور مؤثر النيون دون إخفاء النص",
+      "component": "ThemeRenderer",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-020",
+      "requirement": "دعم تأثيرات النجوم والجزيئات",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "عرض الجزيئات بحد آمن دون اعتراض اللمس",
+      "component": "ThemeRenderer",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-021",
+      "requirement": "دعم تأثيرات المطر والثلج",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تشغيل المؤثرين وإيقافهما",
+      "component": "ThemeRenderer",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-022",
+      "requirement": "دعم تأثيرات القلوب والزهور",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "عرض المؤثرين مع وضوح المفاتيح",
+      "component": "ThemeRenderer",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-023",
+      "requirement": "دعم المؤثرات عند ضغط المفاتيح",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "ظهور مؤثر الضغط دون تغيير النص أو تأخير يتجاوز هدف الأداء",
+      "component": "ThemeRenderer",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-024",
+      "requirement": "دعم تحريك ألوان وحواف المفاتيح",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تغير اللون والحواف بصريًا مع ثبات مناطق اللمس",
+      "component": "ThemeRenderer",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-025",
+      "requirement": "معاينة الحركة قبل التطبيق",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "عرض الحركة وإيقافها عند إغلاق المعاينة",
+      "component": "ThemePreview",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-026",
+      "requirement": "التحكم في سرعة الحركة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تغيير السرعة وحفظها ضمن حدود آمنة",
+      "component": "ThemeSettings",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-027",
+      "requirement": "التحكم في كثافة المؤثرات",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تغيير عدد المؤثرات ضمن حدود آمنة",
+      "component": "ThemeSettings",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-028",
+      "requirement": "تحويل الثيم المتحرك إلى ثابت",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "إظهار البديل الثابت وإيقاف جدولة الإطارات",
+      "component": "ThemeRenderer",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-029",
+      "requirement": "إمكانية تعطيل الحركة يدويًا",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تعطيل جميع الحركات مع استمرار الكتابة",
+      "component": "ThemeSettings",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-030",
+      "requirement": "إنشاء ثيم شخصي من الصفر",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "إنشاء وحفظ وتطبيق ثيم جديد",
+      "component": "ThemeEditor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-031",
+      "requirement": "اختيار صورة متحركة من الهاتف",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "استيراد صورة متحركة آمنة ودعم بديل ثابت",
+      "component": "ThemeEditor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-032",
+      "requirement": "إنشاء نسخة مخصصة من أي ثيم",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تعديل نسخة دون تغيير الأصل",
+      "component": "ThemeEditor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-033",
+      "requirement": "قص وضبط أبعاد الخلفية",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تطابق القص والمعاينة والتطبيق في الاتجاهين",
+      "component": "ThemeEditor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-034",
+      "requirement": "تخصيص شفافية الخلفية",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تغيير الشفافية وحفظها",
+      "component": "ThemeEditor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-035",
+      "requirement": "تخصيص سطوع الخلفية",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تغيير السطوع مع المقروئية",
+      "component": "ThemeEditor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-036",
+      "requirement": "تخصيص تمويه الخلفية",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تمويه ظاهر دون إعادة معالجة ثقيلة عند كل ضغطة",
+      "component": "ThemeEditor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-037",
+      "requirement": "تخصيص شفافية المفاتيح",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تغيير الشفافية مع ثبات اللمس",
+      "component": "ThemeEditor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-038",
+      "requirement": "تخصيص ألوان الحروف والرموز",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تغيير ألوان الحروف والرموز استقلالًا مع المقروئية",
+      "component": "ThemeEditor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-039",
+      "requirement": "تخصيص حجم الخط ونوعه",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تغيير الحجم ونوع الخط المرخص مع سلامة العربية",
+      "component": "ThemeEditor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-040",
+      "requirement": "تخصيص حواف المفاتيح وظلالها",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تغيير الحواف والظلال دون خلل في اللمس",
+      "component": "ThemeEditor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-041",
+      "requirement": "تخصيص ألوان شريط الأدوات",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تغيير اللون مع استمرار الأدوات",
+      "component": "ThemeEditor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-042",
+      "requirement": "تخصيص ألوان شريط الاقتراحات",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تغيير اللون مع قابلية القراءة والسحب",
+      "component": "ThemeEditor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-043",
+      "requirement": "تخصيص مظهر الأزرار الوظيفية",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تغيير مظهر الميكروفون والحذف والإدخال دون وظائفها",
+      "component": "ThemeEditor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-044",
+      "requirement": "حفظ عدد غير محدود برمجيًا من الثيمات الشخصية",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "لا حد عددي اصطناعي ومعالجة نفاد التخزين",
+      "component": "ThemeStore",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-045",
+      "requirement": "تعديل وحذف الثيمات الشخصية",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تعديل وحذف نسخة شخصية دون التأثير على الأصل",
+      "component": "ThemeStore",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-046",
+      "requirement": "استيراد وتصدير الثيمات",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تبادل حزمة الثيم وأصوله المسموحة وتطابق المظهر",
+      "component": "ThemePackage",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-047",
+      "requirement": "مشاركة الثيمات مع الآخرين",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "مشاركة حزمة عبر Android Sharesheet دون أسرار أو أصول غير مرخصة",
+      "component": "ThemePackage",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-048",
+      "requirement": "اعتماد NATIQ Default المستوحى من الصور المرفقة",
+      "default": "مفعّل",
+      "task": "P01-T011",
+      "verification_types": "I",
+      "acceptance": "تثبيت جديد يعرض تصميم ناطق المعتمد مع تخطيطات HeliBoard",
+      "component": "HeliBoard Themes",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-049",
+      "requirement": "طي لوحة المفاتيح أثناء الكتابة الصوتية",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I",
+      "acceptance": "طي صفوف المفاتيح مع بقاء تحكم ظاهر وجلسة مصرح بها",
+      "component": "VoiceUI",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-050",
+      "requirement": "إظهار شريط تحكم صوتي مصغر بعد الطي",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I",
+      "acceptance": "ظهور الميكروفون والإنهاء والحذف واللغة وإظهار اللوحة",
+      "component": "VoiceUI",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-051",
+      "requirement": "دعم الشريط الصوتي العمودي على جانب الشاشة ضمن حدود Android",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I",
+      "acceptance": "شريط جانبي داخل المساحة المصرح بها أو بديل مصغر ظاهر عند قيود النظام",
+      "component": "VoiceUI",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-052",
+      "requirement": "تخصيص موقع شريط التحكم الصوتي",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I",
+      "acceptance": "تبديل الموضع وحفظه دون حجب المحتوى خارج الصلاحية",
+      "component": "VoiceUI",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-053",
+      "requirement": "إيقاف واستئناف الإملاء من الشريط المصغر",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I",
+      "acceptance": "لا التقاط أثناء الإيقاف المؤقت ولا تكرار بعد الاستئناف",
+      "component": "VoiceSession",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-054",
+      "requirement": "حذف آخر جزء من النص من الشريط المصغر",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I",
+      "acceptance": "حذف الجزء الأخير في الحقل نفسه دون التأثير في نص آخر",
+      "component": "EditorBridge",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-055",
+      "requirement": "التبديل بين لغات الإملاء من الشريط المصغر",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I",
+      "acceptance": "تبديل اللغة دون فقد النص",
+      "component": "VoiceSession",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-056",
+      "requirement": "إعادة إظهار لوحة المفاتيح بضغطة واحدة",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I",
+      "acceptance": "عودة الصفوف السابقة بنقرة دون تغيير الحقل",
+      "component": "VoiceUI",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-057",
+      "requirement": "استمرار جلسة الإملاء المصرح بها عند الطي",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I",
+      "acceptance": "استمرار الجلسة داخل IME المرئي والتوقف عند فقد الحقل أو القفل أو الإذن",
+      "component": "VoiceSession / PrivacyGate",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-058",
+      "requirement": "عدم فقدان النص أثناء التنقل بين الأوضاع",
+      "default": "مفعّل",
+      "task": "P02-T022",
+      "verification_types": "I",
+      "acceptance": "تكرار الطي والإظهار دون حذف أو تكرار النص",
+      "component": "EditorBridge",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-059",
+      "requirement": "تطبيق الثيم على واجهتي الصوت الكاملة والمصغرة",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "تطابق المظهر في الوضعين مع وضوح التحكم",
+      "component": "ThemeRenderer / VoiceUI",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-060",
+      "requirement": "ضغط الصور والخلفيات",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "قياس انخفاض حجم الأصول مع جودة ومقروئية مناسبة",
+      "component": "ThemePackage",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-061",
+      "requirement": "فصل مكتبة الثيمات الكبيرة عن APK",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "12 حزمة ثابتة مدمجة والبقية منفصلة قابلة للتنزيل",
+      "component": "ThemeCatalog",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-062",
+      "requirement": "تحميل موارد الثيم المستخدم فقط",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "عدم تحميل المكتبة كاملة في RAM وتحميل المعاينات عند الطلب",
+      "component": "ThemeRenderer / ResourceGovernor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-063",
+      "requirement": "إيقاف الحركة عند إخفاء لوحة المفاتيح",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "توقف الإطارات والموقتات عند إخفاء IME",
+      "component": "ThemeRenderer",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-064",
+      "requirement": "إيقاف المؤثرات عند انخفاض البطارية",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "I+P",
+      "acceptance": "محاكاة بطارية منخفضة توقف المؤثرات مع استمرار الكتابة",
+      "component": "ResourceGovernor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-065",
+      "requirement": "إيقاف المؤثرات في وضع توفير الطاقة",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "I+P",
+      "acceptance": "بديل ثابت عند تفعيل توفير الطاقة",
+      "component": "ResourceGovernor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-066",
+      "requirement": "التكيف مع ارتفاع حرارة الهاتف",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "I+P",
+      "acceptance": "تخفيض الحركة أو إيقافها عند حرارة مرتفعة",
+      "component": "ResourceGovernor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-067",
+      "requirement": "تقليل معدل الإطارات على الأجهزة الضعيفة",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "I+P",
+      "acceptance": "خفض FPS أو بديل ثابت دون تراجع زمن الاستجابة",
+      "component": "ResourceGovernor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-068",
+      "requirement": "تحرير ذاكرة الثيمات غير المستخدمة",
+      "default": "مفعّل",
+      "task": "P05-T053",
+      "verification_types": "I+P",
+      "acceptance": "تحرير الأصول القديمة بعد تبديل الثيمات دون نمو غير محدود",
+      "component": "ResourceGovernor",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-069",
+      "requirement": "ضمان وضوح الحروف فوق الخلفيات",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "اختبار خلفيات ساطعة وداكنة مع طبقة تباين آمنة",
+      "component": "ThemeRenderer",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-070",
+      "requirement": "التحقق من سلامة ملفات الثيمات",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "رفض checksum خاطئ أو ملف تالف أو مسار استخراج غير آمن",
+      "component": "ThemePackage",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-071",
+      "requirement": "التحقق من تراخيص الصور والرسومات والخطوط",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "سجل مصدر وترخيص لكل أصل ورفض غير المرخص",
+      "component": "ThemeCatalog",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-072",
+      "requirement": "منع تنفيذ الأكواد البرمجية داخل ملفات الثيمات",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "رفض ملفات التنفيذ والسكربتات والمخططات غير المسموحة",
+      "component": "ThemePackage",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-073",
+      "requirement": "عدم تضمين إعلانات أو اشتراكات",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "لا إعلانات أو اشتراك أو دفع إلزامي في المكتبة",
+      "component": "ThemeCatalog / PrivacyGate",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "THEME-074",
+      "requirement": "عدم تغيير ترتيب المفاتيح ووظائفها عند تبديل الثيم",
+      "default": "مفعّل",
+      "task": "P04-T042",
+      "verification_types": "I",
+      "acceptance": "مطابقة خريطة المفاتيح ومناطق اللمس والوظائف قبل وبعد",
+      "component": "HeliBoard Layout / ThemeRenderer",
+      "architecture_scope": "Theme library / Voice UI"
+    },
+    {
+      "id": "CLIP-026",
+      "requirement": "فتح الحافظة مباشرة من لوحة المفاتيح وعرضها كلوحة قابلة للإغلاق والعودة إلى الكتابة",
+      "default": "مفعّل",
+      "task": "P04-T041",
+      "verification_types": "I",
+      "acceptance": "افتح الحافظة من زر واضح داخل IME، اختر عنصرًا وأدرجه، وأغلقها للعودة إلى اللوحة دون فقد النص؛ تبقى كل وظائف الحافظة الأصلية وضوابط الخصوصية؛ المطابقة البصرية للصورة مؤجلة إلى إتاحة المرجع.",
+      "component": "ClipboardStore / UI",
+      "architecture_scope": "Direct clipboard panel; reference appearance pending"
     }
   ],
   "phases": [
@@ -2601,20 +3351,20 @@
       "tasks": [
         {
           "id": "P01-T011",
-          "action": "غيّر اسم التطبيق والأيقونة ومعرّف التطبيق إلى com.natiq.keyboard؛ راجع Manifest وauthorities وIME subtypes. حافظ على النواة والتخطيطات.",
-          "ranges": "UI:1",
+          "action": "غيّر اسم التطبيق والأيقونة ومعرّف التطبيق إلى com.natiq.keyboard؛ راجع Manifest وauthorities وIME subtypes. حافظ على النواة والتخطيطات.\nاعتماد NATIQ Default من محرك HeliBoard القائم فقط؛ لا تبكير بمكتبة الثيمات قبل P04.",
+          "ranges": "UI-001, THEME-048",
           "evidence": "تثبيت منفصل عن HeliBoard، تفعيل IME والكتابة بكل التخطيطات الأصلية."
         },
         {
           "id": "P01-T012",
           "action": "أضف PrivacyGate في نقاط الإدخال والتعلم والتخزين والشبكة؛ امنع الأسرار والسجلات الحساسة والتتبع. استخدم Keystore وسياسة إذن صريحة.",
-          "ranges": "SEC:3,25-27,32;DICT:21",
+          "ranges": "DICT-021, SEC-003, SEC-025, SEC-026, SEC-027, SEC-032",
           "evidence": "اختبارات حقول كلمات المرور والوضع الخفي والأذونات؛ لا تعلم أو إرسال أو تتبع."
         },
         {
           "id": "P01-T013",
           "action": "ثبّت مسار إعدادات بسيط وخط أساس للأداء؛ أبقِ واجهة HeliBoard مستقلة، ونفّذ العمليات الثقيلة خارج UI.",
-          "ranges": "PERF:1-6,8,47-48",
+          "ranges": "PERF-001, PERF-002, PERF-003, PERF-004, PERF-005, PERF-006, PERF-008, PERF-047, PERF-048",
           "evidence": "اختبار فتح وضغط واقتراحات؛ لا ANR؛ إعادة ضبط إعدادات الأداء؛ CI ناجح."
         }
       ],
@@ -2627,26 +3377,26 @@
       "tasks": [
         {
           "id": "P02-T021",
-          "action": "اربط Whisper.cpp/GGML عبر JNI/CMake؛ أعد استخدام مرجع Android المرخص. فعّل نموذجًا محليًا واحدًا وAudioRecord وإدراج النص النهائي.",
-          "ranges": "VOICE:2,9-10;MODEL:16;SEC:9-15",
+          "action": "اربط Whisper.cpp/GGML عبر JNI/CMake؛ أعد استخدام مرجع Android المرخص. فعّل نموذجًا محليًا واحدًا وAudioRecord وإدراج النص النهائي.\nحالة الاستماع المرئية مع مؤشر النظام.",
+          "ranges": "VOICE-002, VOICE-009, VOICE-010, MODEL-016, SEC-009, SEC-010, SEC-011, SEC-012, SEC-013, SEC-014, SEC-015",
           "evidence": "نص عربي وإنجليزي ومختلط؛ إيقاف الميكروفون عند القفل أو انتهاء الجلسة؛ لا صوت محفوظ."
         },
         {
           "id": "P02-T022",
-          "action": "أضف VAD وجلسات مباشرة ومستمرة، مسودة composing وتثبيت نهائي؛ إلغاء واسترداد ومنع تكرار المقاطع. الصمت Adaptive.",
-          "ranges": "VOICE:1,3-8,12-14;PERF:27-29,31,33,38",
+          "action": "أضف VAD وجلسات مباشرة ومستمرة، مسودة composing وتثبيت نهائي؛ إلغاء واسترداد ومنع تكرار المقاطع. الصمت Adaptive.\nطي صفوف المفاتيح وشريط التحكم المصغر والجانبي ضمن IME واستمرار الجلسة الآمن؛ تحقق من حالات الإيقاف واستعادة النص.",
+          "ranges": "VOICE-001, VOICE-003, VOICE-004, VOICE-005, VOICE-006, VOICE-007, VOICE-008, VOICE-012, VOICE-013, VOICE-014, PERF-027, PERF-028, PERF-029, PERF-031, PERF-033, PERF-038, THEME-049, THEME-050, THEME-051, THEME-052, THEME-053, THEME-054, THEME-055, THEME-056, THEME-057, THEME-058",
           "evidence": "صمت قصير وطويل؛ تبديل الحقل وإلغاء واسترداد؛ فشل native لا يسقط IME؛ تنبيهات معطلة افتراضيًا."
         },
         {
           "id": "P02-T023",
           "action": "مدير تنزيل النماذج: manifest المثبت، SHA-256، استئناف، حذف، AUTO ويدوي؛ إدارة RAM وThreads وتكميم وحرارة.",
-          "ranges": "MODEL:1-12,17-18;PERF:9-10,12-22,36,40,44;SEC:31",
+          "ranges": "MODEL-001, MODEL-002, MODEL-003, MODEL-004, MODEL-005, MODEL-006, MODEL-007, MODEL-008, MODEL-009, MODEL-010, MODEL-011, MODEL-012, MODEL-017, MODEL-018, SEC-031, PERF-009, PERF-010, PERF-012, PERF-013, PERF-014, PERF-015, PERF-016, PERF-017, PERF-018, PERF-019, PERF-020, PERF-021, PERF-022, PERF-036, PERF-040, PERF-044",
           "evidence": "رفض ملف تالف، منع بيانات الهاتف افتراضيًا، لا نموذجان صوتيان معًا؛ اختبار ذاكرة وRTF."
         },
         {
           "id": "P02-T024",
           "action": "واجهة مزود سحابي قابلة للاستبدال؛ اختيار مصرح، حماية API key، TLS، إلغاء، سجل دون محتوى، رجوع محلي.",
-          "ranges": "MODEL:13-15;SEC:4,16,19-22;PERF:30,32",
+          "ranges": "MODEL-013, MODEL-014, MODEL-015, SEC-004, SEC-016, SEC-019, SEC-020, SEC-021, SEC-022, PERF-030, PERF-032",
           "evidence": "مزود فعلي اختياري أو اختبار موصل مع خادم اختبار؛ لا اعتماد نهائي دون اختبار مزود صالح؛ فشل الشبكة لا يكرر النص."
         }
       ],
@@ -2660,25 +3410,25 @@
         {
           "id": "P03-T031",
           "action": "ابنِ طبقة قواعد وقاموس محلي لتصحيح الهمزات والتاء والألف والتنوين والترقيم والتكرار والحشو الاختياري.",
-          "ranges": "LANG:1-5,7-8",
+          "ranges": "LANG-001, LANG-002, LANG-003, LANG-004, LANG-005, LANG-007, LANG-008",
           "evidence": "عينات فصحى ويمنية؛ حماية الأسماء والأرقام والنفي والروابط؛ الأصل قابل للاستعادة."
         },
         {
           "id": "P03-T032",
           "action": "قيّم محرك NLP صغيرًا للغة العربية والنحو والفصحى والتشكيل؛ قارن القواعد بمرشح واحد من Qwen/AraT5 حسب المهمة. لا تدمج محركين بلا دليل.",
-          "ranges": "LANG:6,9-10",
+          "ranges": "LANG-006, LANG-009, LANG-010",
           "evidence": "مراجعة بشرية للمعنى؛ قياس WER/CER وF1 للترقيم قبل/بعد؛ اختيار موثق بالسرعة والذاكرة والترخيص."
         },
         {
           "id": "P03-T033",
           "action": "أعد استخدام القواميس الأصلية ثم أضف حزمًا مرخصة للهجات والمجالات؛ تعلم التصحيحات والأسماء محليًا وتكامل مع المحرك؛ تشفير القاموس.",
-          "ranges": "DICT:1-19;SEC:2,29-30;PERF:7",
+          "ranges": "DICT-001, DICT-002, DICT-003, DICT-004, DICT-005, DICT-006, DICT-007, DICT-008, DICT-009, DICT-010, DICT-011, DICT-012, DICT-013, DICT-014, DICT-015, DICT-016, DICT-017, DICT-018, DICT-019, SEC-002, SEC-029, SEC-030, PERF-007",
           "evidence": "اختبار المصطلحات والأسماء والتعديل والتصدير والاقتراحات والتعلم؛ عدم تعلم الحقول الحساسة."
         },
         {
           "id": "P03-T034",
-          "action": "اضبط 10 اقتراحات افتراضيًا مع عرض مرن وتخصيص 3–10؛ اختبار عربي/إنجليزي ومقاطع مختلطة.",
-          "ranges": "UI:10-11",
+          "action": "اضبط 10 اقتراحات افتراضيًا مع عرض مرن وتخصيص 3–10؛ اختبار عربي/إنجليزي ومقاطع مختلطة.\nصف واحد صغير أفقي قابل للسحب، خيارات 3–10/20/50/AUTO، AUTO افتراضي، قياس P95 والنتائج الفريدة.",
+          "ranges": "UI-010, UI-011",
           "evidence": "عرض 10 اقتراحات فعلية عند توفرها، لا ازدحام أو بطء؛ احترام RTL."
         }
       ],
@@ -2691,24 +3441,24 @@
       "tasks": [
         {
           "id": "P04-T041",
-          "action": "وسّع الحافظة الأصلية: بحث وفهرس وتثبيت ومجلدات وقوالب وأنواع وإزالة تكرار؛ لا حد اصطناعي. شفر التخزين وأضف قفلًا ونسخًا احتياطيًا.",
-          "ranges": "CLIP:1-15,17-25;SEC:1,5,7-8,28;PERF:34-35",
+          "action": "وسّع الحافظة الأصلية: بحث وفهرس وتثبيت ومجلدات وقوالب وأنواع وإزالة تكرار؛ لا حد اصطناعي. شفر التخزين وأضف قفلًا ونسخًا احتياطيًا.\nزر فتح الحافظة داخل IME ولوحة قابلة للعودة؛ الشكل النهائي مرهون بإتاحة المرجع.",
+          "ranges": "CLIP-001, CLIP-002, CLIP-003, CLIP-004, CLIP-005, CLIP-006, CLIP-007, CLIP-008, CLIP-009, CLIP-010, CLIP-011, CLIP-012, CLIP-013, CLIP-014, CLIP-015, CLIP-017, CLIP-018, CLIP-019, CLIP-020, CLIP-021, CLIP-022, CLIP-023, CLIP-024, CLIP-025, SEC-001, SEC-005, SEC-007, SEC-008, SEC-028, PERF-034, PERF-035, CLIP-026",
           "evidence": "حفظ وبحث وصور وفق Android، حذف واستعادة من نسخة مشفرة، امتلاء التخزين، منع الأسرار؛ قفل بعد تهيئة المستخدم."
         },
         {
           "id": "P04-T042",
-          "action": "أعد استخدام Themes وLayouts وToolbar؛ أضف الناقص فقط من تخصيص وأدوات الكمبيوتر والرموز والأوضاع وتصدير الإعدادات.",
-          "ranges": "UI:2-9,12-36",
+          "action": "أعد استخدام Themes وLayouts وToolbar؛ أضف الناقص فقط من تخصيص وأدوات الكمبيوتر والرموز والأوضاع وتصدير الإعدادات.\nمحرك ثيمات موحد و500 حزمة مجانية (350/150) على 30 تصنيفًا، التخصيص والمكتبة والتحميل والمشاركة والأمان. نفذ أولًا 12 مدمجة ثم عينة تنزيل ثم كامل الفهرس والأصول؛ لا يؤخر ذلك إغلاق P00.",
+          "ranges": "UI-002, UI-003, UI-004, UI-005, UI-006, UI-007, UI-008, UI-009, UI-012, UI-013, UI-014, UI-015, UI-016, UI-017, UI-018, UI-019, UI-020, UI-021, UI-022, UI-023, UI-024, UI-025, UI-026, UI-027, UI-028, UI-029, UI-030, UI-031, UI-032, UI-033, UI-034, UI-035, UI-036, THEME-001, THEME-002, THEME-003, THEME-004, THEME-005, THEME-006, THEME-007, THEME-008, THEME-009, THEME-010, THEME-011, THEME-012, THEME-013, THEME-014, THEME-015, THEME-016, THEME-017, THEME-018, THEME-019, THEME-020, THEME-021, THEME-022, THEME-023, THEME-024, THEME-025, THEME-026, THEME-027, THEME-028, THEME-029, THEME-030, THEME-031, THEME-032, THEME-033, THEME-034, THEME-035, THEME-036, THEME-037, THEME-038, THEME-039, THEME-040, THEME-041, THEME-042, THEME-043, THEME-044, THEME-045, THEME-046, THEME-047, THEME-059, THEME-060, THEME-061, THEME-062, THEME-063, THEME-069, THEME-070, THEME-071, THEME-072, THEME-073, THEME-074",
           "evidence": "اختبار RTL/LTR، داكن/فاتح، تدوير، أحجام، أدوات وكتابة بالسحب عند توفر محرك مرخص؛ لا تراجع في IME."
         },
         {
           "id": "P04-T043",
           "action": "CommandRouter بطرق All: سياق، كلمة ناطق، زر. أوامر التحرير والتنسيق والذكاء والتحكم؛ أوامر مخصصة آمنة. تأكيد الحذف معطل؛ تراجع مؤقت غير حساس.",
-          "ranges": "CMD:1-48;VOICE:11",
+          "ranges": "VOICE-011, CMD-001, CMD-002, CMD-003, CMD-004, CMD-005, CMD-006, CMD-007, CMD-008, CMD-009, CMD-010, CMD-011, CMD-012, CMD-013, CMD-014, CMD-015, CMD-016, CMD-017, CMD-018, CMD-019, CMD-020, CMD-021, CMD-022, CMD-023, CMD-024, CMD-025, CMD-026, CMD-027, CMD-028, CMD-029, CMD-030, CMD-031, CMD-032, CMD-033, CMD-034, CMD-035, CMD-036, CMD-037, CMD-038, CMD-039, CMD-040, CMD-041, CMD-042, CMD-043, CMD-044, CMD-045, CMD-046, CMD-047, CMD-048",
           "evidence": "اختبار كل أمر، اللغة واللهجة، كلام يشبه الأوامر، رفض الالتباس، عدم تنفيذ إجراء خارج صلاحيات IME."
         }
       ],
-      "gate": "APK كامل الوظائف المحلية المتقدمة؛ لا حفظ أسرار؛ الاختصارات والأوامر تختبر على التطبيقات المستقبلة المدعومة. مزامنة الحافظة والقواميس تُستكمل في P05."
+      "gate": "APK كامل الوظائف المحلية المتقدمة؛ لا حفظ أسرار؛ الاختصارات والأوامر تختبر على التطبيقات المستقبلة المدعومة. مزامنة الحافظة والقواميس تُستكمل في P05. تحقق من المتطلبات المسندة والتوسعة والأدلة الفعلية؛ P07 يتطلب 500 ثيمًا بالحصص المعتمدة."
     },
     {
       "id": "P05",
@@ -2718,23 +3468,23 @@
         {
           "id": "P05-T051",
           "action": "أضف موصل مزامنة واحدًا اختياريًا (مثل WebDAV عند الملاءمة)، بتشفير طرفي وموافقة ومفاتيح استعادة وتعارضات وحذف.",
-          "ranges": "DICT:20;CLIP:16;SEC:17-18",
+          "ranges": "DICT-020, CLIP-016, SEC-017, SEC-018",
           "evidence": "مزامنة جهازين، رفض مفتاح خاطئ، انقطاع وتعارض وحذف؛ لا إرسال قبل الموافقة."
         },
         {
           "id": "P05-T052",
           "action": "استكمل قفل إعدادات الخصوصية وتقارير الأعطال والإحصاء الاختياريين؛ تعطيلهما افتراضيًا. راجع التشفير والسجلات والأذونات عبر المشروع.",
-          "ranges": "SEC:6,23-24",
+          "ranges": "SEC-006, SEC-023, SEC-024",
           "evidence": "اختبار رفض/سحب الموافقة، حذف وتصدير، فحص عدم تسريب الأسرار في سجلات أو نسخ أو شبكة."
         },
         {
           "id": "P05-T053",
-          "action": "اضبط ResourceGovernor وأوضاع البطارية والأداء Adaptive؛ GPU فقط بعد إثبات الاستقرار؛ ضغط APK والموارد وتوافق ABI/API.",
-          "ranges": "PERF:11,23-26,37,39,41-43,45-46",
+          "action": "اضبط ResourceGovernor وأوضاع البطارية والأداء Adaptive؛ GPU فقط بعد إثبات الاستقرار؛ ضغط APK والموارد وتوافق ABI/API.\nاختبارات إدارة الحركة والذاكرة والحرارة والطاقة والتوافق مع الثيمات؛ fallback ثابت.",
+          "ranges": "PERF-011, PERF-023, PERF-024, PERF-025, PERF-026, PERF-037, PERF-039, PERF-041, PERF-042, PERF-043, PERF-045, PERF-046, THEME-064, THEME-065, THEME-066, THEME-067, THEME-068",
           "evidence": "قياس على أجهزة مختلفة؛ CPU fallback؛ اختبارات تحميل/تحرير وتكرار بدء الصوت؛ APK أصغر دون فقد وظائف."
         }
       ],
-      "gate": "لا توجد ثغرات مانعة أو فقد بيانات أو انهيار IME؛ تحقق المزامنة الاختيارية عمليًا؛ جميع المتطلبات مسندة ومختبرة قبل Beta، وما تعذر يبقى مانعًا أو يحتاج قرارًا صريحًا."
+      "gate": "لا توجد ثغرات مانعة أو فقد بيانات أو انهيار IME؛ تحقق المزامنة الاختيارية عمليًا؛ جميع المتطلبات مسندة ومختبرة قبل Beta، وما تعذر يبقى مانعًا أو يحتاج قرارًا صريحًا. تحقق من المتطلبات المسندة والتوسعة والأدلة الفعلية؛ P07 يتطلب 500 ثيمًا بالحصص المعتمدة."
     },
     {
       "id": "P06",
@@ -2743,24 +3493,24 @@
       "tasks": [
         {
           "id": "P06-T061",
-          "action": "اختبر 252 متطلبًا، الافتراضيات والحالات الحدية، والتركيبات المتداخلة بين الصوت واللغة والحافظة والأوامر.",
-          "ranges": "ALL:252",
+          "action": "اختبر 327 متطلبًا، الافتراضيات والحالات الحدية، والتركيبات المتداخلة بين الصوت واللغة والحافظة والأوامر.\nتحقق من جميع المعرفات الحالية والـ80 موافقة بما فيها المدمجة، ومن 500 حزمة فريدة 350/150 و30 تصنيفًا ومصادرها وتراخيصها.",
+          "ranges": "ALL:327",
           "evidence": "سجل دليل لكل ID؛ لا FAIL أو BLOCKED في نطاق Beta المعلن دون توضيح وقرار."
         },
         {
           "id": "P06-T062",
-          "action": "اختبر Android 12 ARM64 وجهازًا محدود الموارد وإصدارًا حديثًا؛ API الأدنى المدعوم عند الإمكان. نفّذ corpus عربي ويمني وإنجليزي ومختلط وقياسات أداء وبطارية.",
-          "ranges": "ALL:252",
+          "action": "اختبر Android 12 ARM64 وجهازًا محدود الموارد وإصدارًا حديثًا؛ API الأدنى المدعوم عند الإمكان. نفّذ corpus عربي ويمني وإنجليزي ومختلط وقياسات أداء وبطارية.\nاختبار RTL/LTR لشريط 50/AUTO، الصوت الكامل والمصغر، الحافظة، أداء IME مع الثيمات الثابتة والمتحركة والأجهزة المحدودة.",
+          "ranges": "ALL:327",
           "evidence": "تقارير أجهزة ونماذج ونسخ؛ مقارنة baseline؛ فحص عدم تسريب أسرار وتوافق التطبيقات."
         },
         {
           "id": "P06-T063",
           "action": "إصدار Beta موقّع؛ اختبار تثبيت وترقية واستعادة وrollback، وتثبيت نتائج CI وAPK وSHA-256 وملاحظات القيود.",
-          "ranges": "ALL:252",
+          "ranges": "ALL:327",
           "evidence": "APK Beta قابل للتثبيت؛ نتائج فعلية؛ قائمة عيوب مرتبة حسب خطورتها."
         }
       ],
-      "gate": "كل عيب مانع مغلق؛ القبول النهائي لجميع المتطلبات مثبت أو موثق كغير مكتمل، ولا يعلن الإصدار المستقر قبل حسمه."
+      "gate": "كل عيب مانع مغلق؛ القبول النهائي لجميع المتطلبات مثبت أو موثق كغير مكتمل، ولا يعلن الإصدار المستقر قبل حسمه. تحقق من المتطلبات المسندة والتوسعة والأدلة الفعلية؛ P07 يتطلب 500 ثيمًا بالحصص المعتمدة."
     },
     {
       "id": "P07",
@@ -2769,25 +3519,1027 @@
       "tasks": [
         {
           "id": "P07-T071",
-          "action": "أعد اختبار الانحدار النهائي لكل الوظائف؛ تحقق من قيم الإعدادات والتشفير والترجمة والأوامر المحلية والسحابية المصرح بها.",
-          "ranges": "ALL:252",
-          "evidence": "252/252 PASS وفق معايير القبول أو تغيير نطاق صريح من المالك؛ لا إسقاط خفي."
+          "action": "أعد اختبار الانحدار النهائي لكل الوظائف؛ تحقق من قيم الإعدادات والتشفير والترجمة والأوامر المحلية والسحابية المصرح بها.\nلا قبول نهائي دون كل المتطلبات الحالية والـ500 ثيم فعلي ونتائج الاختبار.",
+          "ranges": "ALL:327",
+          "evidence": "327/327 PASS وفق معايير القبول أو تغيير نطاق صريح من المالك؛ لا إسقاط خفي."
         },
         {
           "id": "P07-T072",
           "action": "وقّع Release بمفتاح ثابت محفوظ آمنًا؛ apksigner وSHA-256 وترخيص GPL-3.0 وإشعارات المكتبات والمصدر المطابق وSBOM.",
-          "ranges": "ALL:252",
+          "ranges": "ALL:327",
           "evidence": "APK ووسم V1.0.0 وCommit مطابق ومصدر قابل للبناء؛ لا مفاتيح في Git."
         },
         {
           "id": "P07-T073",
           "action": "انشر إصدار GitHub Release وملاحظات التثبيت والنماذج والخصوصية، وتحقق من التنزيل والترقية على جهاز فعلي.",
-          "ranges": "ALL:252",
+          "ranges": "ALL:327",
           "evidence": "رابط إصدار وAPK ونتائج الاختبار؛ نسخة مستقرة قابلة للاستعادة."
         }
       ],
-      "gate": "V1.0.0 مقبول فقط بعد تحقق جميع المتطلبات والإصدار والتوقيع والترقية والأمان. ما لم يختبر يسجل NOT EXECUTED ولا يعد نجاحًا."
+      "gate": "V1.0.0 مقبول فقط بعد تحقق جميع المتطلبات والإصدار والتوقيع والترقية والأمان. ما لم يختبر يسجل NOT EXECUTED ولا يعد نجاحًا. تحقق من المتطلبات المسندة والتوسعة والأدلة الفعلية؛ P07 يتطلب 500 ثيمًا بالحصص المعتمدة."
     }
   ],
-  "security_precedence": "DICT-021 is retained as approved; later mandatory privacy controls prohibit learning, storing and syncing sensitive fields. Cloud/sync enablement is availability only until explicit user consent and provider setup."
+  "security_precedence": "DICT-021 is retained as approved; later mandatory privacy controls prohibit learning, storing and syncing sensitive fields. Cloud/sync enablement is availability only until explicit user consent and provider setup.",
+  "baseline_version": "1.0",
+  "approved_extensions": {
+    "theme_system": {
+      "version": "1.0",
+      "approved_items": 80,
+      "unique_new_requirements": 74,
+      "merged_items": 6,
+      "total_themes": 500,
+      "static": 350,
+      "animated": 150,
+      "bundled_static": 12,
+      "downloadable_static": 338,
+      "downloadable_animated": 150,
+      "categories": [
+        "تأثيرات ضوئية",
+        "الموضة",
+        "إيموجي",
+        "ثيمات لطيفة",
+        "نيون",
+        "بسيط",
+        "رومانسي",
+        "غامض",
+        "رياضة",
+        "جماجم",
+        "أنمي",
+        "نجوم ومشاهير",
+        "ميك أب",
+        "حيوانات",
+        "إسلامي",
+        "أفلام ومسلسلات",
+        "مناظر طبيعية",
+        "سيارات",
+        "ألعاب",
+        "فضاء ومجرات",
+        "تكنولوجيا",
+        "ذهبي وفخم",
+        "زهور",
+        "بحار ومحيطات",
+        "موسيقى",
+        "طعام",
+        "رسومات كرتونية",
+        "رمضان وأعياد",
+        "رخام وكريستال",
+        "خيال علمي"
+      ],
+      "approvals": [
+        {
+          "approval_id": "THEME-APP-001",
+          "requirement": "مكتبة ثيمات مجانية متنوعة",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeCatalog",
+          "verification_types": "I",
+          "acceptance": "توفر مكتبة مجانية فعلية تضم 500 حزمة فريدة عند الإصدار النهائي",
+          "merge": null,
+          "canonical_id": "THEME-001"
+        },
+        {
+          "approval_id": "THEME-APP-002",
+          "requirement": "تقسيم الثيمات إلى 30 تصنيفًا",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeCatalog",
+          "verification_types": "I",
+          "acceptance": "تظهر التصنيفات الثلاثون المعتمدة وكل منها غير فارغ",
+          "merge": null,
+          "canonical_id": "THEME-002"
+        },
+        {
+          "approval_id": "THEME-APP-003",
+          "requirement": "دعم الثيمات المصورة والمرسومة",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer",
+          "verification_types": "I",
+          "acceptance": "تطبيق صورة ورسمة أصلية مع وضوح الحروف",
+          "merge": null,
+          "canonical_id": "THEME-003"
+        },
+        {
+          "approval_id": "THEME-APP-004",
+          "requirement": "دعم الثيمات الثابتة والمتحركة",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer",
+          "verification_types": "I",
+          "acceptance": "تطبيق حزمة من كل نوع والتحقق من الحصص النهائية",
+          "merge": null,
+          "canonical_id": "THEME-004"
+        },
+        {
+          "approval_id": "THEME-APP-005",
+          "requirement": "عرض الثيمات الجديدة والشائعة",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeCatalog",
+          "verification_types": "I",
+          "acceptance": "الجديدة حسب التاريخ والشائعة بقائمة تحريرية دون تتبع",
+          "merge": null,
+          "canonical_id": "THEME-005"
+        },
+        {
+          "approval_id": "THEME-APP-006",
+          "requirement": "البحث عن الثيمات",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeCatalog",
+          "verification_types": "I",
+          "acceptance": "بحث بالاسم العربي والإنجليزي يعيد نتائج مطابقة",
+          "merge": null,
+          "canonical_id": "THEME-006"
+        },
+        {
+          "approval_id": "THEME-APP-007",
+          "requirement": "تصفية الثيمات حسب النوع",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeCatalog",
+          "verification_types": "I",
+          "acceptance": "تصفية حسب التصنيف وثابت أو متحرك دون نتائج مخالفة",
+          "merge": null,
+          "canonical_id": "THEME-007"
+        },
+        {
+          "approval_id": "THEME-APP-008",
+          "requirement": "معاينة الثيم قبل تطبيقه",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemePreview",
+          "verification_types": "I",
+          "acceptance": "إلغاء المعاينة لا يغير الثيم النشط",
+          "merge": null,
+          "canonical_id": "THEME-008"
+        },
+        {
+          "approval_id": "THEME-APP-009",
+          "requirement": "تطبيق الثيم بضغطة واحدة",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer",
+          "verification_types": "I",
+          "acceptance": "تطبيق حزمة محملة بنقرة دون تغيير التخطيط",
+          "merge": null,
+          "canonical_id": "THEME-009"
+        },
+        {
+          "approval_id": "THEME-APP-010",
+          "requirement": "تنزيل الثيمات عند الحاجة",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeDownload",
+          "verification_types": "I",
+          "acceptance": "تنزيل الحزمة المختارة فقط والانقطاع لا يفسد الثيم النشط",
+          "merge": null,
+          "canonical_id": "THEME-010"
+        },
+        {
+          "approval_id": "THEME-APP-011",
+          "requirement": "إظهار حجم الثيم قبل التنزيل",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeCatalog",
+          "verification_types": "I",
+          "acceptance": "إظهار الحجم المطابق للفهرس قبل التنزيل",
+          "merge": null,
+          "canonical_id": "THEME-011"
+        },
+        {
+          "approval_id": "THEME-APP-012",
+          "requirement": "استخدام الثيمات المحملة دون إنترنت",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeStore",
+          "verification_types": "I",
+          "acceptance": "تطبيق حزمة محملة في وضع الطيران",
+          "merge": null,
+          "canonical_id": "THEME-012"
+        },
+        {
+          "approval_id": "THEME-APP-013",
+          "requirement": "حذف الثيمات غير المستخدمة",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeStore",
+          "verification_types": "I",
+          "acceptance": "تحرير مساحة الحزمة غير النشطة مع حماية الافتراضي",
+          "merge": null,
+          "canonical_id": "THEME-013"
+        },
+        {
+          "approval_id": "THEME-APP-014",
+          "requirement": "إضافة الثيمات إلى المفضلة",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeStore",
+          "verification_types": "I",
+          "acceptance": "إضافة وإزالة مفضلة واستمرارها بعد إعادة التشغيل",
+          "merge": null,
+          "canonical_id": "THEME-014"
+        },
+        {
+          "approval_id": "THEME-APP-015",
+          "requirement": "حفظ آخر ثيم مستخدم",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeStore",
+          "verification_types": "I",
+          "acceptance": "استعادة الثيم بعد إعادة تشغيل IME أو بديل آمن",
+          "merge": null,
+          "canonical_id": "THEME-015"
+        },
+        {
+          "approval_id": "THEME-APP-016",
+          "requirement": "إضافة ثيمات جديدة دون تحديث APK",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeCatalog",
+          "verification_types": "I",
+          "acceptance": "تحديث فهرس موثوق يظهر حزمة جديدة دون APK جديد",
+          "merge": null,
+          "canonical_id": "THEME-016"
+        },
+        {
+          "approval_id": "THEME-APP-017",
+          "requirement": "دعم الخلفيات المتحركة",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer",
+          "verification_types": "I",
+          "acceptance": "عرض إطارات مختلفة في جلسة نشطة",
+          "merge": null,
+          "canonical_id": "THEME-017"
+        },
+        {
+          "approval_id": "THEME-APP-018",
+          "requirement": "دعم الرسومات المتحركة المتكررة",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer",
+          "verification_types": "I",
+          "acceptance": "تشغيل دورتين متتاليتين دون تسرب",
+          "merge": null,
+          "canonical_id": "THEME-018"
+        },
+        {
+          "approval_id": "THEME-APP-019",
+          "requirement": "دعم تأثيرات الإضاءة والنيون",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer",
+          "verification_types": "I",
+          "acceptance": "ظهور مؤثر النيون دون إخفاء النص",
+          "merge": null,
+          "canonical_id": "THEME-019"
+        },
+        {
+          "approval_id": "THEME-APP-020",
+          "requirement": "دعم تأثيرات النجوم والجزيئات",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer",
+          "verification_types": "I",
+          "acceptance": "عرض الجزيئات بحد آمن دون اعتراض اللمس",
+          "merge": null,
+          "canonical_id": "THEME-020"
+        },
+        {
+          "approval_id": "THEME-APP-021",
+          "requirement": "دعم تأثيرات المطر والثلج",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer",
+          "verification_types": "I",
+          "acceptance": "تشغيل المؤثرين وإيقافهما",
+          "merge": null,
+          "canonical_id": "THEME-021"
+        },
+        {
+          "approval_id": "THEME-APP-022",
+          "requirement": "دعم تأثيرات القلوب والزهور",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer",
+          "verification_types": "I",
+          "acceptance": "عرض المؤثرين مع وضوح المفاتيح",
+          "merge": null,
+          "canonical_id": "THEME-022"
+        },
+        {
+          "approval_id": "THEME-APP-023",
+          "requirement": "دعم المؤثرات عند ضغط المفاتيح",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer",
+          "verification_types": "I",
+          "acceptance": "ظهور مؤثر الضغط دون تغيير النص أو تأخير يتجاوز هدف الأداء",
+          "merge": null,
+          "canonical_id": "THEME-023"
+        },
+        {
+          "approval_id": "THEME-APP-024",
+          "requirement": "دعم تحريك ألوان وحواف المفاتيح",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer",
+          "verification_types": "I",
+          "acceptance": "تغير اللون والحواف بصريًا مع ثبات مناطق اللمس",
+          "merge": null,
+          "canonical_id": "THEME-024"
+        },
+        {
+          "approval_id": "THEME-APP-025",
+          "requirement": "معاينة الحركة قبل التطبيق",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemePreview",
+          "verification_types": "I",
+          "acceptance": "عرض الحركة وإيقافها عند إغلاق المعاينة",
+          "merge": null,
+          "canonical_id": "THEME-025"
+        },
+        {
+          "approval_id": "THEME-APP-026",
+          "requirement": "التحكم في سرعة الحركة",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeSettings",
+          "verification_types": "I",
+          "acceptance": "تغيير السرعة وحفظها ضمن حدود آمنة",
+          "merge": null,
+          "canonical_id": "THEME-026"
+        },
+        {
+          "approval_id": "THEME-APP-027",
+          "requirement": "التحكم في كثافة المؤثرات",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeSettings",
+          "verification_types": "I",
+          "acceptance": "تغيير عدد المؤثرات ضمن حدود آمنة",
+          "merge": null,
+          "canonical_id": "THEME-027"
+        },
+        {
+          "approval_id": "THEME-APP-028",
+          "requirement": "تحويل الثيم المتحرك إلى ثابت",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer",
+          "verification_types": "I",
+          "acceptance": "إظهار البديل الثابت وإيقاف جدولة الإطارات",
+          "merge": null,
+          "canonical_id": "THEME-028"
+        },
+        {
+          "approval_id": "THEME-APP-029",
+          "requirement": "إمكانية تعطيل الحركة يدويًا",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeSettings",
+          "verification_types": "I",
+          "acceptance": "تعطيل جميع الحركات مع استمرار الكتابة",
+          "merge": null,
+          "canonical_id": "THEME-029"
+        },
+        {
+          "approval_id": "THEME-APP-030",
+          "requirement": "إنشاء ثيم شخصي من الصفر",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "إنشاء وحفظ وتطبيق ثيم جديد",
+          "merge": null,
+          "canonical_id": "THEME-030"
+        },
+        {
+          "approval_id": "THEME-APP-031",
+          "requirement": "اختيار صورة خلفية من الهاتف",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "اختيار صورة عبر منتقي النظام وتطبيقها محليًا",
+          "merge": "UI-004",
+          "canonical_id": "UI-004"
+        },
+        {
+          "approval_id": "THEME-APP-032",
+          "requirement": "اختيار صورة متحركة من الهاتف",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "استيراد صورة متحركة آمنة ودعم بديل ثابت",
+          "merge": null,
+          "canonical_id": "THEME-031"
+        },
+        {
+          "approval_id": "THEME-APP-033",
+          "requirement": "إنشاء نسخة مخصصة من أي ثيم",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "تعديل نسخة دون تغيير الأصل",
+          "merge": null,
+          "canonical_id": "THEME-032"
+        },
+        {
+          "approval_id": "THEME-APP-034",
+          "requirement": "قص وضبط أبعاد الخلفية",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "تطابق القص والمعاينة والتطبيق في الاتجاهين",
+          "merge": null,
+          "canonical_id": "THEME-033"
+        },
+        {
+          "approval_id": "THEME-APP-035",
+          "requirement": "تخصيص شفافية الخلفية",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "تغيير الشفافية وحفظها",
+          "merge": null,
+          "canonical_id": "THEME-034"
+        },
+        {
+          "approval_id": "THEME-APP-036",
+          "requirement": "تخصيص سطوع الخلفية",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "تغيير السطوع مع المقروئية",
+          "merge": null,
+          "canonical_id": "THEME-035"
+        },
+        {
+          "approval_id": "THEME-APP-037",
+          "requirement": "تخصيص تمويه الخلفية",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "تمويه ظاهر دون إعادة معالجة ثقيلة عند كل ضغطة",
+          "merge": null,
+          "canonical_id": "THEME-036"
+        },
+        {
+          "approval_id": "THEME-APP-038",
+          "requirement": "تخصيص ألوان المفاتيح",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "تعديل ألوان المفاتيح دون تغيير التخطيط",
+          "merge": "UI-003",
+          "canonical_id": "UI-003"
+        },
+        {
+          "approval_id": "THEME-APP-039",
+          "requirement": "تخصيص شفافية المفاتيح",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "تغيير الشفافية مع ثبات اللمس",
+          "merge": null,
+          "canonical_id": "THEME-037"
+        },
+        {
+          "approval_id": "THEME-APP-040",
+          "requirement": "تخصيص ألوان الحروف والرموز",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "تغيير ألوان الحروف والرموز استقلالًا مع المقروئية",
+          "merge": null,
+          "canonical_id": "THEME-038"
+        },
+        {
+          "approval_id": "THEME-APP-041",
+          "requirement": "تخصيص حجم الخط ونوعه",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "تغيير الحجم ونوع الخط المرخص مع سلامة العربية",
+          "merge": null,
+          "canonical_id": "THEME-039"
+        },
+        {
+          "approval_id": "THEME-APP-042",
+          "requirement": "تخصيص حواف المفاتيح وظلالها",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "تغيير الحواف والظلال دون خلل في اللمس",
+          "merge": null,
+          "canonical_id": "THEME-040"
+        },
+        {
+          "approval_id": "THEME-APP-043",
+          "requirement": "تخصيص ألوان شريط الأدوات",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "تغيير اللون مع استمرار الأدوات",
+          "merge": null,
+          "canonical_id": "THEME-041"
+        },
+        {
+          "approval_id": "THEME-APP-044",
+          "requirement": "تخصيص ألوان شريط الاقتراحات",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "تغيير اللون مع قابلية القراءة والسحب",
+          "merge": null,
+          "canonical_id": "THEME-042"
+        },
+        {
+          "approval_id": "THEME-APP-045",
+          "requirement": "تخصيص مظهر الأزرار الوظيفية",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeEditor",
+          "verification_types": "I",
+          "acceptance": "تغيير مظهر الميكروفون والحذف والإدخال دون وظائفها",
+          "merge": null,
+          "canonical_id": "THEME-043"
+        },
+        {
+          "approval_id": "THEME-APP-046",
+          "requirement": "حفظ عدد غير محدود برمجيًا من الثيمات الشخصية",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeStore",
+          "verification_types": "I",
+          "acceptance": "لا حد عددي اصطناعي ومعالجة نفاد التخزين",
+          "merge": null,
+          "canonical_id": "THEME-044"
+        },
+        {
+          "approval_id": "THEME-APP-047",
+          "requirement": "تعديل وحذف الثيمات الشخصية",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeStore",
+          "verification_types": "I",
+          "acceptance": "تعديل وحذف نسخة شخصية دون التأثير على الأصل",
+          "merge": null,
+          "canonical_id": "THEME-045"
+        },
+        {
+          "approval_id": "THEME-APP-048",
+          "requirement": "استيراد وتصدير الثيمات",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemePackage",
+          "verification_types": "I",
+          "acceptance": "تبادل حزمة الثيم وأصوله المسموحة وتطابق المظهر",
+          "merge": null,
+          "canonical_id": "THEME-046"
+        },
+        {
+          "approval_id": "THEME-APP-049",
+          "requirement": "مشاركة الثيمات مع الآخرين",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemePackage",
+          "verification_types": "I",
+          "acceptance": "مشاركة حزمة عبر Android Sharesheet دون أسرار أو أصول غير مرخصة",
+          "merge": null,
+          "canonical_id": "THEME-047"
+        },
+        {
+          "approval_id": "THEME-APP-050",
+          "requirement": "استعادة الثيم الافتراضي",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeSettings",
+          "verification_types": "I",
+          "acceptance": "الرجوع إلى NATIQ Default دون حذف بيانات المستخدم",
+          "merge": "UI-034",
+          "canonical_id": "UI-034"
+        },
+        {
+          "approval_id": "THEME-APP-051",
+          "requirement": "اعتماد NATIQ Default المستوحى من الصور المرفقة",
+          "default": "مفعّل",
+          "task": "P01-T011",
+          "component": "HeliBoard Themes",
+          "verification_types": "I",
+          "acceptance": "تثبيت جديد يعرض تصميم ناطق المعتمد مع تخطيطات HeliBoard",
+          "merge": null,
+          "canonical_id": "THEME-048"
+        },
+        {
+          "approval_id": "THEME-APP-052",
+          "requirement": "المحافظة على تخطيطات HeliBoard الأصلية",
+          "default": "مفعّل",
+          "task": "P01-T011",
+          "component": "HeliBoard Layout",
+          "verification_types": "I",
+          "acceptance": "تطابق قائمة التخطيطات واللغات الأصلية",
+          "merge": "UI-001",
+          "canonical_id": "UI-001"
+        },
+        {
+          "approval_id": "THEME-APP-053",
+          "requirement": "التبديل التلقائي بين المظهر الفاتح والداكن",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeSettings",
+          "verification_types": "I",
+          "acceptance": "تبديل مظهر النظام يغير الثيم التكيفي",
+          "merge": "UI-002",
+          "canonical_id": "UI-002"
+        },
+        {
+          "approval_id": "THEME-APP-054",
+          "requirement": "إظهار حالة الاستماع أثناء الإملاء",
+          "default": "مفعّل",
+          "task": "P02-T021",
+          "component": "VoiceUI / PrivacyGate",
+          "verification_types": "I",
+          "acceptance": "مؤشر واضح أثناء الاستماع ويختفي بعد الإيقاف",
+          "merge": "SEC-009",
+          "canonical_id": "SEC-009"
+        },
+        {
+          "approval_id": "THEME-APP-055",
+          "requirement": "طي لوحة المفاتيح أثناء الكتابة الصوتية",
+          "default": "مفعّل",
+          "task": "P02-T022",
+          "component": "VoiceUI",
+          "verification_types": "I",
+          "acceptance": "طي صفوف المفاتيح مع بقاء تحكم ظاهر وجلسة مصرح بها",
+          "merge": null,
+          "canonical_id": "THEME-049"
+        },
+        {
+          "approval_id": "THEME-APP-056",
+          "requirement": "إظهار شريط تحكم صوتي مصغر بعد الطي",
+          "default": "مفعّل",
+          "task": "P02-T022",
+          "component": "VoiceUI",
+          "verification_types": "I",
+          "acceptance": "ظهور الميكروفون والإنهاء والحذف واللغة وإظهار اللوحة",
+          "merge": null,
+          "canonical_id": "THEME-050"
+        },
+        {
+          "approval_id": "THEME-APP-057",
+          "requirement": "دعم الشريط الصوتي العمودي على جانب الشاشة ضمن حدود Android",
+          "default": "مفعّل",
+          "task": "P02-T022",
+          "component": "VoiceUI",
+          "verification_types": "I",
+          "acceptance": "شريط جانبي داخل المساحة المصرح بها أو بديل مصغر ظاهر عند قيود النظام",
+          "merge": null,
+          "canonical_id": "THEME-051"
+        },
+        {
+          "approval_id": "THEME-APP-058",
+          "requirement": "تخصيص موقع شريط التحكم الصوتي",
+          "default": "مفعّل",
+          "task": "P02-T022",
+          "component": "VoiceUI",
+          "verification_types": "I",
+          "acceptance": "تبديل الموضع وحفظه دون حجب المحتوى خارج الصلاحية",
+          "merge": null,
+          "canonical_id": "THEME-052"
+        },
+        {
+          "approval_id": "THEME-APP-059",
+          "requirement": "إيقاف واستئناف الإملاء من الشريط المصغر",
+          "default": "مفعّل",
+          "task": "P02-T022",
+          "component": "VoiceSession",
+          "verification_types": "I",
+          "acceptance": "لا التقاط أثناء الإيقاف المؤقت ولا تكرار بعد الاستئناف",
+          "merge": null,
+          "canonical_id": "THEME-053"
+        },
+        {
+          "approval_id": "THEME-APP-060",
+          "requirement": "حذف آخر جزء من النص من الشريط المصغر",
+          "default": "مفعّل",
+          "task": "P02-T022",
+          "component": "EditorBridge",
+          "verification_types": "I",
+          "acceptance": "حذف الجزء الأخير في الحقل نفسه دون التأثير في نص آخر",
+          "merge": null,
+          "canonical_id": "THEME-054"
+        },
+        {
+          "approval_id": "THEME-APP-061",
+          "requirement": "التبديل بين لغات الإملاء من الشريط المصغر",
+          "default": "مفعّل",
+          "task": "P02-T022",
+          "component": "VoiceSession",
+          "verification_types": "I",
+          "acceptance": "تبديل اللغة دون فقد النص",
+          "merge": null,
+          "canonical_id": "THEME-055"
+        },
+        {
+          "approval_id": "THEME-APP-062",
+          "requirement": "إعادة إظهار لوحة المفاتيح بضغطة واحدة",
+          "default": "مفعّل",
+          "task": "P02-T022",
+          "component": "VoiceUI",
+          "verification_types": "I",
+          "acceptance": "عودة الصفوف السابقة بنقرة دون تغيير الحقل",
+          "merge": null,
+          "canonical_id": "THEME-056"
+        },
+        {
+          "approval_id": "THEME-APP-063",
+          "requirement": "استمرار جلسة الإملاء المصرح بها عند الطي",
+          "default": "مفعّل",
+          "task": "P02-T022",
+          "component": "VoiceSession / PrivacyGate",
+          "verification_types": "I",
+          "acceptance": "استمرار الجلسة داخل IME المرئي والتوقف عند فقد الحقل أو القفل أو الإذن",
+          "merge": null,
+          "canonical_id": "THEME-057"
+        },
+        {
+          "approval_id": "THEME-APP-064",
+          "requirement": "عدم فقدان النص أثناء التنقل بين الأوضاع",
+          "default": "مفعّل",
+          "task": "P02-T022",
+          "component": "EditorBridge",
+          "verification_types": "I",
+          "acceptance": "تكرار الطي والإظهار دون حذف أو تكرار النص",
+          "merge": null,
+          "canonical_id": "THEME-058"
+        },
+        {
+          "approval_id": "THEME-APP-065",
+          "requirement": "تطبيق الثيم على واجهتي الصوت الكاملة والمصغرة",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer / VoiceUI",
+          "verification_types": "I",
+          "acceptance": "تطابق المظهر في الوضعين مع وضوح التحكم",
+          "merge": null,
+          "canonical_id": "THEME-059"
+        },
+        {
+          "approval_id": "THEME-APP-066",
+          "requirement": "ضغط الصور والخلفيات",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemePackage",
+          "verification_types": "I",
+          "acceptance": "قياس انخفاض حجم الأصول مع جودة ومقروئية مناسبة",
+          "merge": null,
+          "canonical_id": "THEME-060"
+        },
+        {
+          "approval_id": "THEME-APP-067",
+          "requirement": "فصل مكتبة الثيمات الكبيرة عن APK",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeCatalog",
+          "verification_types": "I",
+          "acceptance": "12 حزمة ثابتة مدمجة والبقية منفصلة قابلة للتنزيل",
+          "merge": null,
+          "canonical_id": "THEME-061"
+        },
+        {
+          "approval_id": "THEME-APP-068",
+          "requirement": "تحميل موارد الثيم المستخدم فقط",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer / ResourceGovernor",
+          "verification_types": "I",
+          "acceptance": "عدم تحميل المكتبة كاملة في RAM وتحميل المعاينات عند الطلب",
+          "merge": null,
+          "canonical_id": "THEME-062"
+        },
+        {
+          "approval_id": "THEME-APP-069",
+          "requirement": "إيقاف الحركة عند إخفاء لوحة المفاتيح",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer",
+          "verification_types": "I",
+          "acceptance": "توقف الإطارات والموقتات عند إخفاء IME",
+          "merge": null,
+          "canonical_id": "THEME-063"
+        },
+        {
+          "approval_id": "THEME-APP-070",
+          "requirement": "إيقاف المؤثرات عند انخفاض البطارية",
+          "default": "مفعّل",
+          "task": "P05-T053",
+          "component": "ResourceGovernor",
+          "verification_types": "I+P",
+          "acceptance": "محاكاة بطارية منخفضة توقف المؤثرات مع استمرار الكتابة",
+          "merge": null,
+          "canonical_id": "THEME-064"
+        },
+        {
+          "approval_id": "THEME-APP-071",
+          "requirement": "إيقاف المؤثرات في وضع توفير الطاقة",
+          "default": "مفعّل",
+          "task": "P05-T053",
+          "component": "ResourceGovernor",
+          "verification_types": "I+P",
+          "acceptance": "بديل ثابت عند تفعيل توفير الطاقة",
+          "merge": null,
+          "canonical_id": "THEME-065"
+        },
+        {
+          "approval_id": "THEME-APP-072",
+          "requirement": "التكيف مع ارتفاع حرارة الهاتف",
+          "default": "مفعّل",
+          "task": "P05-T053",
+          "component": "ResourceGovernor",
+          "verification_types": "I+P",
+          "acceptance": "تخفيض الحركة أو إيقافها عند حرارة مرتفعة",
+          "merge": null,
+          "canonical_id": "THEME-066"
+        },
+        {
+          "approval_id": "THEME-APP-073",
+          "requirement": "تقليل معدل الإطارات على الأجهزة الضعيفة",
+          "default": "مفعّل",
+          "task": "P05-T053",
+          "component": "ResourceGovernor",
+          "verification_types": "I+P",
+          "acceptance": "خفض FPS أو بديل ثابت دون تراجع زمن الاستجابة",
+          "merge": null,
+          "canonical_id": "THEME-067"
+        },
+        {
+          "approval_id": "THEME-APP-074",
+          "requirement": "تحرير ذاكرة الثيمات غير المستخدمة",
+          "default": "مفعّل",
+          "task": "P05-T053",
+          "component": "ResourceGovernor",
+          "verification_types": "I+P",
+          "acceptance": "تحرير الأصول القديمة بعد تبديل الثيمات دون نمو غير محدود",
+          "merge": null,
+          "canonical_id": "THEME-068"
+        },
+        {
+          "approval_id": "THEME-APP-075",
+          "requirement": "ضمان وضوح الحروف فوق الخلفيات",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeRenderer",
+          "verification_types": "I",
+          "acceptance": "اختبار خلفيات ساطعة وداكنة مع طبقة تباين آمنة",
+          "merge": null,
+          "canonical_id": "THEME-069"
+        },
+        {
+          "approval_id": "THEME-APP-076",
+          "requirement": "التحقق من سلامة ملفات الثيمات",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemePackage",
+          "verification_types": "I",
+          "acceptance": "رفض checksum خاطئ أو ملف تالف أو مسار استخراج غير آمن",
+          "merge": null,
+          "canonical_id": "THEME-070"
+        },
+        {
+          "approval_id": "THEME-APP-077",
+          "requirement": "التحقق من تراخيص الصور والرسومات والخطوط",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeCatalog",
+          "verification_types": "I",
+          "acceptance": "سجل مصدر وترخيص لكل أصل ورفض غير المرخص",
+          "merge": null,
+          "canonical_id": "THEME-071"
+        },
+        {
+          "approval_id": "THEME-APP-078",
+          "requirement": "منع تنفيذ الأكواد البرمجية داخل ملفات الثيمات",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemePackage",
+          "verification_types": "I",
+          "acceptance": "رفض ملفات التنفيذ والسكربتات والمخططات غير المسموحة",
+          "merge": null,
+          "canonical_id": "THEME-072"
+        },
+        {
+          "approval_id": "THEME-APP-079",
+          "requirement": "عدم تضمين إعلانات أو اشتراكات",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "ThemeCatalog / PrivacyGate",
+          "verification_types": "I",
+          "acceptance": "لا إعلانات أو اشتراك أو دفع إلزامي في المكتبة",
+          "merge": null,
+          "canonical_id": "THEME-073"
+        },
+        {
+          "approval_id": "THEME-APP-080",
+          "requirement": "عدم تغيير ترتيب المفاتيح ووظائفها عند تبديل الثيم",
+          "default": "مفعّل",
+          "task": "P04-T042",
+          "component": "HeliBoard Layout / ThemeRenderer",
+          "verification_types": "I",
+          "acceptance": "مطابقة خريطة المفاتيح ومناطق اللمس والوظائف قبل وبعد",
+          "merge": null,
+          "canonical_id": "THEME-074"
+        }
+      ]
+    },
+    "suggestions": {
+      "revisions": [
+        {
+          "id": "UI-010",
+          "previous": {
+            "id": "UI-010",
+            "requirement": "شريط اقتراحات يعرض 10 كلمات",
+            "default": "مفعّل",
+            "task": "P03-T034",
+            "verification_types": "I+D",
+            "acceptance": "في سياق يوفر 10 مرشحات يعرض 10 افتراضيًا (تمرير/صفوف) دون قص أو تكرار.",
+            "component": "Suggestions / Toolbar",
+            "architecture_scope": "أرقام واقتراحات"
+          },
+          "current": {
+            "id": "UI-010",
+            "requirement": "شريط اقتراحات واحد صغير قابل للسحب أفقيًا يعرض أكبر عدد متاح من الاقتراحات دون ازدحام",
+            "default": "مفعّل",
+            "task": "P03-T034",
+            "verification_types": "U+I+P",
+            "acceptance": "مع مصدر يتيح 50 اقتراحًا فريدًا صالحًا تظهر في صف واحد قابل للتمرير ويصل المستخدم للأول والأخير؛ اختبار RTL/LTR واختيار أي كلمة دون فقد الحقل أو تجمد؛ لا اختلاق أو تكرار لبلوغ العدد؛ احترام زمن عرض الاقتراحات الأصلي.",
+            "component": "Suggestions / Toolbar",
+            "architecture_scope": "Single-row horizontal suggestion strip"
+          },
+          "reason": "Owner approved single compact horizontal scroll strip."
+        },
+        {
+          "id": "UI-011",
+          "previous": {
+            "id": "UI-011",
+            "requirement": "تخصيص عدد الاقتراحات من 3 إلى 10",
+            "default": "مفعّل",
+            "task": "P03-T034",
+            "verification_types": "I",
+            "acceptance": "اختبر 3 و5 و10؛ عدد المرشحات المعروضة يطابق الإعداد عند توفرها.",
+            "component": "Suggestions / Toolbar",
+            "architecture_scope": "أرقام واقتراحات"
+          },
+          "current": {
+            "id": "UI-011",
+            "requirement": "تخصيص عدد الاقتراحات مع دعم 10 و20 و50 ووضع تلقائي لأكبر عدد متاح، مع الإبقاء على القيم 3–9",
+            "default": "مفعّل",
+            "task": "P03-T034",
+            "verification_types": "U+I+P",
+            "acceptance": "اختبر 3–10 و20 و50 وAUTO؛ يطبق الحد المختار على النتائج الفعلية، AUTO يحدد ميزانية تكيفية لا تقل عن 50 حين توفر المحرك والموارد ذلك، ولا توجد حشوة أو تكرارات؛ حفظ الاختيار، تحميل كسول، ترتيب حسب الصلة، وعدم تعطيل الخصوصية.",
+            "component": "Suggestions / Toolbar",
+            "architecture_scope": "Adaptive candidate limits"
+          },
+          "reason": "Owner expanded suggestion capacity."
+        }
+      ],
+      "default": "AUTO",
+      "options": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        20,
+        50,
+        "AUTO"
+      ]
+    },
+    "clipboard": {
+      "id": "CLIP-026",
+      "reference_appearance": "pending reference image",
+      "default": "مفعّل"
+    },
+    "rules": "- 500 ثيم مجاني فريد: 350 ثابتًا و150 متحركًا. 30 تصنيفًا أساسيًا؛ لا يشترط توزيع متساوٍ، ولا تحسب الصورة الثابتة البديلة للثيم المتحرك كثيم إضافي. كل ثيم بمعرف فريد وتصنيف رئيسي ووسوم اختيارية.\n- تنفيذ مقترح مبسط: 12 ثيمًا ثابتًا مدمجًا ضمن الـ350، و488 قابلة للتنزيل (338 ثابتًا و150 متحركًا). لا تنزيل جماعي تلقائي ولا اشتراك أو إعلانات أو خادم مدفوع.\n- NATIQ Default يحل محل HeliBoard كقيمة مظهر افتراضية فقط؛ تبقى التخطيطات الأصلية وصف الأرقام. المظهر المستوحى من المرجع: أزرار منفصلة مستديرة، خلفية داكنة رمادية/بنفسجية هادئة، خط عربي واضح، ميكروفون يسار وشريط علوي وقائمة يمين، ودعم فاتح/داكن. لا نسخ لأصول تطبيق آخر.\n- أثناء الصوت: حالة جار الاستماع، طي الصفوف، شريط مصغر بميكروفون وإيقاف مؤقت/استئناف وإنهاء وحذف ولغة وإعادة إظهار اللوحة. شريط عمودي جانبي ضمن نافذة IME وحدود Android، مع بديل مصغر ظاهر إذا تعذر. لا overlay/Accessibility لمجرد محاكاة المرجع. توقف عند فقد اتصال الإدخال/القفل/الإذن/إخفاء IME، لا تسجيل خفي.\n- Theme مظهر فقط، Layout ترتيب ووظائف، VoiceUI حالة جلسة. لا تغيير تخطيط عند تغيير الثيم. لا إضافة لتوسعة القوالب النصية المقترحة سابقًا.\n- شريط اقتراحات واحد فقط صغير قابل للسحب عرضيًا في الاتجاهين المناسبين RTL/LTR، لا صفوف إضافية. الخيارات 3–10 و20 و50 وAUTO؛ AUTO افتراضي (قرار تنفيذي)، يعرض أكبر مجموعة فعلية متاحة وفق قدرة المحرك والموارد مع هدف 50 فأكثر حين تتوفر النتائج، لا أعداد وهمية أو تكرار. يبقى P95 المستهدف أقل من 100ms للعرض الأولي، تحميل بقية النتائج كسول، عدم إعاقة الكتابة. لا حد ثابت مصطنع على AUTO، مع ميزانية تشغيل آمنة.\n- الحافظة: زر وصول مباشر يفتح لوحة داخل IME مع العودة للوحة واللصق والتثبيت والبحث والمجلدات والحماية الأصلية. مرجع الصورة الأخيرة غير متاح للفحص؛ لا ادعاء مطابقة شكلها ولا حذف أي وظيفة. اضبط التفاصيل البصرية عند توفير المرجع دون إيقاف بقية المهام.\n- الأصول أصلية أو مرخصة لإعادة التوزيع؛ لا استخدام شخصيات/شعارات/وجوه محمية دون حقوق مناسبة. التصنيفات لا تعني وجود حق في نسخ علامة/لعبة/فيلم. لا تتبع لقياس الشائع؛ قوائم تحريرية معلنة.\n- لا يبدأ تنزيل أو حركة أو ميكروفون دون اختيار المستخدم وسياق مصرح. الضوابط الأمنية والأداء الأصلية مستمرة. لا بدء لأي تطوير ميزات قبل قبول P00."
+  },
+  "reference_layout": "Consolidated in the original stable paths; revision 1.1. No separate delta documents."
 }

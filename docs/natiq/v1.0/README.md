@@ -1,18 +1,14 @@
-> **Historical baseline:** V1.0 is retained; use the [active V1.1 reference](../v1.1/README.md) for current scope, defaults and acceptance. Live status may still cite V1.0 during P00.
+# NATIQ — consolidated engineering reference (revision 1.1)
 
-# NATIQ engineering references — V1.0
+327 unique requirements, 26 tasks, 8 phases; app target V1.0.0. All owner-approved changes have been integrated into the original five documents and unified JSON. Original filenames remain stable; revision 1.1 is current. Older versions remain in Git history, not as independent active documents.
 
-Canonical planning baseline: 252 requirements, 26 tasks, 8 phases (P00–P07); target V1.0.0.
+- [NATIQ_MASTER_SPECIFICATION — current revision.txt](NATIQ_MASTER_SPECIFICATION_V1.0.txt)
+- [NATIQ_ARCHITECTURE — current revision.txt](NATIQ_ARCHITECTURE_V1.0.txt)
+- [NATIQ_DEVELOPMENT_ROADMAP — current revision.txt](NATIQ_DEVELOPMENT_ROADMAP_V1.0.txt)
+- [NATIQ_ACCEPTANCE_CRITERIA — current revision.txt](NATIQ_ACCEPTANCE_CRITERIA_V1.0.txt)
+- [NATIQ_MASTER_PROMPT — current revision.md](NATIQ_MASTER_PROMPT_V1.0.md)
+- [Unified requirements JSON](NATIQ_REQUIREMENTS_V1.0.json)
+- [Agent instructions](../../../AGENTS.md)
+- [Live checkpoint](../../PROJECT_STATUS.md)
 
-| Reference | Repository file |
-|---|---|
-| Master specification | [Full extracted text](NATIQ_MASTER_SPECIFICATION_V1.0.txt) |
-| Architecture | [Full extracted text](NATIQ_ARCHITECTURE_V1.0.txt) |
-| Development roadmap | [Full extracted text](NATIQ_DEVELOPMENT_ROADMAP_V1.0.txt) |
-| Acceptance criteria | [Full extracted text](NATIQ_ACCEPTANCE_CRITERIA_V1.0.txt) |
-| Master prompt | [Markdown](NATIQ_MASTER_PROMPT_V1.0.md) |
-| Structured requirements | [JSON](NATIQ_REQUIREMENTS_V1.0.json) |
-
-The four text files contain all source PDF pages as extracted text (21, 16, 13, 31 pages respectively). PDF typography, diagrams and table layout are not guaranteed in extraction. JSON preserves the structured requirement details; use it for task/requirement/acceptance lookup. The original PDF and Word files remain outside Git pending binary transfer. The public master prompt intentionally omits a private ChatGPT Library link/ID; no engineering requirement is removed. Do not treat old checkpoint notes in references as live status.
-
-Start from [AGENTS.md](../../../AGENTS.md) and [PROJECT_STATUS.md](../../PROJECT_STATUS.md). Use these references without rewriting or duplicating the approved plan. Proposed changes to requirements or default values require explicit owner approval and versioned updates.
+Read main and live PR/CI. P00 gate unchanged; scope includes 500 themes (350 static, 150 animated), 30 categories, compact voice UI, single scrollable suggestion strip and direct clipboard. No feature implementation is claimed by this documentation update.
