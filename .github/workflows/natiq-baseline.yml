@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/natiq-baseline.yml']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/natiq-baseline.yml']
 permissions:
   contents: read
 jobs:
@@ -22,15 +25,46 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Install pinned Android SDK components
-        run: sdkmanager "platforms;android-37" "ndk;28.0.13004108"
+      - name: Set up Android SDK Command-line Tools
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      - name: Install and verify pinned Android SDK components
+        shell: bash
+        run: |
+          sdkmanager_bin="$(command -v sdkmanager)"
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK root not configured}}"
+          mkdir -p natiq-baseline
+          {
+            printf 'Commit: %s\nSDK Manager: %s\n' "$GITHUB_SHA" "$sdkmanager_bin"
+            "$sdkmanager_bin" --sdk_root="$sdk_root" --version
+            "$sdkmanager_bin" --sdk_root="$sdk_root" --install "platforms;android-37" "ndk;28.0.13004108"
+            test -s "$sdk_root/platforms/android-37/android.jar"
+            grep -E '^Pkg\.Revision[[:space:]]*=[[:space:]]*28\.0\.13004108[[:space:]]*$' \
+              "$sdk_root/ndk/28.0.13004108/source.properties"
+          } 2>&1 | tee natiq-baseline/android-sdk.txt
       - name: Build debug APK and run unit tests
         run: ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest
+      - name: Verify debug APK signature and record digest
+        shell: bash
+        run: |
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK root not configured}}"
+          signer="$(find "$sdk_root/build-tools" -name apksigner -type f -executable | sort -V | tail -n 1)"
+          test -x "$signer"
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/debug/*.apk)
+          (( ${#apks[@]} > 0 ))
+          {
+            for apk in "${apks[@]}"; do
+              "$signer" verify --verbose --print-certs "$apk"
+              stat -c '%s bytes: %n' "$apk"
+              sha256sum "$apk"
+            done
+          } 2>&1 | tee natiq-baseline/apk-verification.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: natiq-baseline-evidence
           path: |
+            natiq-baseline/
             app/build/outputs/apk/debug/*.apk
             app/build/test-results/testDebugUnitTest/
             app/build/reports/tests/testDebugUnitTest/
