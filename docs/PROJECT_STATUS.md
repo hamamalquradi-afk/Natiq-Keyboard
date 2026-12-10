@@ -13,3 +13,9 @@ Updated: 2026-12-10. Policy: NATIQ SIMPLE FIRST. Target V1.0.0.
 
 ## Earlier preparation
 The original preparation checkpoint recorded verified HeliBoard v4.2 sources, pinned whisper.cpp/GGML sources, model verification scripts and a local Gradle network failure. That historic state is superseded by the remote refs and CI result above.
+
+## Follow-up on the 181-test baseline
+
+[Run 48612708563](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48612708563): APK assembly and debug signer verification passed. Test XML independently counted 178 passed, 3 failed, 0 skipped. The layout and dictionary checks now pass. The README check identified the same stale Layout Maker URL in `HeliBoard-README.md`; it now points to the verified upstream discussion. `getFullEmojiAtEnd` now checks for a trailing skin-tone modifier on a malformed emoji pair only after normal emoji validation; existing test assertions were not changed. These two corrections require retest. The previously documented Korean midword insertion defect still fails. This is a corrected development branch, not an unchanged stock baseline or accepted production release.
+
+[Diagnostic artifact](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48612708563/artifacts/16436403902): 27,240,499-byte debug APK; SHA-256 `500fa23d13005bdb0d8b0307d2b58201a23d8975a993b0deeb85610bd8b55a21`; debug certificate SHA-256 `cea90d15928cb4b9c4bc0caf284d59e9cef21f7a3c811680ddac0a2d73554c03`. P00 still unaccepted; device/emulator input evidence pending.

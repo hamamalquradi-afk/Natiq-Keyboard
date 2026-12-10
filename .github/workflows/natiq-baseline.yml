@@ -17,9 +17,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Verify upstream app and untouched tests
+      - name: Verify upstream scope outside the documented P00 corrections
         run: |
-          git diff --exit-code 0c60dffb03a4e2e7a37cb82210f5299f93c03979 HEAD -- app gradle gradlew gradlew.bat settings.gradle gradle.properties build.gradle.kts ':(exclude)app/src/test/java/helium314/keyboard/XLinkTest.kt'
+          git diff --exit-code 0c60dffb03a4e2e7a37cb82210f5299f93c03979 HEAD -- app gradle gradlew gradlew.bat settings.gradle gradle.properties build.gradle.kts ':(exclude)app/src/test/java/helium314/keyboard/XLinkTest.kt' ':(exclude)app/src/main/java/helium314/keyboard/latin/common/StringUtils.kt'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
