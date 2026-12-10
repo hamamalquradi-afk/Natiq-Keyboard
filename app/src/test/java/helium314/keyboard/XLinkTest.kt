@@ -13,6 +13,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class XLinkTest { // Without the X, SubtypeTests fail with ClassCastException. WTF?
@@ -21,25 +22,45 @@ class XLinkTest { // Without the X, SubtypeTests fail with ClassCastException. W
         val context = ApplicationProvider.getApplicationContext<App>()
         val urls = mutableSetOf<String>()
         context.assets.open("dictionaries_in_dict_repo.txt").reader().readLines().forEach { line ->
-            getKnownDictionariesForLocale(line.split(",")[1].constructLocale(), context).forEach {
+            if (line.isBlank()) return@forEach
+            val localeId = if (line.startsWith("cldr,")) line.substringAfter(",")
+                else line.substringAfter("_", "").substringBefore("__")
+            assertTrue(localeId.isNotBlank(), "Dictionary entry missing a locale: $line")
+            getKnownDictionariesForLocale(localeId.constructLocale(), context).forEach {
                 urls.add(it.second)
             }
         }
-        // can't check everything at once, this will trigger some rate limit
-        val typeToCheck = listOf("/dictionaries_experimental/", "/emoji_cldr_signal_dictionaries/", "/dictionaries/").random()
+        // Keep the upstream per-family link check; do not accidentally choose a missing family.
+        val configuredFamilies = listOf("/dictionaries_experimental/", "/emoji_cldr_signal_dictionaries/", "/dictionaries/")
+        val presentFamilies = configuredFamilies.filter { family -> urls.any { it.contains(family) } }
+        assertTrue(presentFamilies.isNotEmpty(), "The dictionary catalog did not resolve to any URLs")
+        val typeToCheck = presentFamilies.random()
         urls.forEach {
             if (it.contains(typeToCheck))
             checkLink(it)
         }
     }
 
+    @Test fun dictionaryCatalogResolvesBuiltInCatalogFormats() {
+        val context = ApplicationProvider.getApplicationContext<App>()
+        val arabic = getKnownDictionariesForLocale("ar".constructLocale(), context).map { it.second }
+        val turkish = getKnownDictionariesForLocale("tr".constructLocale(), context).map { it.second }
+        assertTrue(arabic.any { it.endsWith("/emoji_ar.dict") })
+        assertTrue(turkish.any { it.endsWith("/main_tr.dict") })
+        assertTrue(turkish.any { it.endsWith("/main_tr__legacy.dict") })
+    }
+
     @Test fun readmeLinks() {
         val file = File("../README.md")
-        val linkRegex = "(?:https?:\\/\\/.)?(?:www\\.)?[-a-zA-Z0-9@%._\\+~#=]{2,256}\\.[a-z]{2,6}\\b(?:[-a-zA-Z0-9@:%_\\+.~#?&\\/\\/=]*)".toRegex()
-        val links = linkRegex.findAll(file.readText())
-        links.forEach {
-            if (it.value.contains("heli", true))
-                checkLink(it.value.trim('.'))
+        // Parse Markdown destinations, not filename-like substrings of prose.
+        val links = Regex("""\[[^\]]+]\(([^\s)]+)\)""").findAll(file.readText()).map { it.groupValues[1] }
+        for (link in links) {
+            when {
+                link.startsWith("https://") || link.startsWith("http://") -> checkLink(link)
+                link.startsWith("#") -> Unit
+                else -> assertTrue(File(file.parentFile, link.substringBefore('#')).exists(),
+                    "Missing local README link: $link")
+            }
         }
     }
 
