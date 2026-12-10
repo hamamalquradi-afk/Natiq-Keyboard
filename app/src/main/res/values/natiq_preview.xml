@@ -28,4 +28,14 @@
     <string name="natiq_layout_programming">Programming</string>
     <string name="natiq_layout_math">Math and science</string>
     <string name="natiq_layout_forward_delete">Forward delete</string>
+    <string name="natiq_clipboard_manage">Manage saved clipboard text</string>
+    <string name="natiq_clipboard_manage_description">Search or edit text kept in clipboard history.</string>
+    <string name="natiq_clipboard_search">Search saved text</string>
+    <string name="natiq_clipboard_no_results">No matching saved text.</string>
+    <string name="natiq_clipboard_edit">Edit saved text</string>
+    <string name="natiq_clipboard_save">Save</string>
+    <string name="natiq_clipboard_duplicate">That text is already saved. Neither entry changed.</string>
+    <string name="natiq_clipboard_stale">This entry changed or was removed. Open it again.</string>
+    <string name="natiq_clipboard_unavailable">Clipboard history is unavailable.</string>
+    <string name="natiq_clipboard_empty">Enter some text.</string>
 </resources>

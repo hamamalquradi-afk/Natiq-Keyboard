@@ -21,10 +21,13 @@ class ClipboardHistoryEntry(
     val id: Long,
     var timeStamp: Long,
     var isPinned: Boolean,
-    val text: String?,
+    text: String?,
     val filename: String?,
     val mimeTypes: List<String>?
 ) : Comparable<ClipboardHistoryEntry> {
+    var text: String? = text
+        internal set
+
     // for display order
     override fun compareTo(other: ClipboardHistoryEntry): Int {
         val result = other.isPinned.compareTo(isPinned)

@@ -155,6 +155,35 @@ class ClipboardDao private constructor(private val db: Database) {
 
     fun getAll(): List<ClipboardHistoryEntry> = cache
 
+    // Never expose the backing collection to search/filter work.
+    internal fun textHistorySnapshot(): List<ClipboardTextRow> = synchronized(this) {
+        cache.mapNotNull { entry ->
+            val text = entry.text ?: return@mapNotNull null
+            if (entry.filename != null) null else ClipboardTextRow(entry, text)
+        }
+    }
+
+    internal fun editText(row: ClipboardTextRow, newText: String): ClipboardTextEdit = synchronized(this) {
+        if (newText.isBlank()) return@synchronized ClipboardTextEdit.EMPTY
+        val entry = cache.firstOrNull { it === row.entry }
+        if (entry == null || entry.filename != null || entry.text != row.text)
+            return@synchronized ClipboardTextEdit.STALE
+        if (newText == row.text) return@synchronized ClipboardTextEdit.SAVED
+        if (cache.any { it !== entry && it.filename == null && it.text == newText })
+            return@synchronized ClipboardTextEdit.DUPLICATE
+        val values = ContentValues(1).apply { put(COLUMN_TEXT, newText) }
+        val changed = try {
+            db.writableDatabase.update(TABLE, values, "$COLUMN_ID = ? AND $COLUMN_TEXT = ?",
+                arrayOf(entry.id.toString(), row.text))
+        } catch (_: android.database.sqlite.SQLiteException) {
+            return@synchronized ClipboardTextEdit.UNAVAILABLE
+        }
+        if (changed != 1) return@synchronized ClipboardTextEdit.STALE
+        entry.text = newText
+        listener?.onClipsReset()
+        ClipboardTextEdit.SAVED
+    }
+
     fun count() = cache.size
 
     fun sort() = cache.sort()

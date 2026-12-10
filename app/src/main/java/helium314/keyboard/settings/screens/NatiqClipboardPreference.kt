@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.settings.screens
+
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
+import androidx.core.widget.doAfterTextChanged
+import helium314.keyboard.latin.R
+import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.database.ClipboardTextEdit
+import helium314.keyboard.latin.database.ClipboardTextRow
+import helium314.keyboard.latin.database.filterClipboardText
+import helium314.keyboard.settings.Setting
+import helium314.keyboard.settings.preferences.Preference
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+internal const val NATIQ_MANAGE_CLIPBOARD = "natiq_manage_saved_clipboard"
+
+@Composable
+internal fun NatiqClipboardPreference(setting: Setting) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    Preference(setting.title, onClick = { open = true }, description = setting.description)
+    if (open) {
+        val dao = remember { ClipboardDao.getInstance(context.applicationContext) }
+        if (dao == null) {
+            AlertDialog(
+                onDismissRequest = { open = false },
+                text = { Text(stringResource(R.string.natiq_clipboard_unavailable)) },
+                confirmButton = {
+                    TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.ok)) }
+                },
+            )
+        } else {
+            ManageClipboardDialog(dao) { open = false }
+        }
+    }
+}
+
+@Composable
+private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
+    val secureWindow = remember { DialogProperties(securePolicy = SecureFlagPolicy.SecureOn) }
+    var rows by remember(dao) { mutableStateOf(dao.textHistorySnapshot()) }
+    var query by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf<ClipboardTextRow?>(null) }
+    val selected = editing
+    if (selected != null) {
+        var draft by remember(selected) { mutableStateOf(selected.text) }
+        var error by remember(selected) { mutableStateOf<ClipboardTextEdit?>(null) }
+        AlertDialog(
+            properties = secureWindow,
+            onDismissRequest = {
+                rows = dao.textHistorySnapshot()
+                editing = null
+            },
+            title = { Text(stringResource(R.string.natiq_clipboard_edit)) },
+            text = {
+                Column {
+                    PrivateClipboardField(selected.text, stringResource(R.string.natiq_clipboard_edit), true) {
+                        draft = it
+                        error = null
+                    }
+                    val message = when (error) {
+                        ClipboardTextEdit.EMPTY -> R.string.natiq_clipboard_empty
+                        ClipboardTextEdit.DUPLICATE -> R.string.natiq_clipboard_duplicate
+                        ClipboardTextEdit.STALE -> R.string.natiq_clipboard_stale
+                        ClipboardTextEdit.UNAVAILABLE -> R.string.natiq_clipboard_unavailable
+                        else -> null
+                    }
+                    if (message != null) Text(stringResource(message))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val result = dao.editText(selected, draft)
+                    if (result == ClipboardTextEdit.SAVED) {
+                        rows = dao.textHistorySnapshot()
+                        editing = null
+                    } else {
+                        error = result
+                    }
+                }) { Text(stringResource(R.string.natiq_clipboard_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    rows = dao.textHistorySnapshot()
+                    editing = null
+                }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+    } else {
+        val matches by produceState(emptyList<ClipboardTextRow>(), rows, query) {
+            value = withContext(Dispatchers.Default) { filterClipboardText(rows, query) }
+        }
+        AlertDialog(
+            properties = secureWindow,
+            onDismissRequest = close,
+            title = { Text(stringResource(R.string.natiq_clipboard_manage)) },
+            text = {
+                Column {
+                    PrivateClipboardField(query, stringResource(R.string.natiq_clipboard_search), false) {
+                        query = it
+                    }
+                    if (matches.isEmpty()) Text(stringResource(R.string.natiq_clipboard_no_results))
+                    else LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                        items(matches) { row ->
+                            ListItem(
+                                modifier = Modifier.clickable { editing = row },
+                                headlineContent = {
+                                    Text(row.text.take(240), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = close) { Text(stringResource(android.R.string.ok)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun PrivateClipboardField(value: String, fieldLabel: String, multiline: Boolean, onChange: (String) -> Unit) {
+    AndroidView(modifier = Modifier.fillMaxWidth(), factory = { context ->
+        EditText(context).apply {
+            hint = fieldLabel
+            contentDescription = fieldLabel
+            isSaveEnabled = false
+            setSingleLine(!multiline)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
+                (if (multiline) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0)
+            imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            if (multiline) {
+                minLines = 2
+                maxLines = 6
+            }
+            setText(value)
+            doAfterTextChanged { onChange(it?.toString().orEmpty()) }
+        }
+    })
+}

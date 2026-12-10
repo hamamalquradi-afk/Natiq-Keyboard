@@ -8,6 +8,9 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.database.ClipboardTextEdit
+import helium314.keyboard.latin.database.Database
+import helium314.keyboard.latin.database.filterClipboardText
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -54,6 +57,55 @@ class NatiqClipboardTest {
         } finally {
             dao.clear()
             context.prefs().edit { remove(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME) }
+        }
+    }
+
+    @Test fun searchesArabicEnglishAndCanonicalUnicodeWithoutChangingText() {
+        val dao = assertNotNull(ClipboardDao.getInstance(RuntimeEnvironment.getApplication()))
+        dao.clear()
+        try {
+            val original = "Cafe\u0301 — موعد المدرسة"
+            dao.insertNewEntry(1, false, original, null, null, null)
+            dao.insertNewEntry(2, false, "other", null, null, null)
+            val rows = dao.textHistorySnapshot()
+            assertEquals(listOf(original), filterClipboardText(rows, " CAFÉ ").map { it.text })
+            assertEquals(listOf(original), filterClipboardText(rows, "المدرس").map { it.text })
+            assertTrue(filterClipboardText(rows, "unmatched").isEmpty())
+            assertEquals(2, filterClipboardText(rows, "").size)
+        } finally {
+            dao.clear()
+        }
+    }
+
+    @Test fun updatesOnlyTheSelectedTextAndPreservesMetadataAndLength() {
+        val app = RuntimeEnvironment.getApplication()
+        val dao = assertNotNull(ClipboardDao.getInstance(app))
+        dao.clear()
+        try {
+            dao.insertNewEntry(100, true, "original", null, null, null)
+            dao.insertNewEntry(70, false, "existing", null, null, null)
+            val row = dao.textHistorySnapshot().single { it.text == "original" }
+            assertEquals(ClipboardTextEdit.DUPLICATE, dao.editText(row, "existing"))
+            assertEquals(ClipboardTextEdit.EMPTY, dao.editText(row, "   "))
+            val full = " نص عربي مع Python \n" + "_".repeat(100_000) + "؛"
+            assertEquals(ClipboardTextEdit.SAVED, dao.editText(row, full))
+            assertEquals(ClipboardTextEdit.STALE, dao.editText(row, "reject stale draft"))
+            assertEquals("original", row.text, "Editor snapshot must not mutate")
+            val pasteValue = dao.get(row.entry.id)
+            assertEquals(full, pasteValue.text)
+            assertTrue(pasteValue.isPinned)
+            assertEquals(100L, pasteValue.timeStamp)
+            Database.getInstance(app).readableDatabase.rawQuery(
+                "SELECT TEXT, PINNED, TIMESTAMP FROM CLIPBOARD WHERE ID = ?",
+                arrayOf(row.entry.id.toString()),
+            ).use {
+                assertTrue(it.moveToFirst())
+                assertEquals(full, it.getString(0))
+                assertEquals(1, it.getInt(1))
+                assertEquals(100L, it.getLong(2))
+            }
+        } finally {
+            dao.clear()
         }
     }
 

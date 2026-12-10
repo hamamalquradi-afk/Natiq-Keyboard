@@ -28,4 +28,14 @@
     <string name="natiq_layout_programming">البرمجة</string>
     <string name="natiq_layout_math">الرياضيات والعلوم</string>
     <string name="natiq_layout_forward_delete">حذف للأمام</string>
+    <string name="natiq_clipboard_manage">إدارة نصوص الحافظة</string>
+    <string name="natiq_clipboard_manage_description">ابحث في النصوص المحفوظة في الحافظة أو عدّلها.</string>
+    <string name="natiq_clipboard_search">ابحث في النصوص المحفوظة</string>
+    <string name="natiq_clipboard_no_results">لا توجد نصوص محفوظة مطابقة.</string>
+    <string name="natiq_clipboard_edit">تعديل النص المحفوظ</string>
+    <string name="natiq_clipboard_save">حفظ</string>
+    <string name="natiq_clipboard_duplicate">هذا النص محفوظ بالفعل. لم يتغيّر أي عنصر.</string>
+    <string name="natiq_clipboard_stale">تغيّر هذا العنصر أو حُذف. افتحه من جديد.</string>
+    <string name="natiq_clipboard_unavailable">سجل الحافظة غير متاح.</string>
+    <string name="natiq_clipboard_empty">أدخل نصًا.</string>
 </resources>

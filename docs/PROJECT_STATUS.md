@@ -72,6 +72,15 @@
 - Exact focused local JVM XML: **147 passed, 0 failed, 0 errors, 0 skipped**. The inherited, stackless local DefaultDispatcher warning appeared; Gradle returned success. Independent GitHub validation is separate.
 - Next independent F2 task: clipboard search/edit/folder UI and scoped migration for encrypted storage/lock. Continue writing tools and validate host behavior. Translation provider and F1 personal-vocabulary encryption acceptance remain open.
 
+## F2 scheduled continuation — saved clipboard text search and editing
+
+- Prior [layouts CI 48673109866](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48673109866) succeeded; exact CI XML artifact 16468381726 contains 147 passes, zero failures, errors or skips.
+- CLIP-004/005 implementation: Preview Settings → Preferences → Clipboard history → Manage saved clipboard text. Search matches Arabic and English substrings and canonically equivalent Unicode without changing saved text. Only text clips are exposed for editing; files continue through the existing clipboard panel.
+- Search runs off the UI thread on an independent snapshot. Edits target the selected live row and original text, preserve its pin/timestamp, reject stale or duplicate edits, and commit to SQLite before refreshing the clipboard list. Tests use synthetic mixed Arabic/English text and a full 100,000-character payload. No text is sent to any service.
+- The settings dialog requests Android screenshot protection and no personalized learning, and does not preserve the draft in saved UI state. This is not clipboard encryption, biometric lock, UI/device acceptance, or provider acceptance. No APK assembled.
+- Local focused JVM XML: **149 passed, 0 failed, 0 skipped**, including the two new clipboard fixtures. This is not a physical-device clipboard UI test.
+- Next independent work: persistent clipboard folders with a non-destructive SQLite migration and assignment/filter UI, then clipboard protection. Keep F1 personal-vocabulary encryption and F2 authorized-provider proof outstanding; do not mark a release gate as accepted.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint
