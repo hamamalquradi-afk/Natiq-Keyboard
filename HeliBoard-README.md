@@ -103,7 +103,7 @@ See [Contribution Guidelines](CONTRIBUTING.md)
   * [For creating custom dictionaries](https://codeberg.org/Helium314/aosp-dictionaries#wordlist-information) (see also top of the linked readme)
 * Community
   * [Lemmy](https://lemmy.world/c/Heliboard)
-  * [Reddit](https://www.reddit.com/r/HeliBoard)
+  * Reddit community listed in the [upstream v4.2 README](https://github.com/HeliBorg/HeliBoard/blob/0c60dffb03a4e2e7a37cb82210f5299f93c03979/README.md#links)
   * GitHub [discussions](https://github.com/HeliBorg/HeliBoard/discussions)
 * Other
   * [Translations](https://translate.codeberg.org/projects/heliboard/)

@@ -172,11 +172,19 @@ class InputLogicTest {
     //  https://github.com/HeliBorg/HeliBoard/issues/214
     @Test fun insertLetterIntoWordHangulFails() {
         if (BuildConfig.BUILD_TYPE == "runTests") return
+        // The real switcher derives this from the selected layout. Its test shadow
+        // otherwise keeps the Latin default even after switching the IME to Korean.
+        currentScript = ScriptUtils.SCRIPT_HANGUL
         latinIME.switchToSubtype(SubtypeSettings.getResourceSubtypesForLocale("ko".constructLocale()).first())
         chainInput("ㅛㅎㄹㅎㅕㅛ")
         setCursorPosition(3)
-        input('ㄲ') // fails, as expected from the hangul issue when processing the event in onCodeInput
-        assertEquals("ㅛㅎㄹㄲ혀ㅛ", getWordAtCursor())
+        val beforeInsertion = text
+        input('ㄲ')
+        assertEquals(
+            "ㅛㅎㄹㄲ혀ㅛ",
+            getWordAtCursor(),
+            "script=$currentScript before=$beforeInsertion editor=$text cursor=$cursor composing=$composingText",
+        )
         assertEquals("ㅛㅎㄹㄲ혀ㅛ", getTextFromConnection())
         assertEquals("ㅛㅎㄹㄲ혀ㅛ", textBeforeCursor + textAfterCursor)
         assertEquals(4, getCursorPosition())
