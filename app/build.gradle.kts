@@ -166,9 +166,11 @@ dependencies {
 
 // Don't accidentally build a distributable Preview missing its offline assets.
 tasks.matching { it.name == "mergePreviewAssets" }.configureEach {
+    val dictionaries = listOf("main_ar.dict", "natiqlex_en.dict")
+        .map { layout.projectDirectory.file("src/preview/assets/dicts/$it").asFile }
+    inputs.files(dictionaries)
     doFirst {
-        val dictionaries = listOf("main_ar.dict", "natiqlex_en.dict")
-        check(dictionaries.all { project.file("src/preview/assets/dicts/$it").length() > 0 }) {
+        check(dictionaries.all { it.length() > 0 }) {
             "Prepare offline Preview dictionaries using tools/natiq-preview-dictionaries/prepare.py."
         }
     }
