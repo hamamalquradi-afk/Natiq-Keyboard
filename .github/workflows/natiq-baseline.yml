@@ -41,8 +41,8 @@ jobs:
             grep -E '^Pkg\.Revision[[:space:]]*=[[:space:]]*28\.0\.13004108[[:space:]]*$' \
               "$sdk_root/ndk/28.0.13004108/source.properties"
           } 2>&1 | tee natiq-baseline/android-sdk.txt
-      - name: Build debug APK and run unit tests
-        run: ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest
+      - name: Build debug APK with JDK 17
+        run: ./gradlew --no-daemon :app:assembleDebug
       - name: Verify debug APK signature and record digest
         shell: bash
         run: |
@@ -59,6 +59,13 @@ jobs:
               sha256sum "$apk"
             done
           } 2>&1 | tee natiq-baseline/apk-verification.txt
+      - name: Set up JDK 21 for Robolectric SDK 36 tests
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Run all original debug unit tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
       - uses: actions/upload-artifact@v4
         if: always()
         with:
