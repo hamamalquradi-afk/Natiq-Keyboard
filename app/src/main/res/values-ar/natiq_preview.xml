@@ -18,4 +18,7 @@
     <string name="natiq_candidates_setting">عدد الاقتراحات</string>
     <string name="natiq_candidates_shown">المتاح الآن: %1$d</string>
     <string name="natiq_personal_dictionary_write_failed">تعذّر تعديل القاموس الشخصي. حاول مرة أخرى بعد تفعيل ناطق.</string>
+    <string name="natiq_voice_feedback_haptic">اهتزاز الإملاء</string>
+    <string name="natiq_voice_feedback_sound">أصوات الإملاء</string>
+    <string name="natiq_voice_feedback_summary">عند جاهزية الميكروفون وعند إيقاف الإملاء يدويًا. تبقى إعادة الاتصال التلقائية صامتة.</string>
 </resources>

@@ -23,7 +23,10 @@ import helium314.keyboard.latin.utils.prefs
 import java.util.Locale
 
 /** Owns only the provisional region in the current editor; no speech data is persisted. */
-internal class NatiqVoice(private val ime: LatinIME) {
+internal class NatiqVoice @JvmOverloads constructor(
+    private val ime: LatinIME,
+    private val feedback: (started: Boolean, haptic: Boolean, sound: Boolean) -> Unit = ime::showNatiqVoiceFeedback,
+) {
     private val handler = Handler(Looper.getMainLooper())
     private val text = NatiqVoiceText()
     private var recognizer: SpeechRecognizer? = null
@@ -37,6 +40,7 @@ internal class NatiqVoice(private val ime: LatinIME) {
     private var retries = 0
     private var segments = 0
     private var editing = false
+    private var announcedStart = false
     private val inactivity = Runnable { stop(true, R.string.natiq_voice_stopped) }
     private val expiry = Runnable { stop(true, R.string.natiq_voice_stopped) }
     private val screenOff = object : BroadcastReceiver() {
@@ -49,7 +53,12 @@ internal class NatiqVoice(private val ime: LatinIME) {
 
     fun start(language: Locale) {
         check(Looper.myLooper() == Looper.getMainLooper())
-        if (active) { stop(true, R.string.natiq_voice_stopped); return }
+        if (active) {
+            val notify = announcedStart
+            stop(true, R.string.natiq_voice_stopped)
+            if (notify) notifyRecordingFeedback(started = false)
+            return
+        }
         if (language.language !in setOf("ar", "en") || !ime.natiqVoiceEditorAllowed()) return
         if (ContextCompat.checkSelfPermission(ime, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             ime.showNatiqVoiceStatus(false, R.string.natiq_voice_permission)
@@ -124,6 +133,13 @@ internal class NatiqVoice(private val ime: LatinIME) {
         beginSegment(true)
     }
 
+    private fun notifyRecordingFeedback(started: Boolean) {
+        val prefs = ime.prefs()
+        val haptic = prefs.getBoolean(FEEDBACK_HAPTIC, false)
+        val sound = prefs.getBoolean(FEEDBACK_SOUND, false)
+        if (haptic || sound) feedback(started, haptic, sound)
+    }
+
     private fun remoteAllowed() = ime.prefs().getBoolean(REMOTE_CONSENT, false)
 
     private fun eligible(): Boolean =
@@ -170,7 +186,14 @@ internal class NatiqVoice(private val ime: LatinIME) {
 
     private inner class Callbacks(private val id: Long) : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
-            if (callbackAllowed(id)) { touchActivity(); ime.showNatiqVoiceStatus(true, R.string.natiq_voice_speak) }
+            if (!callbackAllowed(id)) return
+            touchActivity()
+            ime.showNatiqVoiceStatus(true, R.string.natiq_voice_speak)
+            // Announce readiness once per user-started session, not on each provider reconnect.
+            if (!announcedStart) {
+                announcedStart = true
+                notifyRecordingFeedback(started = true)
+            }
         }
         override fun onBeginningOfSpeech() {
             if (callbackAllowed(id)) { touchActivity(); ime.showNatiqVoiceStatus(true, R.string.natiq_voice_listening) }
@@ -262,6 +285,7 @@ internal class NatiqVoice(private val ime: LatinIME) {
         handler.removeCallbacksAndMessages(null)
         if (clearEditor) clearProvisional()
         editing = false
+        announcedStart = false
         editor = null
         start = -1
         expected = -1
@@ -282,6 +306,8 @@ internal class NatiqVoice(private val ime: LatinIME) {
     }
 
     companion object {
+        const val FEEDBACK_HAPTIC = "natiq_voice_feedback_haptic"
+        const val FEEDBACK_SOUND = "natiq_voice_feedback_sound"
         const val REMOTE_CONSENT = "natiq_voice_remote_consent"
         const val SETTINGS_EXTRA = "natiq_preview_voice_settings"
         private val retryErrors = setOf(

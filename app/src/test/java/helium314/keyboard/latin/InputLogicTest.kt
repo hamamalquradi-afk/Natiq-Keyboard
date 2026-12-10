@@ -518,10 +518,12 @@ class InputLogicTest {
         assertEquals("", lastAddedWord)
     }
 
-    private fun newVoiceSession(): Pair<NatiqVoice, ShadowSpeechRecognizer> {
+    private fun newVoiceSession(
+        feedback: ((Boolean, Boolean, Boolean) -> Unit)? = null,
+    ): Pair<NatiqVoice, ShadowSpeechRecognizer> {
         shadowOf(latinIME.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
-        val voice = NatiqVoice(latinIME)
+        val voice = if (feedback == null) NatiqVoice(latinIME) else NatiqVoice(latinIME, feedback)
         voice.start(Locale.ENGLISH)
         assertTrue(voice.active)
         shadowOf(Looper.getMainLooper()).idle()
@@ -618,6 +620,48 @@ class InputLogicTest {
             provider.triggerOnResults(speechResult("outdated"))
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals("", text)
+        } finally {
+            voice.stop(true)
+        }
+    }
+
+    @Test fun voiceRecordingFeedbackIsOffByDefault() {
+        val feedback = mutableListOf<Boolean>()
+        val (voice, provider) = newVoiceSession { started, _, _ -> feedback += started }
+        try {
+            provider.triggerOnReadyForSpeech(Bundle())
+            voice.start(Locale.ENGLISH) // second press stops, it does not open another session
+            assertFalse(voice.active)
+            assertTrue(feedback.isEmpty())
+        } finally {
+            voice.stop(true)
+        }
+    }
+
+    @Test fun voiceRecordingFeedbackHonorsOptInAndIgnoresReconnects() {
+        latinIME.prefs().edit { putBoolean(NatiqVoice.FEEDBACK_HAPTIC, true) }
+        val feedback = mutableListOf<Triple<Boolean, Boolean, Boolean>>()
+        val (voice, provider) = newVoiceSession { started, haptic, sound ->
+            feedback += Triple(started, haptic, sound)
+        }
+        try {
+            provider.triggerOnReadyForSpeech(Bundle())
+            provider.triggerOnReadyForSpeech(Bundle())
+            val restart = voiceTimerScheduledBy {
+                provider.triggerOnError(SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+            }
+            restart.run()
+            shadowOf(Looper.getMainLooper()).idle()
+            val restarted = shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+            restarted.triggerOnReadyForSpeech(Bundle())
+            assertEquals(listOf(Triple(true, true, false)), feedback)
+            latinIME.prefs().edit {
+                putBoolean(NatiqVoice.FEEDBACK_HAPTIC, false)
+                putBoolean(NatiqVoice.FEEDBACK_SOUND, true)
+            }
+            voice.start(Locale.ENGLISH)
+            assertFalse(voice.active)
+            assertEquals(listOf(Triple(true, true, false), Triple(false, false, true)), feedback)
         } finally {
             voice.stop(true)
         }

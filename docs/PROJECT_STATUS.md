@@ -46,6 +46,14 @@
 - The canonical registry assigns 72 requirements to F1. The focused checks do not clear that gate. Optional dictation-specific start/stop vibration and sound are still missing (VOICE-012/013), and NATIQ personal vocabulary still uses Android's UserDictionary provider; there is no evidence of application-layer encryption for SEC-002. Real-device microphone behavior and timings, broader vocabulary quality, and production acceptance remain pending. No APK was assembled.
 - Next F1 source task: add opt-in voice start/stop feedback, off by default and silent during automatic reconnects, with focused tests. Keep SEC-002 open pending a data-preserving encrypted-store design and migration validation.
 
+## F1 dictation controls and F2 readiness
+
+- Added separate opt-in dictation vibration and sound settings in Preview, both disabled by default, with Arabic and English labels. Feedback is emitted once at the provider's readiness and on explicit Stop, not on automatic reconnects or forced privacy shutdown. The keyboard respects Android's haptic and sound settings, silent mode, and Do Not Disturb. Actual vibration, acoustic behavior and timing still require a physical device.
+- Local focused JVM evidence: **141 passed, 0 failed, 0 skipped**. New fixtures verify disabled defaults, independent opt-ins, one readiness signal, quiet reconnects, and an explicit Stop signal. The known no-stack background worker warning appeared in the successful local run; independent CI and actual device output remain separate. No APK was assembled.
+- Preflighted F2 without changing production F2 code: 53 requirements (21 clipboard, 15 UI, 8 security, 8 translation, 1 performance). Existing clipboard history, cursor-swipe and delete-swipe code should be reused; dedicated computer/programming/math pages were not found in the current layout assets. This is a source inventory, not acceptance.
+- Translation remains blocked pending one authorized, compliant zero-cost service. [Hosted LibreTranslate](https://docs.libretranslate.com/guides/faq/) requires a purchased production key; [Apertium's published pairs](https://apertium.org/apy/listPairs) do not expose Arabic–English. Two [public LibreTranslate mirrors](https://docs.libretranslate.com/community/mirrors/) returned HTTP 503 and 403 from this environment's metadata probes respectively; neither was established as a production service for NATIQ. No user text was transmitted and no vendor was selected.
+- Next: close the remaining F1 engineering gate, including evidence for personal-dictionary encryption and migration, before promoting F2. Continue independent clipboard/layout work once eligible even if the translation dependency remains blocked. Maintain the consolidated F4 APK strategy.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

@@ -184,6 +184,11 @@ public class LatinIME extends InputMethodService implements
         if (mSuggestionStripView != null) mSuggestionStripView.setNatiqVoiceStatus(active, text);
     }
 
+    void showNatiqVoiceFeedback(boolean started, boolean haptic, boolean sound) {
+        AudioAndHapticFeedbackManager.getInstance()
+                .performVoiceFeedback(mSuggestionStripView, started, haptic, sound);
+    }
+
     public void openNatiqVoiceSettings() {
         if (!"preview".equals(BuildConfig.BUILD_TYPE)) return;
         startActivity(new Intent(this, helium314.keyboard.settings.SettingsActivity.class)

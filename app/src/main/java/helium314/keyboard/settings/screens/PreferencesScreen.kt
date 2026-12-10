@@ -12,6 +12,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import helium314.keyboard.keyboard.KeyboardLayoutSet
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
+import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.NatiqVoice
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.settings.Defaults
@@ -60,6 +62,8 @@ fun PreferencesScreen(
         Settings.PREF_SOUND_ON,
         if (prefs.getBoolean(Settings.PREF_SOUND_ON, Defaults.PREF_SOUND_ON))
             Settings.PREF_KEYPRESS_SOUND_VOLUME else null,
+        NatiqVoice.FEEDBACK_HAPTIC.takeIf { BuildConfig.BUILD_TYPE == "preview" },
+        NatiqVoice.FEEDBACK_SOUND.takeIf { BuildConfig.BUILD_TYPE == "preview" },
         Settings.PREF_SAVE_SUBTYPE_PER_APP,
         Settings.PREF_SHOW_EMOJI_DESCRIPTIONS,
         R.string.settings_category_additional_keys,
@@ -236,7 +240,16 @@ fun createPreferencesSettings(context: Context) = listOf(
             onValueChanged = { it?.let { audioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, it) } }
         )
     },
-)
+) + if (BuildConfig.BUILD_TYPE == "preview") listOf(
+    Setting(context, NatiqVoice.FEEDBACK_HAPTIC, R.string.natiq_voice_feedback_haptic,
+        R.string.natiq_voice_feedback_summary) {
+        SwitchPreference(it, false)
+    },
+    Setting(context, NatiqVoice.FEEDBACK_SOUND, R.string.natiq_voice_feedback_sound,
+        R.string.natiq_voice_feedback_summary) {
+        SwitchPreference(it, false)
+    },
+) else emptyList()
 
 private val localesWithLocalizedNumberRow = listOf("ar", "bn", "ckb", "fa", "gu", "hi", "kn", "mr", "ne", "th", "ur")
 

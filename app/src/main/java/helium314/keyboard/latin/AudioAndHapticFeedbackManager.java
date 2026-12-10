@@ -60,6 +60,21 @@ public final class AudioAndHapticFeedbackManager {
         performAudioFeedback(code, hapticEvent);
     }
 
+    public void performVoiceFeedback(final View view, final boolean started,
+            final boolean haptic, final boolean sound) {
+        if (mDoNotDisturb) return;
+        if (haptic && view != null) {
+            // Keep Android's global haptic policy; this is not the typing-vibration override.
+            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        }
+        if (sound && mAudioManager != null
+                && mAudioManager.getRingerMode() == AudioManager.RINGER_MODE_NORMAL) {
+            // The one-argument form also honors the system sound-effects setting.
+            mAudioManager.playSoundEffect(started
+                    ? AudioManager.FX_KEYPRESS_STANDARD : AudioManager.FX_KEYPRESS_RETURN);
+        }
+    }
+
     public boolean hasVibrator() {
         return mVibrator != null && mVibrator.hasVibrator();
     }
