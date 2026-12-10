@@ -4,6 +4,13 @@ package helium314.keyboard.latin
 import android.os.Handler
 import android.os.Message
 import android.text.InputType
+import android.view.ContextThemeWrapper
+import android.view.View
+import android.view.View.MeasureSpec
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.view.inputmethod.*
 import androidx.core.content.edit
 import helium314.keyboard.ShadowInputMethodManager2
@@ -23,9 +30,12 @@ import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.common.StringUtils
+import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.inputlogic.InputLogic
 import helium314.keyboard.latin.inputlogic.SpaceState
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.suggestions.NATIQ_CANDIDATE_LIMIT
+import helium314.keyboard.latin.suggestions.SuggestionStripView
 import helium314.keyboard.latin.utils.ScriptUtils
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.getTimestampFormatter
@@ -44,6 +54,7 @@ import kotlin.streams.asSequence
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [
@@ -145,6 +156,53 @@ class InputLogicTest {
         latinIME.onEvent(Event.createSoftwareKeypressEvent(Constants.CODE_ENTER, Constants.CODE_ENTER,
             0, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, repeat))
         handleMessages()
+    }
+
+    @Test fun previewSuggestionStripRendersAndReachesCandidateFiftyInBothDirections() {
+        latinIME.prefs().edit { putInt(NATIQ_CANDIDATE_LIMIT, 50) }
+        val themeContext = ContextThemeWrapper(latinIME, R.style.KeyboardTheme_Rounded_Base)
+        val strip = SuggestionStripView(themeContext, null)
+        val keyboardHost = FrameLayout(themeContext).apply {
+            addView(MainKeyboardView(themeContext, null).apply { id = R.id.keyboard_view })
+        }
+        var selected: SuggestedWordInfo? = null
+        strip.setListener(object : SuggestionStripView.Listener {
+            override fun pickSuggestionManually(word: SuggestedWordInfo?) { selected = word }
+            override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) = Unit
+            override fun removeSuggestion(word: String?) = Unit
+            override fun removeExternalSuggestions() = Unit
+            override fun onSwipeDownOnToolbar() = Unit
+        }, keyboardHost)
+        val row = strip.findViewById<LinearLayout>(R.id.suggestions_strip)
+        val scroll = row.parent as HorizontalScrollView
+        for (rtl in listOf(false, true)) {
+            val word = if (rtl) "مقترح" else "candidate"
+            val words = ArrayList((1..50).map {
+                SuggestedWordInfo("$word$it", "", 500 - it, SuggestedWordInfo.KIND_PREDICTION,
+                    Dictionary.DICTIONARY_APPLICATION_DEFINED, -1, -1)
+            })
+            strip.setSuggestions(SuggestedWords(words, null, null, false, false, false,
+                SuggestedWords.INPUT_STYLE_PREDICTION, SuggestedWords.NOT_A_SEQUENCE_NUMBER), rtl)
+            strip.setToolbarVisibility(false)
+            strip.measure(MeasureSpec.makeMeasureSpec(360, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(54, MeasureSpec.EXACTLY))
+            strip.layout(0, 0, 360, 54)
+            assertEquals(if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR, row.layoutDirection)
+            assertEquals(50, row.childCount)
+            val finalCandidate = row.getChildAt(49) as TextView
+            assertEquals("${word}50", finalCandidate.text.toString())
+            assertEquals(49, finalCandidate.tag)
+            val maxScroll = row.width - scroll.width
+            assertTrue(maxScroll > 0)
+            assertEquals(if (rtl) maxScroll else 0, scroll.scrollX)
+            if (rtl) assertTrue(row.getChildAt(0).left > finalCandidate.left)
+            else assertTrue(row.getChildAt(0).left < finalCandidate.left)
+            scroll.scrollTo(if (rtl) 0 else maxScroll, 0)
+            assertTrue(finalCandidate.left >= scroll.scrollX)
+            assertTrue(finalCandidate.right <= scroll.scrollX + scroll.width)
+            assertTrue(finalCandidate.performClick())
+            assertEquals(words.last(), selected)
+        }
     }
 
     @Test fun delete() {

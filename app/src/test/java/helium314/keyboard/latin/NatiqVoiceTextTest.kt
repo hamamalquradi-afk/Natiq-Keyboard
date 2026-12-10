@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import helium314.keyboard.latin.suggestions.NATIQ_CANDIDATE_CHOICES
 import helium314.keyboard.latin.suggestions.natiqCandidateLimit
+import helium314.keyboard.latin.suggestions.natiqCandidateScrollX
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,6 +30,24 @@ class NatiqVoiceTextTest {
         voice.final("first")
         voice.reset()
         assertEquals("second", voice.partial("second"))
+    }
+    @Test fun compactCandidateOptionsAndExistingThirtyRemainAvailable() {
+        assertEquals(listOf(0, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 50), NATIQ_CANDIDATE_CHOICES)
+        for (limit in 3..10) {
+            assertEquals(limit, natiqCandidateLimit(limit, 50))
+            assertEquals(2, natiqCandidateLimit(limit, 2))
+        }
+        assertEquals(30, natiqCandidateLimit(30, 50))
+        assertEquals(30, natiqCandidateLimit(1234, 50, lowMemory = true))
+    }
+    @Test fun candidateScrollUsesLogicalDirectionAndClampsForShorterLists() {
+        assertEquals(0, natiqCandidateScrollX(500, 0, rtl = false))
+        assertEquals(500, natiqCandidateScrollX(500, 0, rtl = true))
+        assertEquals(140, natiqCandidateScrollX(500, 140, rtl = false))
+        assertEquals(360, natiqCandidateScrollX(500, 140, rtl = true))
+        assertEquals(80, natiqCandidateScrollX(80, 140, rtl = false))
+        assertEquals(0, natiqCandidateScrollX(80, 140, rtl = true))
+        assertEquals(0, natiqCandidateScrollX(-5, 10, rtl = true))
     }
     @Test fun candidateLimitsCannotFabricateOrOverflowCapacity() {
         assertEquals(4, natiqCandidateLimit(50, 4))

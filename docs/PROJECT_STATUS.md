@@ -5,7 +5,8 @@
 - Main bdb2eeaff66d0603c4927c65e159a906c6a1e9b1 unchanged. Historical P00 is not accepted; official recovery and this integration remain isolated.
 - Scope reconciled from PR #2 at 41e56f8d87d544af2ad0c3f0a7c82d8ff1d8bc03; 346 IDs, 247 V1, 99 V2. Only UI-045 added. Four consolidated phases; no intermediate release APK.
 - Preview run 48637101174: APK build and Android 12 offline dictionary test succeeded; JVM 179 pass, 5 inherited failures, 0 skipped. These results are evidence on the Preview base only.
-- Next executable item F1-IME: verify contextual Enter dispatch with targeted tests, then validate actual scrolled suggestions. No phase has passed.
+- F1 checkpoint: contextual Enter dispatch and suggestion strip improvements implemented. 10/10 focused tests passed, 0 failed/skipped (local cloud JVM and Robolectric, API 36). The layout fixture verified rendering and selecting the 50th candidate in both LTR and RTL; the supplied test candidates are synthetic, not dictionary accuracy or phone evidence. Original Preview dictionary assets were reused and matched the prior APK SHA-256. No new APK was built.
+- A broader focused regression run reported 72/73 pass; original `insertLetterIntoWordHangulFails` remains unresolved and its assertions were not changed. The other historical failures remain unclosed.\n- Next F1 work: system speech lifecycle and editing/latency, toolbar and personal vocabulary; actual-device and broader acceptance evidence remain pending. No phase has passed.
 - F2 translation provider remains blocked pending a compliant, free provider. Continue scoped, independent work without using unapproved endpoints.
 
 ## Historical checkpoint (retained for traceability)

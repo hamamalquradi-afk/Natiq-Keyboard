@@ -271,6 +271,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private var natiqVisibleWordCount = 0
+    private var natiqRowRevision = 0L
     private var natiqScrollGesture = false
     private val natiqLowMemory by lazy {
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
@@ -290,7 +291,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         popup.menu.findItem(selected + 1)?.isChecked = true
         popup.setOnMenuItemClickListener {
             context.prefs().edit().putInt(NATIQ_CANDIDATE_LIMIT, it.itemId - 1).apply()
-            if (!isExternalSuggestionVisible) rebuildNatiqCandidates()
+            if (!isExternalSuggestionVisible) rebuildNatiqCandidates(natiqDistanceFromStart())
             true
         }
         popup.show()
@@ -319,7 +320,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
     }
 
-    private fun rebuildNatiqCandidates() {
+    private fun natiqDistanceFromStart(): Int {
+        val scroll = natiqScroll ?: return 0
+        val max = (suggestionsStrip.width - scroll.width).coerceAtLeast(0)
+        return (if (suggestionsStrip.layoutDirection == LAYOUT_DIRECTION_RTL)
+            max - scroll.scrollX else scroll.scrollX).coerceIn(0, max)
+    }
+
+    private fun rebuildNatiqCandidates(distanceFromStart: Int) {
         suggestionsStrip.removeAllViews()
         val cap = natiqCandidateLimit(context.prefs().getInt(NATIQ_CANDIDATE_LIMIT, 0),
             SuggestedWords.MAX_SUGGESTIONS, natiqLowMemory)
@@ -344,14 +352,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             suggestionsStrip.addView(word, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         }
         natiqVisibleWordCount = visible
-        val revision = suggestedWords
-        natiqScroll?.let { scroll ->
-            if (natiqScrollGesture) return@let
-            scroll.post {
-                if (suggestedWords === revision && !natiqScrollGesture) scroll.scrollTo(
-                    if (suggestionsStrip.layoutDirection == LAYOUT_DIRECTION_RTL)
-                        (suggestionsStrip.width - scroll.width).coerceAtLeast(0) else 0, 0
-                )
+        val revision = ++natiqRowRevision
+        natiqScroll?.doOnNextLayout { view ->
+            if (natiqRowRevision == revision && !natiqScrollGesture && !isExternalSuggestionVisible) {
+                view.scrollTo(natiqCandidateScrollX(suggestionsStrip.width - view.width,
+                    distanceFromStart, suggestionsStrip.layoutDirection == LAYOUT_DIRECTION_RTL), 0)
             }
         }
     }
@@ -401,8 +406,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             toolbarExpandKey.scaleX = (if (toolbarContainer.visibility != VISIBLE) 1f else -1f) * direction
         }
         layoutDirection = newLayoutDirection
-        suggestionsStrip.layoutDirection = newLayoutDirection
-        natiqScroll?.layoutDirection = newLayoutDirection
+        // The toolbar follows its preference; prediction order follows the typing language.
+        val candidateDirection = if (natiqPreview) {
+            if (isRtlLanguage) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
+        } else newLayoutDirection
+        suggestionsStrip.layoutDirection = candidateDirection
+        natiqScroll?.layoutDirection = candidateDirection
     }
 
     fun setToolbarVisibility(toolbarVisible: Boolean) {
@@ -422,11 +431,17 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     fun setSuggestions(suggestions: SuggestedWords, isRtlLanguage: Boolean) {
+        val previousTyped = suggestedWords.typedWordInfoOrNull?.mWord
+        val keepScroll = natiqPreview && !isExternalSuggestionVisible && !previousTyped.isNullOrEmpty() &&
+            previousTyped == suggestions.typedWordInfoOrNull?.mWord &&
+            suggestedWords.mInputStyle == suggestions.mInputStyle &&
+            isRtlLanguage == (suggestionsStrip.layoutDirection == LAYOUT_DIRECTION_RTL)
+        val distanceFromStart = if (keepScroll) natiqDistanceFromStart() else 0
         clear()
         setRtl(isRtlLanguage)
         suggestedWords = suggestions
         if (natiqPreview) {
-            rebuildNatiqCandidates()
+            rebuildNatiqCandidates(distanceFromStart)
             startIndexOfMoreSuggestions = suggestions.size()
         } else {
             startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
@@ -751,6 +766,17 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 }
 
 internal const val NATIQ_CANDIDATE_LIMIT = "natiq_preview_candidate_limit"
-internal val NATIQ_CANDIDATE_CHOICES = listOf(0, 10, 20, 30, 50)
+// Keep the Preview's saved 30 option while adding all required compact counts.
+internal val NATIQ_CANDIDATE_CHOICES = listOf(0) + (3..10) + listOf(20, 30, 50)
 internal fun natiqCandidateLimit(setting: Int, available: Int, lowMemory: Boolean = false): Int =
-    min(available.coerceIn(0, 50), when (setting) { 10, 20, 30, 50 -> setting; else -> if (lowMemory) 30 else 50 })
+    min(available.coerceIn(0, 50), when (setting) {
+        in 3..10, 20, 30, 50 -> setting
+        else -> if (lowMemory) 30 else 50
+    })
+
+
+internal fun natiqCandidateScrollX(maxScroll: Int, distanceFromStart: Int, rtl: Boolean): Int {
+    val max = maxScroll.coerceAtLeast(0)
+    val distance = distanceFromStart.coerceIn(0, max)
+    return if (rtl) max - distance else distance
+}
