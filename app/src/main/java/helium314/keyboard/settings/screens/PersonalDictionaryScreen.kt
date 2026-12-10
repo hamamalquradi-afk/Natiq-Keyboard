@@ -23,6 +23,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,6 +41,8 @@ import helium314.keyboard.latin.common.LocaleUtils.localizedDisplayName
 import helium314.keyboard.settings.DropDownField
 import helium314.keyboard.settings.SearchScreen
 import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 @Composable
@@ -47,8 +50,13 @@ fun PersonalDictionaryScreen(
     onClickBack: () -> Unit,
     locale: Locale?
 ) {
-    val words = getAll(locale, LocalContext.current)
-    var selectedWord: Word? by remember { mutableStateOf(null) }
+    val context = LocalContext.current.applicationContext
+    var words by remember(locale) { mutableStateOf(emptyList<Word>()) }
+    var refresh by remember(locale) { mutableIntStateOf(0) }
+    var selectedWord: Word? by remember(locale) { mutableStateOf(null) }
+    LaunchedEffect(context, locale, refresh) {
+        words = withContext(Dispatchers.IO) { readPersonalVocabulary(createCursor(locale, context)) }
+    }
     SearchScreen(
         onClickBack = onClickBack,
         title = {
@@ -85,7 +93,10 @@ fun PersonalDictionaryScreen(
         }
     )
     if (selectedWord != null) {
-        EditWordDialog(selectedWord!!, locale) { selectedWord = null }
+        EditWordDialog(selectedWord!!, locale) {
+            selectedWord = null
+            refresh++
+        }
     }
     ExtendedFloatingActionButton(
         onClick = { selectedWord = Word("", null, null) },
@@ -259,23 +270,20 @@ fun Locale?.getLocaleDisplayNameForUserDictSettings(context: Context) =
     this?.localizedDisplayName(context.resources) ?: context.resources.getString(R.string.user_dict_settings_all_languages)
 
 // weight is frequency but different name towards user
-private data class Word(val word: String, val shortcut: String?, val weight: Int?)
+internal data class Word(val word: String, val shortcut: String?, val weight: Int?)
 
-// getting all words instead of reading directly cursor, because filteredItems expects a list
-private fun getAll(locale: Locale?, context: Context): List<Word> {
-    val cursor = createCursor(locale, context) ?: return emptyList()
-
-    if (!cursor.moveToFirst()) return emptyList()
-    val result = mutableListOf<Word>()
-    val wordIndex = cursor.getColumnIndexOrThrow(UserDictionary.Words.WORD)
-    val shortcutIndex = cursor.getColumnIndexOrThrow(UserDictionary.Words.SHORTCUT)
-    val frequencyIndex = cursor.getColumnIndexOrThrow(UserDictionary.Words.FREQUENCY)
-    while (!cursor.isAfterLast) {
-        result.add(Word(cursor.getString(wordIndex), cursor.getString(shortcutIndex), cursor.getInt(frequencyIndex)))
-        cursor.moveToNext()
-    }
-    cursor.close()
-    return result
+// Search filters the in-memory result; the provider is read once per locale or editor dismissal.
+internal fun readPersonalVocabulary(source: Cursor?): List<Word> {
+    return source?.use { cursor ->
+        val wordIndex = cursor.getColumnIndexOrThrow(UserDictionary.Words.WORD)
+        val shortcutIndex = cursor.getColumnIndexOrThrow(UserDictionary.Words.SHORTCUT)
+        val frequencyIndex = cursor.getColumnIndexOrThrow(UserDictionary.Words.FREQUENCY)
+        buildList {
+            while (cursor.moveToNext()) {
+                add(Word(cursor.getString(wordIndex), cursor.getString(shortcutIndex), cursor.getInt(frequencyIndex)))
+            }
+        }
+    }.orEmpty()
 }
 
 private fun createCursor(locale: Locale?, context: Context): Cursor? {

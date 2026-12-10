@@ -7,8 +7,18 @@
 - Preview run 48637101174: APK build and Android 12 offline dictionary test succeeded; JVM 179 pass, 5 inherited failures, 0 skipped. These results are evidence on the Preview base only.
 - F1 checkpoint: contextual Enter dispatch and suggestion strip improvements implemented. 10/10 focused tests passed, 0 failed/skipped (local cloud JVM and Robolectric, API 36). The layout fixture verified rendering and selecting the 50th candidate in both LTR and RTL; the supplied test candidates are synthetic, not dictionary accuracy or phone evidence. Original Preview dictionary assets were reused and matched the prior APK SHA-256. No new APK was built.
 - GitHub Actions run [48655182400](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48655182400) independently passed the same 10 focused checks on e0dbb341; exact test XML verified. Two more local checks passed for README paths and the mixed-format dictionary catalog. The old layout-editor link returned 404 and was replaced by the author's verified upstream discussion. Full live-link and release regression gates remain pending.
-- A broader focused regression run reported 72/73 pass; original `insertLetterIntoWordHangulFails` remains unresolved and its assertions were not changed. The other historical failures remain unclosed.\n- Next F1 work: system speech lifecycle and editing/latency, toolbar and personal vocabulary; actual-device and broader acceptance evidence remain pending. No phase has passed.
+- A broader focused regression run reported 72/73 pass; original `insertLetterIntoWordHangulFails` remains unresolved and its assertions were not changed. The other historical failures remain unclosed.
+- Next F1 work: system speech lifecycle and editing/latency, toolbar and personal vocabulary; actual-device and broader acceptance evidence remain pending. No phase has passed.
 - F2 translation provider remains blocked pending a compliant, free provider. Continue scoped, independent work without using unapproved endpoints.
+
+## F1 continuation — December 10, 2026
+
+- Verified starting branch HEAD `ff704ef2e75bfa28e9105a65c182488c7bc63641`, CI [48656202210](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48656202210) passed the prior focused scope.
+- VOICE-015 implementation: ordinary manual typing pauses the recognizer, preserves visible text and invalidates old callbacks, then re-anchors in the same eligible editor after typing settles. Enter and system actions are not resumed as typing. Lock/permission/editor gates still apply. Real microphone lifecycle and startup timings require Android/device validation; no F1 acceptance claim.
+- Personal vocabulary: provider reads run away from the UI thread, search filters the current locale snapshot, and empty/populated cursors close correctly. Existing provider schema and write path are unchanged.
+- Restored the original failing trailing emoji modifier assertion without disabling it; preserved valid combined emoji coverage.
+- Exact local focused Gradle result: **34 passed, 0 failed, 0 skipped** (5 InputLogic, 7 voice, 18 StringUtils, 2 dictionary cursor, 2 doc/catalog tests; no APK). Integration CI is configured for the same scope. Full live-link, Hangul mid-word, real voice, toolbar customization and broader F1 gates remain open.
+- Next eligible step: isolate Hangul editor suffix/cursor behavior with the proper script/harness, then verify current toolbar customization before changing it. Translation has no approved provider yet; V1 is not release-ready.
 
 ## Historical checkpoint (retained for traceability)
 
