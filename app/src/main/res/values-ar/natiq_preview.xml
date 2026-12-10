@@ -15,4 +15,6 @@
     <string name="natiq_voice_stop">إيقاف</string>
     <string name="natiq_candidates_auto">الاقتراحات: تلقائي</string>
     <string name="natiq_candidates_count">الاقتراحات: %1$d</string>
+    <string name="natiq_candidates_setting">عدد الاقتراحات</string>
+    <string name="natiq_candidates_shown">المتاح الآن: %1$d</string>
 </resources>

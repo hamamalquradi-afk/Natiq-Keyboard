@@ -15,4 +15,6 @@
     <string name="natiq_voice_stop">Stop</string>
     <string name="natiq_candidates_auto">Suggestions: Auto</string>
     <string name="natiq_candidates_count">Suggestions: %1$d</string>
+    <string name="natiq_candidates_setting">Suggestion count</string>
+    <string name="natiq_candidates_shown">Available now: %1$d</string>
 </resources>

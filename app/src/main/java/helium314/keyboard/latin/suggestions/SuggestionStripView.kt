@@ -199,7 +199,15 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         parent.layoutDirection = LAYOUT_DIRECTION_LTR
         parent.layoutTransition = null
         parent.removeView(suggestionsStrip)
-        val scroll = HorizontalScrollView(context).apply {
+        val scroll = object : HorizontalScrollView(context) {
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) natiqScrollGesture = true
+                val handled = super.dispatchTouchEvent(event)
+                if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL)
+                    natiqScrollGesture = false
+                return handled
+            }
+        }.apply {
             isFillViewport = true
             isHorizontalScrollBarEnabled = false
             addView(suggestionsStrip.apply {
@@ -262,13 +270,24 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
     }
 
+    private var natiqVisibleWordCount = 0
+    private var natiqScrollGesture = false
+    private val natiqLowMemory by lazy {
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
+    }
+
     private fun showNatiqCandidateLimit() {
         val popup = PopupMenu(context, toolbarExpandKey)
-        listOf(10, 20, 50, 0).forEach { limit ->
+        val selected = context.prefs().getInt(NATIQ_CANDIDATE_LIMIT, 0)
+        popup.menu.add(1, 1000, 0, resources.getString(R.string.natiq_candidates_shown, natiqVisibleWordCount))
+            .isEnabled = false
+        NATIQ_CANDIDATE_CHOICES.forEach { limit ->
             popup.menu.add(0, limit + 1, 0,
                 if (limit == 0) resources.getString(R.string.natiq_candidates_auto) else
-                    resources.getString(R.string.natiq_candidates_count, limit))
+                    resources.getString(R.string.natiq_candidates_count, limit)).isChecked = selected == limit
         }
+        popup.menu.setGroupCheckable(0, true, true)
+        popup.menu.findItem(selected + 1)?.isChecked = true
         popup.setOnMenuItemClickListener {
             context.prefs().edit().putInt(NATIQ_CANDIDATE_LIMIT, it.itemId - 1).apply()
             if (!isExternalSuggestionVisible) rebuildNatiqCandidates()
@@ -302,7 +321,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     private fun rebuildNatiqCandidates() {
         suggestionsStrip.removeAllViews()
-        val cap = natiqCandidateLimit(context.prefs().getInt(NATIQ_CANDIDATE_LIMIT, 0), SuggestedWords.MAX_SUGGESTIONS)
+        val cap = natiqCandidateLimit(context.prefs().getInt(NATIQ_CANDIDATE_LIMIT, 0),
+            SuggestedWords.MAX_SUGGESTIONS, natiqLowMemory)
         val unique = hashSetOf<String>()
         val pad = 12.dpToPx(resources)
         val colors = Settings.getValues().mColors
@@ -323,10 +343,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 else ColorType.SUGGESTED_WORD))
             suggestionsStrip.addView(word, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         }
+        natiqVisibleWordCount = visible
         val revision = suggestedWords
         natiqScroll?.let { scroll ->
+            if (natiqScrollGesture) return@let
             scroll.post {
-                if (suggestedWords === revision) scroll.scrollTo(
+                if (suggestedWords === revision && !natiqScrollGesture) scroll.scrollTo(
                     if (suggestionsStrip.layoutDirection == LAYOUT_DIRECTION_RTL)
                         (suggestionsStrip.width - scroll.width).coerceAtLeast(0) else 0, 0
                 )
@@ -728,6 +750,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 }
 
-private const val NATIQ_CANDIDATE_LIMIT = "natiq_preview_candidate_limit"
-internal fun natiqCandidateLimit(setting: Int, available: Int): Int =
-    min(available.coerceIn(0, 50), when (setting) { 10, 20, 50 -> setting; else -> 50 })
+internal const val NATIQ_CANDIDATE_LIMIT = "natiq_preview_candidate_limit"
+internal val NATIQ_CANDIDATE_CHOICES = listOf(0, 10, 20, 30, 50)
+internal fun natiqCandidateLimit(setting: Int, available: Int, lowMemory: Boolean = false): Int =
+    min(available.coerceIn(0, 50), when (setting) { 10, 20, 30, 50 -> setting; else -> if (lowMemory) 30 else 50 })

@@ -8,11 +8,13 @@ plugins {
 
 android {
     compileSdk = 37
+    testBuildType = "preview"
 
     defaultConfig {
         applicationId = "helium314.keyboard"
         minSdk = 21
         targetSdk = 37
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 4201
         versionName = "4.2"
         ndk {
@@ -76,11 +78,11 @@ android {
             if (variant.buildType == "preview") variant.applicationId.set("com.natiq.keyboard")
             variant.outputs.forEach { output ->
                 if (variant.buildType == "preview") {
-                    output.versionCode.set(4202)
-                    output.versionName.set("0.1.0-preview")
+                    output.versionCode.set(4203)
+                    output.versionName.set("0.1.1-preview")
                 }
                 if (output is com.android.build.api.variant.impl.VariantOutputImpl) {
-                    output.outputFileName = if (variant.buildType == "preview") "NATIQ-Preview-V0.1.apk" else "HeliBoard_${defaultConfig.versionName}-${variant.buildType}.apk"
+                    output.outputFileName = if (variant.buildType == "preview") "NATIQ-Preview-V0.1.1.apk" else "HeliBoard_${defaultConfig.versionName}-${variant.buildType}.apk"
                 }
             }
         }
@@ -151,6 +153,8 @@ dependencies {
     implementation("com.github.skydoves:colorpicker-compose:1.1.3") // for user-defined colors, newer requires minSdk 23
 
     // test
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("junit:junit:4.13.2")
     testImplementation(kotlin("test"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit")
@@ -158,4 +162,14 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.16.1")
     testImplementation("androidx.test:runner:1.7.0")
     testImplementation("androidx.test:core:1.7.0")
+}
+
+// Don't accidentally build a distributable Preview missing its offline assets.
+tasks.matching { it.name == "mergePreviewAssets" }.configureEach {
+    doFirst {
+        val dictionaries = listOf("main_ar.dict", "natiqlex_en.dict")
+        check(dictionaries.all { project.file("src/preview/assets/dicts/$it").length() > 0 }) {
+            "Prepare offline Preview dictionaries using tools/natiq-preview-dictionaries/prepare.py."
+        }
+    }
 }

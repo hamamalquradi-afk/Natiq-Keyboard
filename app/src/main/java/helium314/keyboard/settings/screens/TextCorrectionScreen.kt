@@ -20,6 +20,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.suggestions.NATIQ_CANDIDATE_CHOICES
+import helium314.keyboard.latin.suggestions.NATIQ_CANDIDATE_LIMIT
+import helium314.keyboard.settings.preferences.ListPreference
 import helium314.keyboard.latin.permissions.PermissionsUtil
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -77,6 +81,7 @@ fun TextCorrectionScreen(
         if (gestureEnabled) Settings.PREF_AUTOSPACE_AFTER_GESTURE_TYPING else null,
         Settings.PREF_SHIFT_REMOVES_AUTOSPACE,
         R.string.settings_category_suggestions,
+        if (BuildConfig.BUILD_TYPE == "preview") NATIQ_CANDIDATE_LIMIT else null,
         if (suggestionsVisible) Settings.PREF_SHOW_SUGGESTIONS else null,
         if (suggestionsEnabled) Settings.PREF_ALWAYS_SHOW_SUGGESTIONS else null,
         if (suggestionsEnabled && prefs.getBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS))
@@ -105,6 +110,12 @@ fun TextCorrectionScreen(
 }
 
 fun createCorrectionSettings(context: Context) = listOf(
+    Setting(context, NATIQ_CANDIDATE_LIMIT, R.string.natiq_candidates_setting) { setting ->
+        ListPreference(setting, NATIQ_CANDIDATE_CHOICES.map {
+            (if (it == 0) stringResource(R.string.natiq_candidates_auto)
+                else stringResource(R.string.natiq_candidates_count, it)) to it
+        }, 0)
+    },
     Setting(context, SettingsWithoutKey.EDIT_PERSONAL_DICTIONARY, R.string.edit_personal_dictionary) {
         Preference(
             name = stringResource(R.string.edit_personal_dictionary),

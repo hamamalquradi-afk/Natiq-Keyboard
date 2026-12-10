@@ -19,3 +19,6 @@ tools/*.txt
 # Local Whisper model weights
 /models/*.bin
 /models/*.part
+
+# Generated NATIQ Preview-only dictionaries (prepared with pinned inputs).
+/app/src/preview/assets/dicts/
