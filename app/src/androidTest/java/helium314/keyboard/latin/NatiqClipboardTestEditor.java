@@ -3,6 +3,7 @@ package helium314.keyboard.latin;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
@@ -28,6 +29,7 @@ public final class NatiqClipboardTestEditor extends Activity {
     static final String SUFFIX = " keep this suffix";
     static final String IMAGE_MODE = "natiq_fixture_image";
     static final String WAITING = "Waiting for synthetic image";
+    static final String PLAIN = "Ready for synthetic text";
     private static final String TRACE = "NatiqImeFixture";
     private static final char[] HEX = "0123456789abcdef".toCharArray();
     private EditText editor;
@@ -76,7 +78,19 @@ public final class NatiqClipboardTestEditor extends Activity {
     @Override
     protected void onCreate(final Bundle state) {
         super.onCreate(state);
-        final boolean imageCase = getIntent().getBooleanExtra(IMAGE_MODE, false);
+        installEditor(getIntent().getBooleanExtra(IMAGE_MODE, false));
+    }
+
+    @Override
+    protected void onNewIntent(final Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        installEditor(intent.getBooleanExtra(IMAGE_MODE, false));
+    }
+
+    private void installEditor(final boolean imageCase) {
+        // Rebind a new native editor without tearing down the Android task/IME window.
+        if (editor != null) editor.removeCallbacks(showWhenEditorIsServed);
         editor = new EditText(this) {
             @Override
             public InputConnection onCreateInputConnection(final EditorInfo info) {
@@ -92,16 +106,17 @@ public final class NatiqClipboardTestEditor extends Activity {
         editor.setSelection(PREFIX.length());
         editor.setOnTouchListener((view, event) -> {
             if (event.getActionMasked() == MotionEvent.ACTION_UP) {
-                editor.post(() -> {
-                    if (editor.getText().toString().equals(PREFIX + SUFFIX)) {
-                        editor.setSelection(PREFIX.length());
+                final EditText touchedEditor = (EditText) view;
+                touchedEditor.post(() -> {
+                    if (editor == touchedEditor && touchedEditor.getText().toString().equals(PREFIX + SUFFIX)) {
+                        touchedEditor.setSelection(PREFIX.length());
                     }
                 });
             }
             return false;
         });
+        editor.setStateDescription(imageCase ? WAITING : PLAIN);
         if (imageCase) {
-            editor.setStateDescription(WAITING);
             editor.setOnReceiveContentListener(new String[] { "image/png" }, (view, payload) -> {
                 final ClipData clip = payload.getClip();
                 final Uri uri = clip.getItemCount() == 1 ? clip.getItemAt(0).getUri() : null;
@@ -144,11 +159,16 @@ public final class NatiqClipboardTestEditor extends Activity {
         setContentView(host);
         Log.i(TRACE, "fixture editor attached; image=" + imageCase);
         editor.requestFocus();
+        awaitServedEditor(hasWindowFocus());
     }
 
     @Override
     public void onWindowFocusChanged(final boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        awaitServedEditor(hasFocus);
+    }
+
+    private void awaitServedEditor(final boolean hasFocus) {
         if (editor == null) return;
         editor.removeCallbacks(showWhenEditorIsServed);
         waitingForActiveEditor = hasFocus;

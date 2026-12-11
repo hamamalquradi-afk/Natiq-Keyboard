@@ -19,6 +19,7 @@ import helium314.keyboard.latin.utils.addPinnedKey
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.NatiqClipboardTestEditor.EDITOR
 import helium314.keyboard.latin.NatiqClipboardTestEditor.IMAGE_MODE
+import helium314.keyboard.latin.NatiqClipboardTestEditor.PLAIN
 import helium314.keyboard.latin.NatiqClipboardTestEditor.PREFIX
 import helium314.keyboard.latin.NatiqClipboardTestEditor.SUFFIX
 import helium314.keyboard.latin.NatiqClipboardTestEditor.WAITING
@@ -156,14 +157,20 @@ class NatiqClipboardImeTest {
         val host = instrumentation.context.packageName
         check(host != app.packageName)
         val target = host + "/" + NatiqClipboardTestEditor::class.java.name
-        val command = automation.executeShellCommand("am start -W -f 0x10008000 -n $target --ez $IMAGE_MODE $imageCase")
+        val command = automation.executeShellCommand(
+            "am start -W --activity-new-task --activity-single-top -n $target --ez $IMAGE_MODE $imageCase"
+        )
         val launch = ParcelFileDescriptor.AutoCloseInputStream(command).bufferedReader().use { it.readText() }
-        assertTrue("Fixture launch failed: $launch", launch.lineSequence().any { it.trim() == "Status: ok" })
+        assertTrue("Fixture launch failed: $launch", launch.lineSequence().any {
+            it.trim() == "Status: ok" || it.contains("intent has been delivered to currently running")
+        })
         val editorBounds = waitFor("active fixture window and focused host editor", windowFilter = {
             it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
         }) {
             it.packageName == host && it.contentDescription == EDITOR && it.isFocused &&
-                (!imageCase || it.stateDescription == WAITING)
+                it.stateDescription?.toString() == (if (imageCase) WAITING else PLAIN) &&
+                it.text?.toString() == PREFIX + SUFFIX &&
+                it.textSelectionStart == PREFIX.length && it.textSelectionEnd == PREFIX.length
         }
         // Touch the real editor when the emulator has not opened the keyboard automatically.
         // The fixture resets its synthetic caret after that touch.
