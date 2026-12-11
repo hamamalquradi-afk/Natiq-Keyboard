@@ -38,4 +38,9 @@
     <string name="natiq_clipboard_stale">تغيّر هذا العنصر أو حُذف. افتحه من جديد.</string>
     <string name="natiq_clipboard_unavailable">سجل الحافظة غير متاح.</string>
     <string name="natiq_clipboard_empty">أدخل نصًا.</string>
+    <string name="natiq_clipboard_new_folder">مجلد حافظة جديد</string>
+    <string name="natiq_clipboard_folder_name">اسم المجلد</string>
+    <string name="natiq_clipboard_folder_error">أدخل اسمًا غير فارغ لا يتجاوز 80 حرفًا.</string>
+    <string name="natiq_clipboard_no_folder">بلا مجلد</string>
+    <string name="natiq_clipboard_all_folders">جميع المجلدات</string>
 </resources>

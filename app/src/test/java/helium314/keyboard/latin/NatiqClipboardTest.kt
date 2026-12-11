@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import android.database.sqlite.SQLiteDatabase
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
@@ -106,6 +107,94 @@ class NatiqClipboardTest {
             }
         } finally {
             dao.clear()
+        }
+    }
+
+    @Test fun migratesVersionThreeWithoutLosingPinnedTextOrMediaMetadata() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-folders-legacy.db"
+        val file = context.getDatabasePath(name)
+        assertTrue(file.parentFile?.exists() == true || file.parentFile?.mkdirs() == true)
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            old.execSQL(ClipboardDao.CREATE_TABLE)
+            old.execSQL(ClipboardDao.ADD_FILE_COLUMN)
+            old.execSQL(ClipboardDao.ADD_MIME_TYPE_COLUMN)
+            old.execSQL("INSERT INTO CLIPBOARD(ID,TIMESTAMP,PINNED,TEXT) VALUES(7,42,1,'محفوظ')")
+            old.execSQL("INSERT INTO CLIPBOARD(ID,TIMESTAMP,PINNED,TEXT,FILE,MIME_TYPE) VALUES(8,43,1,'img','test.png','image/png')")
+            old.version = 3
+        }
+        try {
+            Database(context, name).use { upgraded ->
+                assertEquals(4, upgraded.readableDatabase.version)
+                val dao = ClipboardDao(upgraded)
+                val row = dao.get(7)
+                assertEquals("محفوظ", row.text)
+                assertEquals(42L, row.timeStamp)
+                assertTrue(row.isPinned)
+                assertEquals(null, row.folderId)
+                assertEquals("test.png", dao.get(8).filename)
+                assertEquals(listOf("image/png"), dao.get(8).mimeTypes)
+                assertTrue(dao.folders().isEmpty())
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun folderAssignmentAndArabicSearchSurviveDatabaseReopening() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-folders-persistence.db"
+        try {
+            val folderId = Database(context, name).use { db ->
+                val dao = ClipboardDao(db)
+                val empty = assertNotNull(dao.ensureFolder("Empty"))
+                val folder = assertNotNull(dao.ensureFolder("  المفضلة  "))
+                assertEquals(folder, dao.ensureFolder("المفضلة"))
+                assertEquals(empty, dao.ensureFolder("EMPTY"))
+                assertEquals(null, dao.ensureFolder("   "))
+                dao.insertNewEntry(50, true, "نص يمني", null, null, null)
+                dao.insertNewEntry(41, false, "نص آخر", null, null, null)
+                val row = dao.textHistorySnapshot().single { it.text == "نص يمني" }
+                assertEquals(ClipboardTextEdit.STALE, dao.editText(row, row.text, Long.MAX_VALUE))
+                assertEquals(ClipboardTextEdit.SAVED, dao.editText(row, "نص يمني جديد", folder.id))
+                assertEquals(ClipboardTextEdit.STALE, dao.editText(row, row.text, empty.id))
+                folder.id
+            }
+            Database(context, name).use { db ->
+                val dao = ClipboardDao(db)
+                assertEquals(2, dao.folders().size)
+                val row = filterClipboardText(dao.textHistorySnapshot(), "نص", folderId).single()
+                assertEquals("نص يمني جديد", row.text)
+                assertTrue(row.entry.isPinned)
+                assertEquals(50L, row.entry.timeStamp)
+                assertEquals(ClipboardTextEdit.SAVED, dao.editText(row, row.text, null))
+                assertTrue(filterClipboardText(dao.textHistorySnapshot(), "", folderId).isEmpty())
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun backupRestoreRemapsFolderIdsAndPreservesEmptyFolders() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-folders-backup.db"
+        val dao = assertNotNull(ClipboardDao.getInstance(context))
+        dao.clear()
+        try {
+            val existing = assertNotNull(dao.ensureFolder("same"))
+            Database(context, name).use { db ->
+                val source = ClipboardDao(db)
+                source.ensureFolder("empty from backup")
+                val folder = assertNotNull(source.ensureFolder("same"))
+                source.insertNewEntry(56, true, "backup saved text", null, null, null, folder.id)
+            }
+            Database.copyFromDb(context.getDatabasePath(name), context)
+            assertTrue(dao.folders().any { it.name == "empty from backup" })
+            assertEquals(existing.id, dao.textHistorySnapshot().single().folderId)
+            assertTrue(dao.getAll().single().isPinned)
+        } finally {
+            dao.clear()
+            context.deleteDatabase(name)
         }
     }
 

@@ -5,12 +5,15 @@ import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,6 +34,7 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.widget.doAfterTextChanged
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.database.ClipboardFolder
 import helium314.keyboard.latin.database.ClipboardTextEdit
 import helium314.keyboard.latin.database.ClipboardTextRow
 import helium314.keyboard.latin.database.filterClipboardText
@@ -67,11 +71,48 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
     val secureWindow = remember { DialogProperties(securePolicy = SecureFlagPolicy.SecureOn) }
     var rows by remember(dao) { mutableStateOf(dao.textHistorySnapshot()) }
     var query by remember { mutableStateOf("") }
+    var folders by remember(dao) { mutableStateOf(dao.folders()) }
+    var filter by remember { mutableStateOf<Long?>(null) }
+    var creatingFolder by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ClipboardTextRow?>(null) }
+    if (creatingFolder) {
+        var name by remember { mutableStateOf("") }
+        var failed by remember { mutableStateOf(false) }
+        AlertDialog(
+            properties = secureWindow,
+            onDismissRequest = { creatingFolder = false },
+            title = { Text(stringResource(R.string.natiq_clipboard_new_folder)) },
+            text = {
+                Column {
+                    PrivateClipboardField("", stringResource(R.string.natiq_clipboard_folder_name), false) {
+                        name = it
+                        failed = false
+                    }
+                    if (failed) Text(stringResource(R.string.natiq_clipboard_folder_error))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val created = runCatching { dao.ensureFolder(name) }.getOrNull()
+                    if (created == null) failed = true
+                    else {
+                        folders = dao.folders()
+                        filter = created.id
+                        creatingFolder = false
+                    }
+                }) { Text(stringResource(R.string.natiq_clipboard_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { creatingFolder = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+        return
+    }
     val selected = editing
     if (selected != null) {
         var draft by remember(selected) { mutableStateOf(selected.text) }
         var error by remember(selected) { mutableStateOf<ClipboardTextEdit?>(null) }
+        var destination by remember(selected) { mutableStateOf(selected.folderId) }
         AlertDialog(
             properties = secureWindow,
             onDismissRequest = {
@@ -83,6 +124,10 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                 Column {
                     PrivateClipboardField(selected.text, stringResource(R.string.natiq_clipboard_edit), true) {
                         draft = it
+                        error = null
+                    }
+                    ClipboardFolderMenu(folders, destination, R.string.natiq_clipboard_no_folder) {
+                        destination = it
                         error = null
                     }
                     val message = when (error) {
@@ -97,7 +142,7 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val result = dao.editText(selected, draft)
+                    val result = dao.editText(selected, draft, destination)
                     if (result == ClipboardTextEdit.SAVED) {
                         rows = dao.textHistorySnapshot()
                         editing = null
@@ -114,8 +159,8 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
             },
         )
     } else {
-        val matches by produceState(emptyList<ClipboardTextRow>(), rows, query) {
-            value = withContext(Dispatchers.Default) { filterClipboardText(rows, query) }
+        val matches by produceState(emptyList<ClipboardTextRow>(), rows, query, filter) {
+            value = withContext(Dispatchers.Default) { filterClipboardText(rows, query, filter) }
         }
         AlertDialog(
             properties = secureWindow,
@@ -123,6 +168,10 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
             title = { Text(stringResource(R.string.natiq_clipboard_manage)) },
             text = {
                 Column {
+                    ClipboardFolderMenu(folders, filter, R.string.natiq_clipboard_all_folders) { filter = it }
+                    TextButton(onClick = { creatingFolder = true }) {
+                        Text(stringResource(R.string.natiq_clipboard_new_folder))
+                    }
                     PrivateClipboardField(query, stringResource(R.string.natiq_clipboard_search), false) {
                         query = it
                     }
@@ -134,6 +183,11 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                                 headlineContent = {
                                     Text(row.text.take(240), maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 },
+                                supportingContent = {
+                                    folders.firstOrNull { it.id == row.folderId }?.let {
+                                        Text(it.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                },
                             )
                         }
                     }
@@ -143,6 +197,31 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                 TextButton(onClick = close) { Text(stringResource(android.R.string.ok)) }
             },
         )
+    }
+}
+
+@Composable
+private fun ClipboardFolderMenu(
+    folders: List<ClipboardFolder>, selected: Long?, defaultLabel: Int, choose: (Long?) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            Text(folders.firstOrNull { it.id == selected }?.name ?: stringResource(defaultLabel),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(text = { Text(stringResource(defaultLabel)) }, onClick = {
+                choose(null)
+                expanded = false
+            })
+            folders.forEach { folder ->
+                DropdownMenuItem(text = { Text(folder.name) }, onClick = {
+                    choose(folder.id)
+                    expanded = false
+                })
+            }
+        }
     }
 }
 

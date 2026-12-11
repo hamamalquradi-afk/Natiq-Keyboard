@@ -38,4 +38,9 @@
     <string name="natiq_clipboard_stale">This entry changed or was removed. Open it again.</string>
     <string name="natiq_clipboard_unavailable">Clipboard history is unavailable.</string>
     <string name="natiq_clipboard_empty">Enter some text.</string>
+    <string name="natiq_clipboard_new_folder">New clipboard folder</string>
+    <string name="natiq_clipboard_folder_name">Folder name</string>
+    <string name="natiq_clipboard_folder_error">Use a non-empty name of up to 80 characters.</string>
+    <string name="natiq_clipboard_no_folder">No folder</string>
+    <string name="natiq_clipboard_all_folders">All folders</string>
 </resources>

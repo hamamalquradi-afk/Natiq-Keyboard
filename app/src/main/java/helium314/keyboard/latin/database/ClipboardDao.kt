@@ -19,11 +19,13 @@ import helium314.keyboard.latin.utils.ChecksumCalculator
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.prefs
 import java.io.File
+import java.text.Normalizer
+import java.util.Locale
 import kotlin.collections.joinToString
 
 /** Class providing cached access to the clipboard table */
 // currently we should not need to worry about synchronizing access (though maybe we could addClip in a coroutine, then it might be relevant)
-class ClipboardDao private constructor(private val db: Database) {
+class ClipboardDao internal constructor(private val db: Database) {
     interface Listener {
         fun onClipInserted(position: Int)
         fun onClipsRemoved(position: Int, count: Int)
@@ -40,7 +42,7 @@ class ClipboardDao private constructor(private val db: Database) {
     private val cache = mutableListOf<ClipboardHistoryEntry>().apply {
         db.readableDatabase.query(
             TABLE,
-            arrayOf(COLUMN_ID, COLUMN_TIMESTAMP, COLUMN_PINNED, COLUMN_TEXT, COLUMN_FILE, COLUMN_MIME_TYPE),
+            arrayOf(COLUMN_ID, COLUMN_TIMESTAMP, COLUMN_PINNED, COLUMN_TEXT, COLUMN_FILE, COLUMN_MIME_TYPE, COLUMN_FOLDER),
             null,
             null,
             null,
@@ -55,6 +57,7 @@ class ClipboardDao private constructor(private val db: Database) {
                     it.getStringOrNull(3),
                     it.getStringOrNull(4),
                     it.getStringOrNull(5)?.split('§')?.filter { it.isNotEmpty() },
+                    if (it.isNull(6)) null else it.getLong(6),
                 ))
             }
         }
@@ -119,17 +122,21 @@ class ClipboardDao private constructor(private val db: Database) {
     }
 
     /** only public for restoring backups */
-    fun insertNewEntry(timestamp: Long, pinned: Boolean, text: String?, filename: String?, mimeTypes: List<String>?, context: Context?) {
-        val cv = ContentValues(5)
+    fun insertNewEntry(
+        timestamp: Long, pinned: Boolean, text: String?, filename: String?,
+        mimeTypes: List<String>?, context: Context?, folderId: Long? = null,
+    ) {
+        val cv = ContentValues(6)
         cv.put(COLUMN_TIMESTAMP, timestamp)
         cv.put(COLUMN_PINNED, pinned)
         cv.put(COLUMN_TEXT, text)
         cv.put(COLUMN_FILE, filename)
         // § should be a safe separator, not allowed in mime types: https://datatracker.ietf.org/doc/html/rfc6838#section-4.2
         cv.put(COLUMN_MIME_TYPE, mimeTypes?.joinToString("§"))
+        cv.put(COLUMN_FOLDER, folderId)
         val rowId = db.writableDatabase.insert(TABLE, null, cv)
 
-        val entry = ClipboardHistoryEntry(rowId, timestamp, pinned, text, filename, mimeTypes)
+        val entry = ClipboardHistoryEntry(rowId, timestamp, pinned, text, filename, mimeTypes, folderId)
         if (filename != null && context != null)
             deleteIfSizeExceeded(context.prefs())
         cache.add(entry)
@@ -159,27 +166,65 @@ class ClipboardDao private constructor(private val db: Database) {
     internal fun textHistorySnapshot(): List<ClipboardTextRow> = synchronized(this) {
         cache.mapNotNull { entry ->
             val text = entry.text ?: return@mapNotNull null
-            if (entry.filename != null) null else ClipboardTextRow(entry, text)
+            if (entry.filename != null) null else ClipboardTextRow(entry, text, entry.folderId)
         }
     }
 
-    internal fun editText(row: ClipboardTextRow, newText: String): ClipboardTextEdit = synchronized(this) {
-        if (newText.isBlank()) return@synchronized ClipboardTextEdit.EMPTY
+    internal fun folders(): List<ClipboardFolder> = synchronized(this) {
+        db.readableDatabase.query(FOLDER_TABLE, arrayOf(COLUMN_ID, "NAME"),
+            null, null, null, null, "NAME_KEY", null).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(ClipboardFolder(cursor.getLong(0), cursor.getString(1)))
+            }
+        }
+    }
+
+    // Existing folders are reused on duplicate names and when a backup is restored.
+    internal fun ensureFolder(rawName: String): ClipboardFolder? = synchronized(this) {
+        val name = rawName.trim()
+        if (name.isBlank() || name.codePointCount(0, name.length) > 80 ||
+            name.any { Character.isISOControl(it) }) return@synchronized null
+        val key = Normalizer.normalize(name.lowercase(Locale.ROOT), Normalizer.Form.NFC)
+        val sql = db.writableDatabase
+        val values = ContentValues(2).apply {
+            put("NAME", name)
+            put("NAME_KEY", key)
+        }
+        sql.insertWithOnConflict(FOLDER_TABLE, null, values,
+            android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE)
+        sql.query(FOLDER_TABLE, arrayOf(COLUMN_ID, "NAME"), "NAME_KEY = ?",
+            arrayOf(key), null, null, null).use {
+            if (it.moveToFirst()) ClipboardFolder(it.getLong(0), it.getString(1)) else null
+        }
+    }
+
+    internal fun editText(
+        row: ClipboardTextRow, newText: String, destination: Long? = row.folderId,
+    ): ClipboardTextEdit = synchronized(this) {
+        if (newText.isBlank() && newText != row.text) return@synchronized ClipboardTextEdit.EMPTY
         val entry = cache.firstOrNull { it === row.entry }
-        if (entry == null || entry.filename != null || entry.text != row.text)
+        if (entry == null || entry.filename != null || entry.text != row.text || entry.folderId != row.folderId)
             return@synchronized ClipboardTextEdit.STALE
-        if (newText == row.text) return@synchronized ClipboardTextEdit.SAVED
-        if (cache.any { it !== entry && it.filename == null && it.text == newText })
+        val textChanged = newText != row.text
+        if (!textChanged && destination == row.folderId) return@synchronized ClipboardTextEdit.SAVED
+        if (textChanged && cache.any { it !== entry && it.filename == null && it.text == newText })
             return@synchronized ClipboardTextEdit.DUPLICATE
-        val values = ContentValues(1).apply { put(COLUMN_TEXT, newText) }
+        val values = ContentValues(2).apply {
+            put(COLUMN_TEXT, newText)
+            put(COLUMN_FOLDER, destination)
+        }
         val changed = try {
-            db.writableDatabase.update(TABLE, values, "$COLUMN_ID = ? AND $COLUMN_TEXT = ?",
-                arrayOf(entry.id.toString(), row.text))
+            val sql = db.writableDatabase
+            if (destination != null && !sql.query(FOLDER_TABLE, arrayOf(COLUMN_ID), "$COLUMN_ID = ?",
+                    arrayOf(destination.toString()), null, null, null).use { it.moveToFirst() })
+                return@synchronized ClipboardTextEdit.STALE
+            sql.update(TABLE, values, "$COLUMN_ID = ? AND $COLUMN_TEXT = ?", arrayOf(entry.id.toString(), row.text))
         } catch (_: android.database.sqlite.SQLiteException) {
             return@synchronized ClipboardTextEdit.UNAVAILABLE
         }
         if (changed != 1) return@synchronized ClipboardTextEdit.STALE
         entry.text = newText
+        entry.folderId = destination
         listener?.onClipsReset()
         ClipboardTextEdit.SAVED
     }
@@ -280,6 +325,8 @@ class ClipboardDao private constructor(private val db: Database) {
         private const val TAG = "ClipboardDao"
 
         private const val TABLE = "CLIPBOARD"
+        private const val FOLDER_TABLE = "CLIPBOARD_FOLDER"
+        private const val COLUMN_FOLDER = "FOLDER_ID"
         // it's possible timestamp is not unique, so we use a separate ID
         // ID is generated and returned on insert, see https://sqlite.org/rowidtable.html
         private const val COLUMN_ID = "ID"
@@ -299,6 +346,15 @@ class ClipboardDao private constructor(private val db: Database) {
 
         const val ADD_FILE_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_FILE TEXT"
         const val ADD_MIME_TYPE_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_MIME_TYPE TEXT"
+        const val CREATE_FOLDERS = """
+            CREATE TABLE $FOLDER_TABLE (
+                $COLUMN_ID INTEGER PRIMARY KEY,
+                NAME TEXT NOT NULL,
+                NAME_KEY TEXT NOT NULL UNIQUE
+            )
+        """
+        const val ADD_FOLDER_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_FOLDER INTEGER REFERENCES $FOLDER_TABLE($COLUMN_ID)"
+
 
         private var instance: ClipboardDao? = null
         lateinit var clipFilesDir: File

@@ -23,8 +23,12 @@ class ClipboardHistoryEntry(
     var isPinned: Boolean,
     text: String?,
     val filename: String?,
-    val mimeTypes: List<String>?
+    val mimeTypes: List<String>?,
+    folderId: Long? = null,
 ) : Comparable<ClipboardHistoryEntry> {
+    var folderId: Long? = folderId
+        internal set
+
     var text: String? = text
         internal set
 

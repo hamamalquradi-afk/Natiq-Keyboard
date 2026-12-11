@@ -81,6 +81,15 @@
 - Local focused JVM XML: **149 passed, 0 failed, 0 skipped**, including the two new clipboard fixtures. This is not a physical-device clipboard UI test.
 - Next independent work: persistent clipboard folders with a non-destructive SQLite migration and assignment/filter UI, then clipboard protection. Keep F1 personal-vocabulary encryption and F2 authorized-provider proof outstanding; do not mark a release gate as accepted.
 
+## F2 direct continuation — persistent clipboard folders
+
+- Prior [clipboard search/edit CI 48677519910](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48677519910) succeeded; independent XML artifact 16471011351 showed 149 passes with zero errors, failures or skips.
+- CLIP-006 implementation: Preview Settings → Preferences → Clipboard history → Manage saved clipboard text can create and filter persistent folders, then assign or remove a folder when editing a clip. Saving the text and folder together is one database update; the pin, original timestamp and the rest of the history are unchanged. Case/canonical-equivalent names reuse the existing folder instead of creating a duplicate.
+- SQLite v3→v4 creates the folder catalog and adds a nullable relation without deleting or rebuilding existing clips. Existing text/media metadata and pin flags remain intact. Legacy backups load without folders; new database backups restore folder names, membership and empty folders, remapped to local IDs.
+- Synthetic SQLite fixtures cover v3 migration, persistence across reopening, combined editing/assignment and filter, and backup folder ID remapping while retaining the pin. No physical-device acceptance, no encrypted vault or clipboard lock claim, no APK.
+- Exact local targeted JVM XML: **152 passed, 0 failed, 0 errors, 0 skipped**. GitHub CI and testing on a physical phone are independent.
+- Next: implement the clipboard protection path (authenticated locking, Android Keystore-backed encrypted storage with migration and no silent data loss), then remaining writing tools and compliant translation provider. F1 personal-dictionary encryption acceptance remains open. Do not mark either phase accepted.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint
