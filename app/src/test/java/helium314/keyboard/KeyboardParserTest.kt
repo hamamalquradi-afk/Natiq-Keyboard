@@ -25,6 +25,10 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.LocaleKeyboardInfos
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.RichInputMethodSubtype
+import helium314.keyboard.latin.common.Constants.Subtype.ExtraValue.LOCALIZED_NUMBER_ROW
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.settings.SettingsSubtype.Companion.toSettingsSubtype
+import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.POPUP_KEYS_LAYOUT
 import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
@@ -546,6 +550,43 @@ f""", // no newline at the end
         }
     }
 
+    @Test fun natiqArabicNumberRowsFollowPreferenceInAlphabetAndSymbols() {
+        val arabic = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.forLanguageTag("ar"), "arabic", true)
+        val english = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
+        val settings = latinIME.prefs()
+        val western = "1234567890"
+        val eastern = "١٢٣٤٥٦٧٨٩٠"
+        fun check(subtype: InputMethodSubtype, element: KeyboardElement, digitRow: Boolean,
+                  primary: String, alternative: String?) {
+            val (keyboard, rows) = buildKeyboard(EditorInfo(), subtype, element, digitRow, numberRowInSymbols = true)
+            assertEquals(RichInputMethodSubtype.get(subtype).locale, keyboard.mId.subtype.locale)
+            for ((index, digit) in primary.withIndex()) {
+                val key = rows.first().single { it.mCode == digit.code }
+                assertEquals(digit.toString(), key.mLabel)
+                if (alternative != null) assertTrue(
+                    key.mPopupKeys.orEmpty().any { it.mCode == alternative[index].code },
+                    "Missing alternate digit for $digit on $element",
+                )
+            }
+        }
+        try {
+            for (local in listOf(false, true, false)) {
+                settings.edit().putBoolean(Settings.PREF_LOCALIZED_NUMBER_ROW, local).commit()
+                val primary = if (local) eastern else western
+                val other = if (local) western else eastern
+                check(arabic, KeyboardElement.ALPHABET, true, primary, other)
+                check(arabic, KeyboardElement.SYMBOLS, true, primary, other)
+                check(arabic, KeyboardElement.SYMBOLS, false, primary, other)
+                check(english, KeyboardElement.ALPHABET, true, western, null)
+                val overridden = arabic.toSettingsSubtype()
+                    .with(LOCALIZED_NUMBER_ROW, (!local).toString()).toAdditionalSubtype()
+                check(overridden, KeyboardElement.ALPHABET, true, other, primary)
+            }
+        } finally {
+            settings.edit().remove(Settings.PREF_LOCALIZED_NUMBER_ROW).apply()
+        }
+    }
+
     @Test fun natiqPickerSwitchesPagesAndReturnsToTypingWithoutRetogglingCurrentPage() {
         val actions = mock(KeyboardState.SwitchActions::class.java)
         val state = KeyboardState(actions)
@@ -657,7 +698,10 @@ f""", // no newline at the end
         }
     }
 
-    private fun buildKeyboard(editorInfo: EditorInfo, subtype: InputMethodSubtype, element: KeyboardElement): Pair<Keyboard, List<List<KeyParams>>> {
+    private fun buildKeyboard(
+        editorInfo: EditorInfo, subtype: InputMethodSubtype, element: KeyboardElement,
+        numberRowEnabled: Boolean = false, numberRowInSymbols: Boolean = false,
+    ): Pair<Keyboard, List<List<KeyParams>>> {
         val layoutParams = KeyboardLayoutSet.Params()
         val editorInfoField = KeyboardLayoutSet.Params::class.java.getDeclaredField("editorInfo").apply { isAccessible = true }
         editorInfoField.set(layoutParams, editorInfo)
@@ -670,7 +714,9 @@ f""", // no newline at the end
 
         val keysInRowsField = KeyboardBuilder::class.java.getDeclaredField("keysInRows").apply { isAccessible = true }
 
-        val id = KeyboardId(element, layoutParams)
+        val id = KeyboardId(element, layoutParams).copy(
+            numberRowEnabled = numberRowEnabled, numberRowInSymbols = numberRowInSymbols,
+        ).apply { this.editorInfo = editorInfo }
         val builder = KeyboardBuilder(latinIME, KeyboardParams(UniqueKeysCache.NO_CACHE))
         builder.load(id)
         @Suppress("UNCHECKED_CAST")

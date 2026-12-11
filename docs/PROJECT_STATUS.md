@@ -172,6 +172,12 @@
 - Focused local JVM XML: 179 passed, zero failures, errors or skips. New fixtures verify the actual Arabic and English key maps render the dotted-circle labels but emit only combining marks, and preserve letters and following text in a synthetic editor when inserting fatha, damma or tanween. The existing mode-switch fixture also now verifies entering and exiting the diacritic page.
 - Existing Arabic-vs-Western digit settings were located and not changed in this batch; their UI-041 device behavior still needs verification. Protected media, compliant translation, and real-device phase evidence remain open. No standalone APK assembled and no phase accepted.
 
+## F2 scheduled continuation — consistent Arabic and Western digits
+
+- Incoming [diacritics CI 48721033611](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48721033611) succeeded; artifact 16490602120 XML confirms 179 passed with zero failures, errors or skips.
+- UI-041: Preview now reads the numeral preference from the subtype being rendered, honoring that language's explicit override before the shared default. Previously the parser used the current global settings snapshot, which could describe a different subtype when building a layout. Reuses the existing Localize number row control, number row, symbol-row option, and long-press alternates. Does not change the typing language, English digits, dedicated programming or math keys, or numeric-only editor layouts.
+- Focused local JVM XML: 180 passed with zero failures, errors or skips. The new fixture toggles both forms across the Arabic alphabet, ordinary symbols, and symbols-only numeric rows, checks displayed labels and emitted code points, verifies long-press alternates and the per-language override, and preserves Western digits for English. The phone settings flow and physical keyboard behavior remain pending, as do protected media integration and the translation provider. No APK or phase acceptance.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

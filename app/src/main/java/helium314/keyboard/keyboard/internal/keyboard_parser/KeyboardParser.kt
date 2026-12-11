@@ -23,6 +23,8 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.LayoutType
 import helium314.keyboard.latin.utils.POPUP_KEYS_LAYOUT
 import helium314.keyboard.latin.utils.POPUP_KEYS_NUMBER
+import helium314.keyboard.latin.utils.getHasLocalizedNumberRow
+import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.replaceFirst
 import helium314.keyboard.latin.utils.splitAt
 import helium314.keyboard.latin.utils.sumOf
@@ -321,7 +323,12 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         val row = LayoutParser.parseLayout(LayoutType.NUMBER_ROW, params, context).first()
         val localizedNumbers = params.mLocaleKeyboardInfos.localizedNumberKeys
         if (localizedNumbers?.size != 10) return row
-        if (Settings.getValues().mLocalizedNumberRow) {
+        // A layout can be built before its subtype becomes active. Use the layout's own
+        // per-language override, not the global settings snapshot for another keyboard.
+        val useLocalizedNumbers = if (BuildConfig.BUILD_TYPE == "preview")
+            getHasLocalizedNumberRow(params.mId.subtype.rawSubtype, context.prefs())
+        else Settings.getValues().mLocalizedNumberRow
+        if (useLocalizedNumbers) {
             // replace 0-9 with localized numbers, and move latin number into popup
             for (i in row.indices) {
                 val key = row[i]
