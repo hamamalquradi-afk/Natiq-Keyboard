@@ -2,6 +2,7 @@
 package helium314.keyboard.latin
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -157,8 +158,10 @@ class NatiqClipboardImeTest {
         val host = instrumentation.context.packageName
         check(host != app.packageName)
         val target = host + "/" + NatiqClipboardTestEditor::class.java.name
+        // API 31's am parser does not implement a named --activity-new-task switch.
+        val flags = (Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).toString(16)
         val command = automation.executeShellCommand(
-            "am start -W --activity-new-task --activity-single-top -n $target --ez $IMAGE_MODE $imageCase"
+            "am start -W -f 0x$flags -n $target --ez $IMAGE_MODE $imageCase"
         )
         val launch = ParcelFileDescriptor.AutoCloseInputStream(command).bufferedReader().use { it.readText() }
         assertTrue("Fixture launch failed: $launch", launch.lineSequence().any {
