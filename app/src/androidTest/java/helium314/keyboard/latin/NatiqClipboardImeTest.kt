@@ -292,12 +292,15 @@ class NatiqClipboardImeTest {
             }
 
             val space = keyBounds(app.getString(R.string.spoken_description_space))
-            swipeOneStep(space, back) {
-                assertHost("space swipe crosses the whole family emoji", originalText, withoutFamily.length)
-            }
-            swipeOneStep(space, -back) {
-                assertHost("reverse space swipe restores the caret", originalText, GESTURE_PREFIX.length)
-            }
+            // This is an intentional cursor gesture, not a swipe while typing rapidly.
+            // Let the normal typing guard expire before DOWN, not while holding Space
+            // (a held Space legitimately opens the Android language picker).
+            val typingGuard = app.resources.getInteger(R.integer.config_gesture_static_time_threshold_after_fast_typing)
+            SystemClock.sleep(typingGuard.toLong() + 150)
+            swipeOneStep(space, back)
+            assertHost("space swipe crosses the whole family emoji", originalText, withoutFamily.length)
+            swipeOneStep(space, -back)
+            assertHost("reverse space swipe restores the caret", originalText, GESTURE_PREFIX.length)
             val delete = keyBounds(app.getString(R.string.spoken_description_delete))
             swipeOneStep(delete, -step) {
                 assertHost("held delete selects exactly the family emoji", originalText,
@@ -322,7 +325,7 @@ class NatiqClipboardImeTest {
         }
     }
 
-    private fun swipeOneStep(bounds: Rect, dx: Float, whileHeld: () -> Unit) {
+    private fun swipeOneStep(bounds: Rect, dx: Float, whileHeld: (() -> Unit)? = null) {
         val x = bounds.exactCenterX()
         val y = bounds.exactCenterY()
         val down = SystemClock.uptimeMillis()
@@ -341,7 +344,7 @@ class NatiqClipboardImeTest {
         try {
             SystemClock.sleep(45)
             emit(MotionEvent.ACTION_MOVE, dx)
-            whileHeld()
+            whileHeld?.invoke()
             release = true
         } finally {
             emit(if (release) MotionEvent.ACTION_UP else MotionEvent.ACTION_CANCEL, dx)
