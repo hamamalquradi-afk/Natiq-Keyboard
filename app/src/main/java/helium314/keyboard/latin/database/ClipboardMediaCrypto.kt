@@ -57,6 +57,7 @@ internal class ClipboardMediaCrypto(private val key: SecretKey) {
         private const val TAG_BYTES = 16
         private const val HEADER_BYTES = 1 + IV_BYTES
         private const val OVERHEAD = HEADER_BYTES + TAG_BYTES
+        const val MAX_ENVELOPE_BYTES = MAX_CONTENT_BYTES + OVERHEAD
         private val DOMAIN = "NATIQ/clipboard/media/v1/".toByteArray(Charsets.UTF_8)
     }
 }

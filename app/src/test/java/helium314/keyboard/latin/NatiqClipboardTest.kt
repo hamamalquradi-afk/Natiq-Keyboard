@@ -30,6 +30,7 @@ import helium314.keyboard.latin.database.ClipboardTextEdit
 import helium314.keyboard.latin.database.ClipboardTextCrypto
 import helium314.keyboard.latin.database.ClipboardKeyProvider
 import helium314.keyboard.latin.database.ClipboardMediaCrypto
+import helium314.keyboard.latin.database.ClipboardMediaStore
 import helium314.keyboard.latin.database.Database
 import helium314.keyboard.latin.database.clipboardCopyTime
 import helium314.keyboard.latin.database.filterClipboardText
@@ -47,6 +48,10 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertFailsWith
 import javax.crypto.spec.SecretKeySpec
 import java.security.GeneralSecurityException
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.io.InputStream
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -221,6 +226,74 @@ class NatiqClipboardTest {
         val sealed = crypto.seal(id, atLimit)
         assertContentEquals(atLimit, crypto.open(id, sealed))
         assertFailsWith<GeneralSecurityException> { crypto.open(id, sealed + 0.toByte()) }
+    }
+
+    @Test fun mediaStoreCommitsOnlyOpaqueEncryptedFilesAndReadsAfterReopen() {
+        val context = RuntimeEnvironment.getApplication()
+        val crypto = ClipboardMediaCrypto(SecretKeySpec(ByteArray(32) { 71 }, "AES"))
+        val store = ClipboardMediaStore(context, crypto)
+        val payload = ByteArray(20_000) { (it % 19).toByte() }
+        val first = store.put(payload.inputStream()) { true }
+        val second = store.put(payload.inputStream()) { true }
+        val directory = File(context.noBackupFilesDir, "natiq-clipboard-media-v1")
+        val file = File(directory, "$first.ncm")
+        val other = File(directory, "$second.ncm")
+        try {
+            assertFalse(first == second)
+            assertEquals(setOf(file.name, other.name), directory.list().orEmpty().toSet())
+            val encoded = file.readBytes()
+            assertFalse(encoded.contentEquals(payload))
+            assertFalse(encoded.contentEquals(other.readBytes()))
+            assertEquals(payload.size + 29, encoded.size)
+            assertContentEquals(payload, ClipboardMediaStore(context, crypto).read(first) { true })
+            assertFalse(File(context.filesDir, "clipboard/${file.name}").exists())
+            assertFailsWith<GeneralSecurityException> {
+                ClipboardMediaStore(context, ClipboardMediaCrypto(SecretKeySpec(ByteArray(32) { 8 }, "AES")))
+                    .read(first) { true }
+            }
+            other.writeBytes(encoded)
+            assertFailsWith<GeneralSecurityException> { store.read(second) { true } }
+            encoded[encoded.lastIndex] = (encoded.last().toInt() xor 1).toByte()
+            file.writeBytes(encoded)
+            assertFailsWith<GeneralSecurityException> { store.read(first) { true } }
+        } finally {
+            store.delete(first)
+            store.delete(second)
+        }
+        assertTrue(directory.list().orEmpty().isEmpty())
+        assertFailsWith<FileNotFoundException> { store.read(first) { true } }
+    }
+
+    @Test fun mediaStoreRejectsLockedInterruptedAndOversizedWritesWithoutLeftovers() {
+        val context = RuntimeEnvironment.getApplication()
+        val store = ClipboardMediaStore(context, ClipboardMediaCrypto(SecretKeySpec(ByteArray(32) { 8 }, "AES")))
+        val payload = byteArrayOf(12, 34)
+        val directory = File(context.noBackupFilesDir, "natiq-clipboard-media-v1")
+        val keep = store.put(payload.inputStream()) { true }
+        val retained = setOf("$keep.ncm")
+        try {
+            assertFailsWith<FileNotFoundException> { store.put(payload.inputStream()) { false } }
+            for (closeOn in 2..4) {
+                var checks = 0
+                assertFailsWith<FileNotFoundException> { store.put(payload.inputStream()) { ++checks < closeOn } }
+                assertEquals(retained, directory.list().orEmpty().toSet())
+            }
+            var checks = 0
+            assertFailsWith<FileNotFoundException> { store.read(keep) { ++checks == 1 } }
+            assertFailsWith<IOException> {
+                store.put(object : InputStream() {
+                    override fun read(): Int = throw IOException("interrupted")
+                }) { true }
+            }
+            assertFailsWith<GeneralSecurityException> { store.put(byteArrayOf().inputStream()) { true } }
+            assertFailsWith<IOException> {
+                store.put(ByteArray(ClipboardMediaCrypto.MAX_CONTENT_BYTES + 1).inputStream()) { true }
+            }
+            assertEquals(retained, directory.list().orEmpty().toSet())
+            assertContentEquals(payload, store.read(keep) { true })
+        } finally {
+            store.delete(keep)
+        }
     }
 
     @Test fun noCaptureWithoutEditorOrForProtectedFields() {
