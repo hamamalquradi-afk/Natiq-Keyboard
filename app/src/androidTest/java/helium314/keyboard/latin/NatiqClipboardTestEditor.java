@@ -15,6 +15,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 
 import java.io.InputStream;
 import java.security.MessageDigest;
@@ -30,6 +31,38 @@ public final class NatiqClipboardTestEditor extends Activity {
     private static final String TRACE = "NatiqImeFixture";
     private static final char[] HEX = "0123456789abcdef".toCharArray();
     private EditText editor;
+    private boolean waitingForActiveEditor;
+    private int attemptsRemaining;
+    private final Runnable showWhenEditorIsServed = new Runnable() {
+        @Override
+        public void run() {
+            if (editor == null || !editor.hasWindowFocus() || !editor.hasFocus() || !waitingForActiveEditor) return;
+            final WindowInsets insets = editor.getRootWindowInsets();
+            if (insets != null && insets.isVisible(WindowInsets.Type.ime())) {
+                waitingForActiveEditor = false;
+                return;
+            }
+            // Window focus and an active InputConnection are separate Android events.
+            final InputMethodManager imm = getSystemService(InputMethodManager.class);
+            if (!imm.isActive(editor)) {
+                if (--attemptsRemaining > 0) {
+                    editor.postDelayed(this, 100);
+                } else {
+                    waitingForActiveEditor = false;
+                    Log.i(TRACE, "fixture timed out before the editor was served");
+                }
+                return;
+            }
+            waitingForActiveEditor = false;
+            final WindowInsetsController controller = editor.getWindowInsetsController();
+            if (controller != null) {
+                controller.show(WindowInsets.Type.ime());
+            } else {
+                imm.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT);
+            }
+            Log.i(TRACE, "served editor requested software keyboard; controller=" + (controller != null));
+        }
+    };
 
     static String toHex(final byte[] bytes) {
         final char[] out = new char[bytes.length * 2];
@@ -44,15 +77,15 @@ public final class NatiqClipboardTestEditor extends Activity {
     protected void onCreate(final Bundle state) {
         super.onCreate(state);
         final boolean imageCase = getIntent().getBooleanExtra(IMAGE_MODE, false);
-        editor = imageCase ? new EditText(this) {
+        editor = new EditText(this) {
             @Override
             public InputConnection onCreateInputConnection(final EditorInfo info) {
                 final InputConnection connection = super.onCreateInputConnection(info);
-                Log.i(TRACE, "native editor advertises image/png=" +
+                Log.i(TRACE, "native editor connection=" + (connection != null) + ", image/png=" +
                         (info.contentMimeTypes != null && Arrays.asList(info.contentMimeTypes).contains("image/png")));
                 return connection;
             }
-        } : new EditText(this);
+        };
         editor.setContentDescription(EDITOR);
         editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         editor.setText(PREFIX + SUFFIX);
@@ -104,7 +137,11 @@ public final class NatiqClipboardTestEditor extends Activity {
                 }
             });
         }
-        setContentView(editor);
+        editor.setMinLines(2);
+        final FrameLayout host = new FrameLayout(this);
+        host.addView(editor, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+        setContentView(host);
         Log.i(TRACE, "fixture editor attached; image=" + imageCase);
         editor.requestFocus();
     }
@@ -112,25 +149,19 @@ public final class NatiqClipboardTestEditor extends Activity {
     @Override
     public void onWindowFocusChanged(final boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && editor != null) {
-            // Start after window focus has settled; a window transition can hide an earlier request.
-            editor.postDelayed(() -> {
-                if (editor.hasWindowFocus() && editor.hasFocus()) {
-                    final WindowInsetsController controller = editor.getWindowInsetsController();
-                    if (controller != null) {
-                        controller.show(WindowInsets.Type.ime());
-                    }
-                    Log.i(TRACE, "focused editor requested software keyboard; controller=" + (controller != null));
-                }
-            }, 250);
-            editor.postDelayed(() -> {
-                if (!editor.hasWindowFocus() || !editor.hasFocus()) return;
-                final WindowInsets insets = editor.getRootWindowInsets();
-                if (insets != null && insets.isVisible(WindowInsets.Type.ime())) return;
-                final boolean requested = getSystemService(InputMethodManager.class)
-                        .showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT);
-                Log.i(TRACE, "focused editor soft keyboard fallback requested=" + requested);
-            }, 750);
+        if (editor == null) return;
+        editor.removeCallbacks(showWhenEditorIsServed);
+        waitingForActiveEditor = hasFocus;
+        if (hasFocus) {
+            attemptsRemaining = 25;
+            editor.post(showWhenEditorIsServed);
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        waitingForActiveEditor = false;
+        if (editor != null) editor.removeCallbacks(showWhenEditorIsServed);
+        super.onDestroy();
     }
 }

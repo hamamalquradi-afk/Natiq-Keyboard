@@ -159,7 +159,9 @@ class NatiqClipboardImeTest {
         val command = automation.executeShellCommand("am start -W -f 0x10008000 -n $target --ez $IMAGE_MODE $imageCase")
         val launch = ParcelFileDescriptor.AutoCloseInputStream(command).bufferedReader().use { it.readText() }
         assertTrue("Fixture launch failed: $launch", launch.lineSequence().any { it.trim() == "Status: ok" })
-        val editorBounds = waitFor("host editor") {
+        val editorBounds = waitFor("active fixture window and focused host editor", windowFilter = {
+            it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        }) {
             it.packageName == host && it.contentDescription == EDITOR && it.isFocused &&
                 (!imageCase || it.stateDescription == WAITING)
         }
@@ -168,7 +170,7 @@ class NatiqClipboardImeTest {
         if (!automation.windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }) {
             tap(editorBounds)
         }
-        waitFor("NATIQ input window") {
+        waitFor("NATIQ input window", windowFilter = { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }) {
             it.packageName == app.packageName && it.viewIdResourceName?.endsWith(":id/keyboard_view") == true
         }
         return host
@@ -191,11 +193,13 @@ class NatiqClipboardImeTest {
     private fun waitFor(
         label: String,
         diagnoseModes: Boolean = false,
+        windowFilter: (AccessibilityWindowInfo) -> Boolean = { true },
         matches: (AccessibilityNodeInfo) -> Boolean
     ): Rect {
         val end = SystemClock.uptimeMillis() + 12_000
         while (SystemClock.uptimeMillis() < end) {
             for (window in automation.windows) {
+                if (!windowFilter(window)) continue
                 val root = window.root ?: continue
                 find(root, matches)?.let { return it }
             }
