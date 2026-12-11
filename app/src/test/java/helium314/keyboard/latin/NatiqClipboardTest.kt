@@ -27,6 +27,7 @@ import helium314.keyboard.latin.database.ClipboardPhraseResult
 import helium314.keyboard.settings.screens.MAX_INLINE_SHARE_LENGTH
 import helium314.keyboard.settings.screens.openNatiqClipboardShare
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.ChecksumCalculator
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.database.ClipboardDao
@@ -63,6 +64,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
+import java.io.RandomAccessFile
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -412,6 +414,104 @@ class NatiqClipboardTest {
             assertEquals(null, decodeProtectedClipboardThumbnail(byteArrayOf(22, 9, 5, 1), 320))
         } finally {
             original.recycle()
+        }
+    }
+
+    @Test fun legacyImagesMigrateOncePreservingIdentitiesAndSharedFileLifetime() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-legacy-images.db"
+        val key = ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 21 }, "AES") }
+        val root = File(context.cacheDir, "legacy-clipboard-fixture").apply { mkdirs() }
+        val payload = byteArrayOf(14, 5, 71, 32, 99)
+        val filename = ChecksumCalculator.checksum(payload.inputStream()) + ".png"
+        val source = File(root, filename).apply { writeBytes(payload) }
+        val unrelated = File(root, "legacy-note.txt").apply { writeText("leave intact") }
+        val encrypted = File(context.noBackupFilesDir, "natiq-clipboard-media-v1")
+        try {
+            Database(context, name).use { db ->
+                val dao = ClipboardDao(db, key, context)
+                val folder = assertNotNull(dao.ensureFolder("Images"))
+                dao.insertNewEntry(9, true, "Pinned caption", filename, listOf("image/png"), null, folder.id, 13)
+                dao.insertNewEntry(17, false, "Other caption", filename, listOf("image/png"), null)
+                val pinnedId = dao.getAll().single { it.isPinned }.id
+                val otherId = dao.getAll().single { !it.isPinned }.id
+                assertEquals(0, dao.migrateLegacyImages(root) { false })
+                assertContentEquals(payload, source.readBytes())
+                assertEquals(1, dao.migrateLegacyImages(root) { true })
+                assertFalse(source.exists())
+                assertEquals("leave intact", unrelated.readText())
+                assertEquals(0, dao.migrateLegacyImages(root) { true })
+                val pinned = assertNotNull(dao.findById(pinnedId))
+                val other = assertNotNull(dao.findById(otherId))
+                assertTrue(pinned.isPinned)
+                assertEquals(9L, pinned.timeStamp)
+                assertEquals(13L, pinned.lastUsedAt)
+                assertEquals(folder.id, pinned.folderId)
+                assertEquals("Pinned caption", pinned.text)
+                assertEquals("Other caption", other.text)
+                assertEquals(17L, other.timeStamp)
+                assertEquals(listOf("image/png"), pinned.mimeTypes)
+                assertEquals(pinned.filename, other.filename)
+                val token = assertNotNull(parseProtectedClipboardFilename(pinned.filename))
+                assertEquals(setOf("$token.ncm"), encrypted.list().orEmpty().toSet())
+                assertContentEquals(payload, dao.readProtectedMedia(token) { true })
+                assertTrue(dao.deleteUnpinnedEntry(other))
+                assertContentEquals(payload, dao.readProtectedMedia(token) { true })
+                Database(context, name).use { reopened ->
+                    val reopenedDao = ClipboardDao(reopened, key, context)
+                    assertEquals(pinned.id, reopenedDao.protectedMediaInfo(token)?.id)
+                    assertContentEquals(payload, reopenedDao.readProtectedMedia(token) { true })
+                    reopenedDao.togglePinned(pinned.id)
+                    assertTrue(reopenedDao.deleteUnpinnedEntry(assertNotNull(reopenedDao.findById(pinned.id))))
+                }
+                assertTrue(encrypted.list().orEmpty().isEmpty())
+            }
+        } finally {
+            context.deleteDatabase(name)
+            root.deleteRecursively()
+            encrypted.deleteRecursively()
+        }
+    }
+
+    @Test fun legacyImageMigrationLeavesCorruptOversizeAndRelockedSourcesIntact() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-legacy-images-refuse.db"
+        val key = ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 19 }, "AES") }
+        val root = File(context.cacheDir, "legacy-refusal-fixture").apply { mkdirs() }
+        val valid = byteArrayOf(5, 9, 1)
+        val filename = ChecksumCalculator.checksum(valid.inputStream()) + ".png"
+        val source = File(root, filename).apply { writeBytes(valid) }
+        val corrupt = File(root, "${"0".repeat(64)}.png").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val huge = File(root, "${"2".repeat(64)}.png")
+        RandomAccessFile(huge, "rw").use { it.setLength(ClipboardMediaCrypto.MAX_CONTENT_BYTES + 1L) }
+        val unknown = File(root, "unrecognized.png").apply { writeBytes(byteArrayOf(22)) }
+        val encrypted = File(context.noBackupFilesDir, "natiq-clipboard-media-v1")
+        try {
+            Database(context, name).use { db ->
+                val dao = ClipboardDao(db, key, context)
+                listOf(source, corrupt, huge, unknown).forEachIndexed { index, file ->
+                    dao.insertNewEntry(index.toLong(), true, null, file.name, listOf("image/png"), null)
+                }
+                // Latest captured source is tried first; flip the gate in the SQLite update.
+                val original = dao.getAll().single { it.filename == source.name }
+                dao.insertNewEntry(100, true, null, source.name, listOf("image/png"), null)
+                assertNotNull(dao.findById(original.id))
+                var checks = 0
+                assertEquals(0, dao.migrateLegacyImages(root) { ++checks < 10 })
+                assertTrue(checks >= 10)
+                assertContentEquals(valid, source.readBytes())
+                assertEquals(filename, dao.findById(original.id)?.filename)
+                assertTrue(encrypted.list().orEmpty().isEmpty())
+                assertEquals(1, dao.migrateLegacyImages(root) { true })
+                assertFalse(source.exists())
+                assertTrue(corrupt.exists() && huge.exists() && unknown.exists())
+                assertEquals(5, dao.count())
+                assertEquals(1, encrypted.list().orEmpty().size)
+            }
+        } finally {
+            context.deleteDatabase(name)
+            root.deleteRecursively()
+            encrypted.deleteRecursively()
         }
     }
 

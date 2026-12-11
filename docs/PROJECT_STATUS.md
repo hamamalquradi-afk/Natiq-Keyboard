@@ -202,6 +202,15 @@
 - Exact local focused JVM tests: 186 passed, zero failures, errors or skips. Added fixtures for source and output bounds, and a native-graphics Robolectric decode of a generated 1024×512 PNG down to 256×128, checking the pixel and corrupt-input fallback. These are not physical-device or full IME lifecycle tests.
 - Old images are not yet migrated and same-content protected image deduplication is still missing. The actual cross-app Android URI grant path and UI responsiveness on a phone remain open. Translation remains blocked. No APK or phase acceptance.
 
+## F2 scheduled continuation — verified legacy image migration
+
+- Incoming [protected thumbnail CI 48736940442](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48736940442) succeeded; artifact 16497571182 XML confirms 186 passed with zero failures, errors or skips.
+- SEC-001: on Android 8+, Preview attempts migration of recognized old image files on an I/O worker after clipboard startup or vault unlock. A migration candidate is a direct file with a valid legacy SHA-256-based name, matching image rows, and bytes within the existing protected store limit. Unknown, oversized, missing, corrupt or changed entries are not converted.
+- The encrypted replacement is opened and authenticated again, and its decoded bytes must match the old content address. All rows for that file are updated in one database transaction, preserving row IDs, pins, folders, copy and last-use times, MIME metadata and authenticated captions. Only then is the old file unlinked. A failure or vault relock before commit keeps the original reference and bytes and removes the unpublished ciphertext. If the process is interrupted, startup cleanup can remove a ciphertext without a committed row. If old-file removal fails, later startup can retry cleanup; unlink is not a promise of forensic erasure or deletion of old external backups.
+- Shared legacy references migrate to one encrypted asset: removing one row does not remove the asset while another row uses it. New protected captures are not deduplicated by binary content. Images outside the recognized legacy format and over 8 MiB still use the previous behavior; no data is truncated by migration.
+- Exact local focused JVM: 188 passed, zero failures, errors or skips. New database/file fixtures validate original digest matching and copy time, pinned state, folders, captions, shared references, reopen, repeat migration, delete of last reference, refusal of unrecognized/corrupt/oversized input, and rollback when the vault relocks during database update.
+- Cross-app Android URI grants, actual on-device Keystore migration and physical performance remain unverified. Translation remains blocked. No standalone APK or phase acceptance.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

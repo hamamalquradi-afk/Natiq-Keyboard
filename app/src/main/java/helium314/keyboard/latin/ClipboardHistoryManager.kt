@@ -61,6 +61,7 @@ class ClipboardHistoryManager(
     private var historyListener: ClipboardDao.Listener? = null
     private var tempPrimaryClip = false
     private var protectedCapture: Job? = null
+    private var mediaMigration: Job? = null
     private val accessScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private fun locked() = NatiqClipboardLock.isLocked(latinIME)
@@ -74,6 +75,7 @@ class ClipboardHistoryManager(
                 if (ready != null) {
                     ready.listener = historyListener
                     historyListener?.onClipsReset()
+                    migrateProtectedHistory(ready)
                 }
             }
         }
@@ -83,12 +85,25 @@ class ClipboardHistoryManager(
                     removeClipboardSuggestion()
                     val switcher = KeyboardSwitcher.getInstance()
                     if (switcher.isShowingClipboardHistory) switcher.resetKeyboardStateToAlphabet()
+                } else {
+                    clipboardDao?.let(::migrateProtectedHistory)
                 }
             }
         }
         // In Preview, capture new copy events, not a stale clip after restart or a history clear.
         if (BuildConfig.BUILD_TYPE != "preview" && latinIME.mSettings.current.mClipboardHistoryEnabled)
             fetchPrimaryClip()
+    }
+
+    private fun migrateProtectedHistory(dao: ClipboardDao) {
+        if (Build.VERSION.SDK_INT < 26 || locked() || mediaMigration?.isActive == true) return
+        mediaMigration = accessScope.launch(Dispatchers.IO) {
+            try {
+                dao.migrateLegacyImages(ClipboardDao.clipFilesDir) { isActive && !locked() }
+            } catch (_: Exception) {
+                Log.w(TAG, "Legacy clipboard migration unavailable")
+            }
+        }
     }
 
     fun onDestroy() {
@@ -253,7 +268,7 @@ class ClipboardHistoryManager(
         val id = parseProtectedClipboardFilename(entry.filename) ?: return null
         val dao = clipboardDao ?: return null
         val allowed = { isActive() && !locked() }
-        if (!allowed() || dao.protectedMediaInfo(id) !== entry) return null
+        if (!allowed() || dao.findById(entry.id) !== entry) return null
         return try {
             val bytes = dao.readProtectedMedia(id, allowed)
             try {

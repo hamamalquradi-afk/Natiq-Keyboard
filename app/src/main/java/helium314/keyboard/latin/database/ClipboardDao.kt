@@ -31,6 +31,8 @@ import helium314.keyboard.latin.utils.prefs
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream
+import java.security.DigestInputStream
+import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
 import java.util.UUID
@@ -261,6 +263,93 @@ class ClipboardDao internal constructor(
         }
     }
 
+    /**
+     * Runs on the I/O worker. A legacy object is removed only after a fresh authenticated read
+     * matches the old content address and every surviving reference commits to the new object.
+     * Unknown, damaged and oversized legacy files remain untouched.
+     */
+    internal fun migrateLegacyImages(legacyRoot: File, canAccess: () -> Boolean): Int {
+        val store = media ?: return 0
+        if (!canAccess() || !migratingMedia.compareAndSet(false, true)) return 0
+        try {
+            val directory = legacyRoot.canonicalFile
+            val candidates = synchronized(this) {
+                cache.mapNotNull { it.filename }.distinct().filter(legacyImageName::matches)
+            }
+            var migrated = 0
+            for (name in candidates) {
+                if (!canAccess()) break
+                val expected = synchronized(this) { legacyImageRows(name) } ?: continue
+                try {
+                    if (migrateLegacyImage(directory, name, expected, store, canAccess)) migrated++
+                } catch (_: Exception) {
+                    Log.w(TAG, "Clipboard image migration deferred")
+                }
+            }
+            if (migrated > 0) notifyUi { it.onClipsReset() }
+            return migrated
+        } finally {
+            migratingMedia.set(false)
+        }
+    }
+
+    private val migratingMedia = AtomicBoolean(false)
+
+    private fun legacyImageRows(name: String): List<ClipboardHistoryEntry>? =
+        cache.filter { it.filename == name }.takeIf { items ->
+            items.isNotEmpty() && items.all { it.mimeTypes?.firstOrNull()?.let(::isClipboardImageMime) == true }
+        }
+
+    private fun migrateLegacyImage(
+        directory: File, name: String, expected: List<ClipboardHistoryEntry>, store: ClipboardMediaStore,
+        canAccess: () -> Boolean,
+    ): Boolean {
+        val source = File(directory, name)
+        // Refuse links and unexpected paths rather than reading files imported by arbitrary names.
+        if (source.canonicalFile != source || !source.isFile) return false
+        val length = source.length()
+        val modified = source.lastModified()
+        if (length !in 1L..ClipboardMediaCrypto.MAX_CONTENT_BYTES.toLong()) return false
+        val sha = MessageDigest.getInstance("SHA-256")
+        val token = DigestInputStream(source.inputStream(), sha).use { store.put(it, canAccess) }
+        var committed = false
+        try {
+            val sourceHash = sha.digest()
+            val originalAddress = name.substringBefore('.')
+            if (sourceHash.joinToString("") { "%02x".format(it.toInt() and 0xff) } != originalAddress) return false
+            val decoded = store.read(token, canAccess)
+            try {
+                if (decoded.size.toLong() != length || !MessageDigest.isEqual(sourceHash, sha.digest(decoded)))
+                    return false
+            } finally {
+                decoded.fill(0)
+            }
+            val filename = CLIPBOARD_MEDIA_PREFIX + token
+            return synchronized(this) {
+                val current = legacyImageRows(name)
+                if (!canAccess() || current != expected || source.canonicalFile != source ||
+                    source.length() != length || source.lastModified() != modified) return@synchronized false
+                val replacements = checkNotNull(current).map {
+                    ClipboardHistoryEntry(it.id, it.timeStamp, it.isPinned, it.text, filename, it.mimeTypes, it.folderId, it.lastUsedAt)
+                }
+                db.writableDatabase.transaction {
+                    val update = ContentValues(1).apply { put(COLUMN_FILE, filename) }
+                    for (row in replacements) {
+                        check(update(TABLE, update, "$COLUMN_ID = ? AND $COLUMN_FILE = ?",
+                            arrayOf(row.id.toString(), name)) == 1)
+                    }
+                    if (!canAccess()) throw FileNotFoundException("Clipboard media unavailable")
+                }
+                committed = true
+                for ((i, old) in current.withIndex()) cache[cache.indexOf(old)] = replacements[i]
+                if (!source.delete()) Log.w(TAG, "Legacy clipboard image cleanup deferred")
+                true
+            }
+        } finally {
+            if (!committed) store.delete(token)
+        }
+    }
+
     internal fun protectedMediaInfo(id: UUID): ClipboardHistoryEntry? = synchronized(this) {
         cache.firstOrNull { it.filename == CLIPBOARD_MEDIA_PREFIX + id }
     }
@@ -281,7 +370,7 @@ class ClipboardDao internal constructor(
     }
 
     private fun removeStoredAsset(filename: String?) {
-        if (filename == null) return
+        if (filename == null || cache.any { it.filename == filename }) return
         if (filename.startsWith(CLIPBOARD_MEDIA_PREFIX)) {
             parseProtectedClipboardFilename(filename)?.let { media?.delete(it) }
         } else File(clipFilesDir, filename).delete()
@@ -292,10 +381,11 @@ class ClipboardDao internal constructor(
         val sizeLimit = prefs.getInt(Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT, Defaults.PREF_CLIPBOARD_FILES_SIZE_LIMIT) * 1000000L
         var size = 0L
         var keepMin = 1
+        val accountedFiles = mutableSetOf<String>()
         val toRemove = mutableListOf<ClipboardHistoryEntry>()
         cache.forEach {
             if (it.filename == null) return@forEach
-            size += if (it.filename.startsWith(CLIPBOARD_MEDIA_PREFIX))
+            if (accountedFiles.add(it.filename)) size += if (it.filename.startsWith(CLIPBOARD_MEDIA_PREFIX))
                 parseProtectedClipboardFilename(it.filename)?.let { id -> media?.length(id) } ?: 0L
             else File(clipFilesDir, it.filename).length()
             if (it.isPinned)
@@ -661,6 +751,7 @@ class ClipboardDao internal constructor(
 
     companion object {
         private const val TAG = "ClipboardDao"
+        private val legacyImageName = Regex("[0-9a-f]{64}(?:[.][A-Za-z0-9]{1,16})?")
 
         private const val TABLE = "CLIPBOARD"
         private const val FOLDER_TABLE = "CLIPBOARD_FOLDER"
