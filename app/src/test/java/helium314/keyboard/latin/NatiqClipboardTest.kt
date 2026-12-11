@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.ComponentName
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.os.PowerManager
 import android.system.ErrnoException
 import android.system.OsConstants
@@ -18,6 +20,8 @@ import androidx.core.content.IntentCompat
 import helium314.keyboard.settings.screens.ClipboardShareResult
 import helium314.keyboard.settings.screens.copyNatiqClipboardSelection
 import helium314.keyboard.compat.ClipboardManagerCompat
+import helium314.keyboard.keyboard.clipboard.decodeProtectedClipboardThumbnail
+import helium314.keyboard.keyboard.clipboard.protectedThumbnailSample
 import helium314.keyboard.latin.database.ClipboardBulkResult
 import helium314.keyboard.latin.database.ClipboardPhraseResult
 import helium314.keyboard.settings.screens.MAX_INLINE_SHARE_LENGTH
@@ -46,6 +50,7 @@ import java.util.UUID
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.Shadows.shadowOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -53,6 +58,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertFailsWith
 import javax.crypto.spec.SecretKeySpec
 import java.security.GeneralSecurityException
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -375,6 +381,38 @@ class NatiqClipboardTest {
         assertContentEquals(ByteArray(destination.size), destination)
         reader.onRelease()
         assertEquals(1, releases)
+    }
+
+    @Test fun protectedThumbnailSamplerBoundsLongEdgesAndRejectsVeryLargeSources() {
+        assertEquals(1, protectedThumbnailSample(200, 99, 320))
+        assertEquals(4, protectedThumbnailSample(1024, 512, 320))
+        assertEquals(8, protectedThumbnailSample(65, 1025, 256))
+        assertEquals(2, protectedThumbnailSample(640, 200, 999))
+        assertEquals(1, protectedThumbnailSample(1, 1, 0))
+        assertEquals(null, protectedThumbnailSample(0, 512, 320))
+        assertEquals(null, protectedThumbnailSample(16_385, 1, 320))
+        assertEquals(null, protectedThumbnailSample(12_000, 12_000, 320))
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun protectedThumbnailDecodesSyntheticPixelsWithinTileAndRejectsCorruption() {
+        val original = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888)
+        val png = ByteArrayOutputStream()
+        try {
+            original.eraseColor(Color.GREEN)
+            assertTrue(original.compress(Bitmap.CompressFormat.PNG, 100, png))
+            val tile = assertNotNull(decodeProtectedClipboardThumbnail(png.toByteArray(), 320))
+            try {
+                assertEquals(256, tile.width)
+                assertEquals(128, tile.height)
+                assertEquals(Color.GREEN, tile.getPixel(10, 10))
+            } finally {
+                tile.recycle()
+            }
+            assertEquals(null, decodeProtectedClipboardThumbnail(byteArrayOf(22, 9, 5, 1), 320))
+        } finally {
+            original.recycle()
+        }
     }
 
     @Test fun noCaptureWithoutEditorOrForProtectedFields() {

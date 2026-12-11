@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
@@ -20,6 +21,7 @@ import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import helium314.keyboard.keyboard.KeyboardTypeface
 import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.clipboard.decodeProtectedClipboardThumbnail
 import helium314.keyboard.compat.ClipboardManagerCompat
 import helium314.keyboard.event.Event
 import helium314.keyboard.event.HapticEvent
@@ -242,6 +244,28 @@ class ClipboardHistoryManager(
     fun prepareClipboardHistory() = clipboardDao?.clearOldClips(true)
 
     fun getHistorySize() = if (locked()) 0 else clipboardDao?.count() ?: 0
+
+    internal fun canShowProtectedThumbnail(entry: ClipboardHistoryEntry): Boolean =
+        !locked() && clipboardDao?.findById(entry.id) === entry
+
+    // The caller bounds concurrency and runs this off the IME thread.
+    internal fun loadProtectedThumbnail(entry: ClipboardHistoryEntry, edge: Int, isActive: () -> Boolean): Bitmap? {
+        val id = parseProtectedClipboardFilename(entry.filename) ?: return null
+        val dao = clipboardDao ?: return null
+        val allowed = { isActive() && !locked() }
+        if (!allowed() || dao.protectedMediaInfo(id) !== entry) return null
+        return try {
+            val bytes = dao.readProtectedMedia(id, allowed)
+            try {
+                if (allowed()) decodeProtectedClipboardThumbnail(bytes, edge) else null
+            } finally {
+                bytes.fill(0)
+            }
+        } catch (_: Exception) {
+            // Keep the existing type icon on unavailable/invalid/locked image.
+            null
+        }
+    }
 
     fun getHistoryEntry(position: Int) = if (locked()) null else clipboardDao?.findAt(position)
 

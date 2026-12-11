@@ -194,6 +194,14 @@
 - Exact local focused JVM tests: 184 passed, zero failures, errors or skips. New fixtures verify encrypted image-row capture and caption storage, reopening, protected URI identity, rejection when lock closes before row commit, deletion, and seek/read revocation with buffer clearing. Android Binder/IME delivery on a separate app and hardware was not exercised. The initial compile found a nullable query override incompatible with AndroidX; the provider now returns an empty cursor when metadata is unavailable.
 - Translation remains blocked. No standalone APK, physical-device result or phase acceptance.
 
+## F2 scheduled continuation — authenticated thumbnail previews
+
+- Incoming [encrypted image capture/paste CI 48732932978](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48732932978) succeeded; artifact 16495951037 XML confirms 184 passed with zero failures, errors or skips.
+- Protected saved images now have a small thumbnail in the keyboard history instead of only a type icon. Thumbnail loading authenticates the underlying bytes, limits work to one off-thread decode at a time, and uses Android's [bounds-first subsampling](https://developer.android.com/topic/performance/graphics/load-bitmap.html) with a maximum 320 px tile edge. It wipes the working plaintext byte buffer; it does not write a thumbnail file or cache decoded data on disk.
+- Keeping an icon is the fallback when an image is unavailable, corrupt, locked or outside decoding bounds. An old thumbnail cannot attach to a differently bound tile; pending work and image references are cleared on detach, recycling and when the history window is hidden. Before showing results, the holder verifies the same saved entry is still present and the vault permits display. Legacy image rendering and existing paste behavior are unchanged.
+- Exact local focused JVM tests: 186 passed, zero failures, errors or skips. Added fixtures for source and output bounds, and a native-graphics Robolectric decode of a generated 1024×512 PNG down to 256×128, checking the pixel and corrupt-input fallback. These are not physical-device or full IME lifecycle tests.
+- Old images are not yet migrated and same-content protected image deduplication is still missing. The actual cross-app Android URI grant path and UI responsiveness on a phone remain open. Translation remains blocked. No APK or phase acceptance.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

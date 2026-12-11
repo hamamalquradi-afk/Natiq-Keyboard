@@ -64,7 +64,7 @@ class ClipboardHistoryEntry(
     @SuppressLint("SetTextI18n")
     fun setImageAndDescription(imageView: ImageView, textView: TextView) {
         if (mimeTypes == null || filename == null) return // should never happen
-        // Protected images use the type icon until off-thread authenticated thumbnails are available.
+        // Begin with the type icon for protected images; the attached holder loads their thumbnails.
         if (!filename.startsWith(CLIPBOARD_MEDIA_PREFIX)) try {
             val path = File(ClipboardDao.clipFilesDir, filename).absolutePath
             val opt = BitmapFactory.Options()

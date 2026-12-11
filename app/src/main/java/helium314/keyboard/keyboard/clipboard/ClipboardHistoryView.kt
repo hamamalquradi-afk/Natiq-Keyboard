@@ -74,6 +74,21 @@ class ClipboardHistoryView @JvmOverloads constructor(
         fitsSystemWindows = true
     }
 
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        syncThumbnailVisibility()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        syncThumbnailVisibility()
+    }
+
+    private fun syncThumbnailVisibility() {
+        if (this::clipboardAdapter.isInitialized)
+            clipboardAdapter.setThumbnailWindowVisible(isShown && windowVisibility == View.VISIBLE)
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         val res = context.resources
@@ -185,6 +200,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
             setPadding(leftPadding, paddingTop, rightPadding, paddingBottom)
         }
 
+        syncThumbnailVisibility()
         // absurd workaround so Android sets the correct color from stateList (depending on "activated")
         toolbarKeys.forEach { it.isEnabled = false; it.isEnabled = true }
     }

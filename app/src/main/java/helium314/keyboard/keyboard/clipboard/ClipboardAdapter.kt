@@ -3,6 +3,7 @@
 package helium314.keyboard.keyboard.clipboard
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.LayoutInflater
@@ -16,12 +17,34 @@ import helium314.keyboard.latin.ClipboardHistoryEntry
 import helium314.keyboard.latin.ClipboardHistoryManager
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
+import helium314.keyboard.latin.database.parseProtectedClipboardFilename
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import helium314.keyboard.latin.settings.Settings
 
 class ClipboardAdapter(
        val clipboardLayoutParams: ClipboardLayoutParams,
        val keyEventListener: OnKeyEventListener
 ) : RecyclerView.Adapter<ClipboardAdapter.ViewHolder>() {
+
+    private val thumbnailScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val thumbnailSlots = Semaphore(1)
+    private val attachedHolders = mutableSetOf<ViewHolder>()
+    private var showProtectedThumbnails = true
+
+    internal fun setThumbnailWindowVisible(visible: Boolean) {
+        showProtectedThumbnails = visible
+        if (visible) attachedHolders.forEach { it.startProtectedThumbnail() }
+        else attachedHolders.forEach { it.clearProtectedThumbnail() }
+    }
 
     var clipboardHistoryManager: ClipboardHistoryManager? = null
 
@@ -39,6 +62,31 @@ class ClipboardAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         holder.setContent(getItem(position))
+    }
+
+    override fun onViewAttachedToWindow(holder: ViewHolder) {
+        super.onViewAttachedToWindow(holder)
+        attachedHolders.add(holder)
+        holder.startProtectedThumbnail()
+    }
+
+    override fun onViewDetachedFromWindow(holder: ViewHolder) {
+        attachedHolders.remove(holder)
+        holder.clearProtectedThumbnail()
+        super.onViewDetachedFromWindow(holder)
+    }
+
+    override fun onViewRecycled(holder: ViewHolder) {
+        attachedHolders.remove(holder)
+        holder.setContent(null)
+        super.onViewRecycled(holder)
+    }
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        setThumbnailWindowVisible(false)
+        attachedHolders.clear()
+        thumbnailScope.coroutineContext.cancelChildren()
+        super.onDetachedFromRecyclerView(recyclerView)
     }
 
     private fun getItem(position: Int) = clipboardHistoryManager?.getHistoryEntry(position)
@@ -80,9 +128,20 @@ class ClipboardAdapter(
         var boundEntry: ClipboardHistoryEntry? = null
             private set
 
+        private var thumbnailJob: Job? = null
+
         fun setContent(historyEntry: ClipboardHistoryEntry?) {
-            boundEntry = historyEntry
-            if (historyEntry == null) return
+            clearProtectedThumbnail()
+            val isProtected = parseProtectedClipboardFilename(historyEntry?.filename) != null
+            boundEntry = historyEntry?.takeUnless {
+                isProtected && clipboardHistoryManager?.canShowProtectedThumbnail(it) != true
+            }
+            if (boundEntry == null || historyEntry == null) {
+                itemView.tag = null
+                contentTextView.text = null
+                contentImageView.setImageDrawable(null)
+                return
+            }
             itemView.tag = historyEntry.id
             if (historyEntry.filename != null) {
                 historyEntry.setImageAndDescription(contentImageView, contentTextView)
@@ -92,22 +151,67 @@ class ClipboardAdapter(
             pinnedIconView.visibility = if (historyEntry.isPinned) View.VISIBLE else View.GONE
             contentImageView.visibility = if (historyEntry.filename != null) View.VISIBLE else View.GONE
             contentTextView.visibility = if (contentTextView.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+            if (itemView.isAttachedToWindow) startProtectedThumbnail()
+        }
+
+        fun startProtectedThumbnail() {
+            val entry = boundEntry ?: return
+            if (!showProtectedThumbnails || thumbnailJob != null || !itemView.isShown ||
+                itemView.windowVisibility != View.VISIBLE || parseProtectedClipboardFilename(entry.filename) == null) return
+            val manager = clipboardHistoryManager ?: return
+            if (!manager.canShowProtectedThumbnail(entry)) {
+                clearProtectedThumbnail()
+                return
+            }
+            entry.setImageAndDescription(contentImageView, contentTextView)
+            contentTextView.visibility = if (contentTextView.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+            val target = minOf(320, itemView.resources.displayMetrics.widthPixels / 2)
+            thumbnailJob = thumbnailScope.launch {
+                var undisplayed: Bitmap? = null
+                try {
+                    withContext(Dispatchers.IO) {
+                        thumbnailSlots.withPermit {
+                            undisplayed = manager.loadProtectedThumbnail(entry, target) { isActive }
+                        }
+                    }
+                    val bitmap = undisplayed ?: return@launch
+                    if (!isActive || !showProtectedThumbnails || boundEntry !== entry || clipboardHistoryManager !== manager ||
+                        !itemView.isAttachedToWindow || !itemView.isShown ||
+                        itemView.windowVisibility != View.VISIBLE || !manager.canShowProtectedThumbnail(entry)) return@launch
+                    contentImageView.clearColorFilter()
+                    contentImageView.setImageBitmap(bitmap)
+                    undisplayed = null // View owns this bitmap; never recycle it while it can be drawn.
+                    contentTextView.text = null
+                    contentTextView.visibility = View.GONE
+                } finally {
+                    undisplayed?.recycle()
+                }
+            }
+        }
+
+        fun clearProtectedThumbnail() {
+            thumbnailJob?.cancel()
+            thumbnailJob = null
+            if (parseProtectedClipboardFilename(boundEntry?.filename) != null) {
+                contentImageView.setImageDrawable(null)
+                contentTextView.text = null
+            }
         }
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouch(view: View, event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                keyEventListener.onKeyDown(view.tag as Long)
+                (view.tag as? Long)?.let(keyEventListener::onKeyDown)
             }
             return false
         }
 
         override fun onClick(view: View) {
-            keyEventListener.onKeyUp(view.tag as Long)
+            (view.tag as? Long)?.let(keyEventListener::onKeyUp)
         }
 
         override fun onLongClick(view: View): Boolean {
-            clipboardHistoryManager?.toggleClipPinned(view.tag as Long)
+            (view.tag as? Long)?.let { clipboardHistoryManager?.toggleClipPinned(it) }
             return true
         }
     }
