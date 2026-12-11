@@ -156,6 +156,7 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
     if (selected != null) {
         var draft by remember(selected) { mutableStateOf(selected.text) }
         var error by remember(selected) { mutableStateOf<ClipboardTextEdit?>(null) }
+        var shareError by remember(selected) { mutableStateOf<ClipboardShareResult?>(null) }
         var destination by remember(selected) { mutableStateOf(selected.folderId) }
         AlertDialog(
             properties = secureWindow,
@@ -169,6 +170,7 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                     PrivateClipboardField(selected.text, stringResource(R.string.natiq_clipboard_edit), true) {
                         draft = it
                         error = null
+                        shareError = null
                     }
                     ClipboardFolderMenu(folders, destination, R.string.natiq_clipboard_no_folder) {
                         destination = it
@@ -182,6 +184,21 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                         else -> null
                     }
                     if (message != null) Text(stringResource(message))
+                    TextButton(
+                        enabled = draft == selected.text,
+                        onClick = {
+                            shareError = openNatiqClipboardShare(dao, selected,
+                                { NatiqClipboardLock.isLocked(context) }) { context.startActivity(it) }
+                        },
+                    ) { Text(stringResource(R.string.natiq_clipboard_share_saved)) }
+                    val shareMessage = when (shareError) {
+                        ClipboardShareResult.LOCKED -> R.string.natiq_clipboard_lock_locked
+                        ClipboardShareResult.STALE -> R.string.natiq_clipboard_stale
+                        ClipboardShareResult.TOO_LARGE -> R.string.natiq_clipboard_share_too_large
+                        ClipboardShareResult.UNAVAILABLE -> R.string.natiq_clipboard_share_unavailable
+                        else -> null
+                    }
+                    if (shareMessage != null) Text(stringResource(shareMessage))
                 }
             },
             confirmButton = {

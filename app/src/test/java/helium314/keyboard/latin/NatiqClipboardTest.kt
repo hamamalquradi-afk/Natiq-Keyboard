@@ -2,6 +2,7 @@
 package helium314.keyboard.latin
 
 import android.app.KeyguardManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
@@ -9,6 +10,10 @@ import android.os.PowerManager
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
+import androidx.core.content.IntentCompat
+import helium314.keyboard.settings.screens.ClipboardShareResult
+import helium314.keyboard.settings.screens.MAX_INLINE_SHARE_LENGTH
+import helium314.keyboard.settings.screens.openNatiqClipboardShare
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.prefs
@@ -173,6 +178,63 @@ class NatiqClipboardTest {
             }
         } finally {
             context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun buildsChooserWithOnlyTheSelectedSavedTextAndNoImplicitRecipient() {
+        val dao = ClipboardDao(Database.getInstance(RuntimeEnvironment.getApplication()))
+        dao.clear()
+        try {
+            val original = "  سطر أول 🌿\nhttps://example.org/?value=42\n final line  "
+            dao.addClip(20, true, original)
+            dao.addClip(21, false, "unrelated")
+            var launched: Intent? = null
+            assertEquals(ClipboardShareResult.OPENED,
+                openNatiqClipboardShare(dao, dao.textHistorySnapshot().single { it.text == original },
+                    { false }) { launched = it })
+            val chooser = assertNotNull(launched)
+            assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+            assertFalse(chooser.hasExtra(Intent.EXTRA_INITIAL_INTENTS))
+            val send = assertNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
+            assertEquals(Intent.ACTION_SEND, send.action)
+            assertEquals("text/plain", send.type)
+            assertEquals(original, send.getStringExtra(Intent.EXTRA_TEXT))
+            assertEquals(setOf(Intent.EXTRA_TEXT), send.extras?.keySet())
+            assertEquals(null, send.component)
+            assertEquals(null, send.`package`)
+            assertEquals(null, send.clipData)
+            assertEquals(0, send.flags)
+        } finally {
+            dao.clear()
+        }
+    }
+
+    @Test fun doesNotDispatchStaleLockedOrOversizedSavedText() {
+        val dao = ClipboardDao(Database.getInstance(RuntimeEnvironment.getApplication()))
+        dao.clear()
+        try {
+            dao.addClip(29, false, "original")
+            val row = dao.textHistorySnapshot().single()
+            var dispatched = 0
+            val launch: (Intent) -> Unit = { dispatched++ }
+            assertEquals(ClipboardShareResult.LOCKED, openNatiqClipboardShare(dao, row, { true }, launch))
+            var lockChecks = 0
+            assertEquals(ClipboardShareResult.LOCKED,
+                openNatiqClipboardShare(dao, row, { ++lockChecks > 1 }, launch))
+            assertEquals(ClipboardTextEdit.SAVED, dao.editText(row, "edited"))
+            assertEquals(ClipboardShareResult.STALE, openNatiqClipboardShare(dao, row, { false }, launch))
+            val oversized = "ي".repeat(MAX_INLINE_SHARE_LENGTH + 1)
+            dao.addClip(30, false, oversized)
+            val large = dao.textHistorySnapshot().single { it.text == oversized }
+            assertEquals(ClipboardShareResult.TOO_LARGE, openNatiqClipboardShare(dao, large, { false }, launch))
+            assertEquals(oversized, dao.get(large.entry.id).text)
+            assertEquals(0, dispatched)
+            val edited = dao.textHistorySnapshot().single { it.text == "edited" }
+            assertEquals(ClipboardShareResult.UNAVAILABLE, openNatiqClipboardShare(dao, edited, { false }) {
+                throw ActivityNotFoundException()
+            })
+        } finally {
+            dao.clear()
         }
     }
 

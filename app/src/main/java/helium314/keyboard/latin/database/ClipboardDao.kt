@@ -296,6 +296,11 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
         }
     }
 
+    internal fun textForExplicitShare(row: ClipboardTextRow): String? = synchronized(this) {
+        cache.firstOrNull { it === row.entry && it.filename == null && it.text == row.text }
+            ?.text?.takeIf { it.isNotEmpty() }
+    }
+
     // Records an explicit selection, not a guarantee that an external editor accepted the paste.
     // A delayed action must not mark a different clip if SQLite reuses an ID.
     internal fun recordTextSelection(entry: ClipboardHistoryEntry, whenSelected: Long): Boolean = synchronized(this) {

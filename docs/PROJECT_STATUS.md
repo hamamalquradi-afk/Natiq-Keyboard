@@ -133,6 +133,14 @@
 - Local focused JVM XML: 166 passed with zero failures, errors or skips; cases cover protected storage, canonical duplicate labels, key loss, authenticated domain and row isolation, and rejection of a folder-only encrypted raw backup. Physical Android Keystore acceptance remains pending. This does not claim encryption of actual media bytes or remaining structural metadata, or secure deletion of old backups or storage. No APK, provider integration, or phase acceptance.
 - Next: protect saved media bytes without breaking authorized Android image paste, then remaining F2 clipboard tools. Translation is still blocked pending an authorized sustainable provider.
 
+## F2 scheduled continuation — share saved clipboard text
+
+- Incoming [encrypted folder labels CI 48698586479](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48698586479) succeeded; independent artifact 16480138355 contains 166 passes, zero failures, errors or skips.
+- CLIP-021 source implementation: select an item in Preview Settings → Preferences → Clipboard history → Manage saved clipboard text, then tap **Share saved text…**. This opens the [Android Sharesheet](https://developer.android.com/develop/ui/compose/sharing/send) with only that saved plain text, no preselected target, attachments, metadata or URI grants. The system may show a preview after the user taps Share. Unsaved drafts are not sent and disable the action; stale rows and a locked vault cannot launch it.
+- The interprocess payload has a conservative 100,000 UTF-16-unit limit for this action only. Larger items are kept unchanged and get a clear message; storage, editing and keyboard paste are not limited by this sharing-specific check. No translation request, network service, or new permissions.
+- Local focused JVM XML: 168 passed, zero failures, errors or skips. Fixtures check the actual chooser payload and refusal paths; delivery to a real chosen recipient was not tested. No APK or phase acceptance.
+- Next: protected media storage, bulk clipboard actions, further writing tools and provider proof. Translation remains blocked pending a compliant provider.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

@@ -56,4 +56,7 @@
     <string name="natiq_clipboard_show_all">Show all text</string>
     <string name="natiq_clipboard_sort_copied">Newest copied</string>
     <string name="natiq_clipboard_sort_used">Recently selected from history</string>
+    <string name="natiq_clipboard_share_saved">Share saved text…</string>
+    <string name="natiq_clipboard_share_too_large">This text is too long for Android sharing. It was not changed.</string>
+    <string name="natiq_clipboard_share_unavailable">Android sharing could not be opened.</string>
 </resources>

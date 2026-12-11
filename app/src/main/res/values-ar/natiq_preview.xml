@@ -56,4 +56,7 @@
     <string name="natiq_clipboard_show_all">عرض كل النصوص</string>
     <string name="natiq_clipboard_sort_copied">الأحدث نسخًا</string>
     <string name="natiq_clipboard_sort_used">الأحدث اختيارًا من السجل</string>
+    <string name="natiq_clipboard_share_saved">مشاركة النص المحفوظ…</string>
+    <string name="natiq_clipboard_share_too_large">النص أطول مما يمكن مشاركته عبر أندرويد. لم يتغيّر النص.</string>
+    <string name="natiq_clipboard_share_unavailable">تعذّر فتح قائمة المشاركة في أندرويد.</string>
 </resources>
