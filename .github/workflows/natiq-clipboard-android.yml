@@ -1,4 +1,4 @@
-name: NATIQ clipboard Android platform verification
+name: NATIQ F2 Android platform verification
 on:
   push:
     branches: ['integration/natiq-v1.0-simple-first']
@@ -6,6 +6,7 @@ on:
       - '.github/workflows/natiq-clipboard-android.yml'
       - '.github/scripts/natiq-clipboard-android.sh'
       - 'app/src/androidTest/**/NatiqClipboardPlatformTest.kt'
+      - 'app/src/androidTest/**/NatiqWritingPlatformTest.kt'
       - 'app/src/main/java/helium314/keyboard/latin/database/Clipboard*'
       - 'app/src/main/java/helium314/keyboard/latin/ClipboardHistoryEntry.kt'
       - 'app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt'
@@ -44,7 +45,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Check protected image URI behavior on Android 12
+      - name: Check clipboard and writing on Android 12
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 31

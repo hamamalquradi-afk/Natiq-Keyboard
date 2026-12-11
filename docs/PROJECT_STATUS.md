@@ -241,6 +241,13 @@
 - Exact local focused JVM XML: 195 passed, zero failures, errors or skips. Added editor fixtures for two-way cursor movement over a family emoji and Arabic combining marks, and selecting, retracting, and deleting an entire family emoji without changing the unrelated prefix or suffix. These are not physical touchscreen or third-party editor tests.
 - Next: verify integration CI and extend target-editor/device validation of writing tools and layouts. Translation remains blocked on an independently verified compliant provider. No standalone APK or phase acceptance.
 
+## F2 scheduled continuation — Android writing fixtures
+
+- Incoming [swipe CI 48759490626](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48759490626) succeeded. Artifact 16510486894 confirms 195 passes, zero failures, errors or skips, including both Unicode swipe cases.
+- Added two Android 12 instrumentation cases to the existing disposable integration runner. Build each packaged computer, programming, math and diacritics page using the production layout builder for Arabic and English, then load the original alphabet page and compare subtype/key inventory. In a native Android EditText fixture, commit actual packaged key code points into a selected segment and check literal Arabic marks, ASCII punctuation, mathematical characters, caret, suffix retention and the forward-delete key mapping.
+- Tests use Android's real editor and packaged resources; the fixture does not drive touchscreen input, the IME window or any third-party editor. Android instrumentation sources compiled locally; the platform run and evidence are pending. The existing four Android clipboard cases and evidence markers remain required; the workflow publishes logs, not installable APKs.
+- No phase acceptance. Phone, IME UI gestures, third-party compatibility and compliant translation provider are still outstanding.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint
