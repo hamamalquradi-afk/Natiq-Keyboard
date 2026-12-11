@@ -248,6 +248,13 @@
 - Tests use Android's real editor and packaged resources; the fixture does not drive touchscreen input, the IME window or any third-party editor. Android instrumentation sources compiled locally; the platform run and evidence are pending. The existing four Android clipboard cases and evidence markers remain required; the workflow publishes logs, not installable APKs.
 - No phase acceptance. Phone, IME UI gestures, third-party compatibility and compliant translation provider are still outstanding.
 
+## F2 scheduled continuation — long encrypted clipboard text
+
+- [Android 12 platform CI 48763917119](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48763917119) artifact 16513430542 confirmed both writing fixtures and four clipboard cases, exact installed source 3cb10840c9def9b67510d4c91938569132fa636b on API 31 x86_64. No physical or third-party touch test.
+- [Focused JVM CI 48763916974, attempt 2](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48763916974/attempts/2) succeeded; job 149925891504 and artifact 16515665392 confirm 195 passed with zero failures, errors or skips. Attempt 1 stopped before testing because Maven Central throttled root buildscript dependency downloads (HTTP 429). Neither tool versions nor CI assertions were changed.
+- CLIP-008/009/010: added a disposable Android platform fixture saving exactly 100,000 Unicode code points of synthetic Arabic, English, code, emoji, whitespace and line breaks through the clipboard store. It checks that SQLite holds an authenticated ciphertext record and no plaintext text-column value, then closes and reopens the database using the real Android Keystore provider and compares the entire value, pin and timestamp. Existing JVM fixtures for long text remain unchanged.
+- Android instrumentation compiled locally; actual runtime evidence pending. This fixture does not exercise a system clipboard IPC transaction or a third-party app. No new release APK, provider integration or F2 acceptance.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

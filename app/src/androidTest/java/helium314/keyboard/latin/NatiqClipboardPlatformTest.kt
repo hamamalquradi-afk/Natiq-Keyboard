@@ -9,7 +9,9 @@ import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.provider.OpenableColumns
 import androidx.test.platform.app.InstrumentationRegistry
+import helium314.keyboard.latin.database.AndroidClipboardKeyProvider
 import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.database.Database
 import helium314.keyboard.latin.database.parseProtectedClipboardFilename
 import helium314.keyboard.latin.utils.ChecksumCalculator
 import helium314.keyboard.latin.utils.prefs
@@ -145,6 +147,42 @@ class NatiqClipboardPlatformTest {
         } finally {
             second?.takeIf { it.id != first.id }?.let(dao::deleteUnpinnedEntry)
             dao.deleteUnpinnedEntry(first)
+        }
+    }
+
+    @Test fun longMultilingualTextReopensExactlyFromTheAndroidClipboardVault() {
+        val unit = " NatiqVaultFixture — نَاطِق 👨‍👩‍👧‍👦\nprivate val n = 42\t"
+        val limit = 100_000
+        val suffix = "\nتَمّ / end ✓ "
+        val repeated = unit.repeat(limit / unit.codePointCount(0, unit.length) + 1)
+        val text = repeated.substring(0, repeated.offsetByCodePoints(0, limit - suffix.codePointCount(0, suffix.length))) + suffix
+        assertEquals(limit, text.codePointCount(0, text.length))
+        val name = "natiq-clipboard-long-fixture.db"
+        check(!app.getDatabasePath(name).exists())
+        try {
+            val rowId = Database(app, name).use { db ->
+                val dao = ClipboardDao(db, AndroidClipboardKeyProvider)
+                dao.addClip(206, true, text)
+                val row = dao.textHistorySnapshot().single()
+                assertTrue("New clipboard row changed the text", text == row.text)
+                db.readableDatabase.rawQuery("SELECT TEXT, TEXT_CIPHER FROM CLIPBOARD WHERE ID = ?",
+                    arrayOf(row.entry.id.toString())).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertTrue("Clipboard storage retained a plaintext value", cursor.isNull(0))
+                    val encrypted = cursor.getBlob(1)
+                    assertTrue("Encrypted record is incomplete", encrypted.size > text.toByteArray(Charsets.UTF_8).size)
+                    assertFalse(encrypted.toString(Charsets.ISO_8859_1).contains("NatiqVaultFixture"))
+                }
+                row.entry.id
+            }
+            Database(app, name).use { reopened ->
+                val row = checkNotNull(ClipboardDao(reopened, AndroidClipboardKeyProvider).findById(rowId))
+                assertTrue("Clipboard text changed after SQLite reopen", row.text == text)
+                assertTrue(row.isPinned)
+                assertEquals(206L, row.timeStamp)
+            }
+        } finally {
+            app.deleteDatabase(name)
         }
     }
 
