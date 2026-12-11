@@ -141,6 +141,14 @@
 - Local focused JVM XML: 168 passed, zero failures, errors or skips. Fixtures check the actual chooser payload and refusal paths; delivery to a real chosen recipient was not tested. No APK or phase acceptance.
 - Next: protected media storage, bulk clipboard actions, further writing tools and provider proof. Translation remains blocked pending a compliant provider.
 
+## F2 scheduled continuation — authenticated media envelope
+
+- Incoming [saved-text sharing CI 48702414235](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48702414235) succeeded; independent artifact 16482325197 XML confirms 168 passes with no failures, errors or skips.
+- SEC-001 groundwork only: a bounded internal media buffer codec uses [Android AES-GCM](https://developer.android.com/reference/javax/crypto/Cipher), a randomized nonce, and associated data binding each sealed object to an opaque stable UUID in a media-only domain. It returns no bytes before tag verification. Its 8 MiB buffer ceiling is not an active clipboard size or retention setting.
+- Local focused JVM XML: 171 passed, zero failures, errors or skips. Three new fixtures cover randomized envelopes and round trips, wrong key/asset, altered header/ciphertext/tag, truncation/extra bytes, and exact size limits. Synthetic keys only; the runner emitted its previously observed stackless background-worker warnings.
+- Existing media capture, storage, thumbnails and Android attachment delivery are unchanged; no existing files are migrated or newly protected by this commit. Next: integrate verified encrypted writes and preserve the original during migration; update preview thumbnails and authorized, lock-aware paste to use authenticated reads before retiring any legacy bytes. Test memory/IPC and Android Keystore behavior on device.
+- Translation remains blocked pending an authorized provider. No APK assembled and no phase accepted.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

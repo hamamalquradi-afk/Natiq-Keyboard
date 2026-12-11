@@ -23,12 +23,14 @@ import helium314.keyboard.latin.database.sortedClipboardText
 import helium314.keyboard.latin.database.ClipboardTextEdit
 import helium314.keyboard.latin.database.ClipboardTextCrypto
 import helium314.keyboard.latin.database.ClipboardKeyProvider
+import helium314.keyboard.latin.database.ClipboardMediaCrypto
 import helium314.keyboard.latin.database.Database
 import helium314.keyboard.latin.database.clipboardCopyTime
 import helium314.keyboard.latin.database.filterClipboardText
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -45,6 +47,45 @@ import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class NatiqClipboardTest {
+    @Test fun mediaCryptoRoundTripsBinaryPayloadAndRandomizesCiphertext() {
+        val crypto = ClipboardMediaCrypto(SecretKeySpec(ByteArray(32) { 1 }, "AES"))
+        val id = UUID(1L, 2L)
+        val payload = ByteArray(4096) { it.toByte() }
+        val first = crypto.seal(id, payload)
+        val second = crypto.seal(id, payload)
+        assertFalse(first.contentEquals(second))
+        assertContentEquals(payload, crypto.open(id, first))
+        assertContentEquals(payload, crypto.open(id, second))
+    }
+
+    @Test fun mediaCryptoRejectsWrongAssetWrongKeyTamperingAndTrailingBytes() {
+        val crypto = ClipboardMediaCrypto(SecretKeySpec(ByteArray(32) { 1 }, "AES"))
+        val wrongKey = ClipboardMediaCrypto(SecretKeySpec(ByteArray(32) { 2 }, "AES"))
+        val id = UUID(1L, 2L)
+        val original = crypto.seal(id, ByteArray(1024) { it.toByte() })
+        assertFailsWith<GeneralSecurityException> { crypto.open(UUID(1L, 3L), original) }
+        assertFailsWith<GeneralSecurityException> { wrongKey.open(id, original) }
+        for (offset in listOf(0, 1, 13, original.lastIndex)) {
+            val tampered = original.clone().apply { this[offset] = (this[offset].toInt() xor 1).toByte() }
+            assertFailsWith<GeneralSecurityException> { crypto.open(id, tampered) }
+        }
+        assertFailsWith<GeneralSecurityException> { crypto.open(id, original.copyOf(original.lastIndex)) }
+        assertFailsWith<GeneralSecurityException> { crypto.open(id, original + 0.toByte()) }
+    }
+
+    @Test fun mediaCryptoRejectsEmptyAndOverLimitBuffers() {
+        val crypto = ClipboardMediaCrypto(SecretKeySpec(ByteArray(32) { 1 }, "AES"))
+        val id = UUID(1L, 2L)
+        assertFailsWith<GeneralSecurityException> { crypto.seal(id, byteArrayOf()) }
+        assertFailsWith<GeneralSecurityException> { crypto.open(id, byteArrayOf()) }
+        val payload = ByteArray(ClipboardMediaCrypto.MAX_CONTENT_BYTES + 1)
+        assertFailsWith<GeneralSecurityException> { crypto.seal(id, payload) }
+        val atLimit = payload.copyOf(payload.lastIndex)
+        val sealed = crypto.seal(id, atLimit)
+        assertContentEquals(atLimit, crypto.open(id, sealed))
+        assertFailsWith<GeneralSecurityException> { crypto.open(id, sealed + 0.toByte()) }
+    }
+
     @Test fun noCaptureWithoutEditorOrForProtectedFields() {
         val editor = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
         assertTrue(canCaptureNatiqClipboard(editor, incognito = false, cachedPassword = false))
