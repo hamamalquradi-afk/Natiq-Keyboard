@@ -93,6 +93,46 @@ class NatiqClipboardImeTest {
         }
     }
 
+    @Test fun typingModesKeepTheEditorTextAndCaret() {
+        prepareClipboard()
+        val host = openHost()
+        fun tapKey(description: String) = tap(waitFor("keyboard key $description") {
+            it.packageName == app.packageName && it.contentDescription?.toString() == description
+        })
+        fun selectMode(label: Int) {
+            tapKey(app.getString(R.string.natiq_layout_menu))
+            val menuLabel = app.getString(label)
+            tap(waitFor("keyboard mode $menuLabel") {
+                it.packageName == app.packageName && it.text?.toString() == menuLabel
+            })
+        }
+        fun assertEditor(inserted: String, suffix: String = SUFFIX) {
+            waitFor("host text and selection preserved across keyboard modes") {
+                it.packageName == host && it.contentDescription == EDITOR &&
+                    it.text?.toString() == PREFIX + inserted + suffix &&
+                    it.textSelectionStart == PREFIX.length + inserted.length &&
+                    it.textSelectionEnd == it.textSelectionStart
+            }
+        }
+        assertEditor("")
+        selectMode(R.string.natiq_layout_programming)
+        tapKey("{")
+        assertEditor("{")
+        selectMode(R.string.natiq_layout_math)
+        tapKey("π")
+        assertEditor("{π")
+        selectMode(R.string.natiq_layout_computer)
+        tapKey(app.getString(R.string.natiq_layout_forward_delete))
+        assertEditor("{π", SUFFIX.drop(1))
+        // Use the disclosed ABC shortcut, not a test helper, to return to alphabet.
+        tapKey(app.getString(R.string.spoken_description_to_alpha))
+        val toSymbols = app.getString(R.string.spoken_description_to_symbol)
+        waitFor("ordinary typing page restored") {
+            it.packageName == app.packageName && it.contentDescription?.toString() == toSymbols
+        }
+        assertEditor("{π", SUFFIX.drop(1))
+    }
+
     private fun prepareClipboard(): ClipboardDao {
         val prefs = app.prefs()
         // Only the disposable emulator is altered. Seed saved records without the system clipboard.
@@ -122,7 +162,7 @@ class NatiqClipboardImeTest {
         if (!automation.windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }) {
             tap(editorBounds)
         }
-        waitFor("visible NATIQ input window") {
+        waitFor("NATIQ input window") {
             it.packageName == app.packageName && it.viewIdResourceName?.endsWith(":id/keyboard_view") == true
         }
         return host

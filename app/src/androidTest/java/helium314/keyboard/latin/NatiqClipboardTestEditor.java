@@ -13,6 +13,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 
 import java.io.InputStream;
@@ -122,6 +123,14 @@ public final class NatiqClipboardTestEditor extends Activity {
                     Log.i(TRACE, "focused editor requested software keyboard; controller=" + (controller != null));
                 }
             }, 250);
+            editor.postDelayed(() -> {
+                if (!editor.hasWindowFocus() || !editor.hasFocus()) return;
+                final WindowInsets insets = editor.getRootWindowInsets();
+                if (insets != null && insets.isVisible(WindowInsets.Type.ime())) return;
+                final boolean requested = getSystemService(InputMethodManager.class)
+                        .showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT);
+                Log.i(TRACE, "focused editor soft keyboard fallback requested=" + requested);
+            }, 750);
         }
     }
 }
