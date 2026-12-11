@@ -328,7 +328,7 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
     fun togglePinned(id: Long) = synchronized(this) {
         val entry = cache.first { it.id == id }
         entry.isPinned = !entry.isPinned
-        entry.timeStamp = System.currentTimeMillis()
+        if (BuildConfig.BUILD_TYPE != "preview") entry.timeStamp = System.currentTimeMillis()
         if (listener != null) {
             val oldPos = cache.indexOf(entry)
             cache.sort()
@@ -339,7 +339,7 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
         }
         val cv = ContentValues(2)
         cv.put(COLUMN_PINNED, entry.isPinned)
-        cv.put(COLUMN_TIMESTAMP, entry.timeStamp)
+        if (BuildConfig.BUILD_TYPE != "preview") cv.put(COLUMN_TIMESTAMP, entry.timeStamp)
         db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = ${entry.id}", null)
     }
 

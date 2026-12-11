@@ -52,4 +52,6 @@
     <string name="natiq_clipboard_lock_backup_blocked">تصدير الحافظة بصيغة غير مشفّرة غير متاح. يلزم تصدير مشفّر.</string>
     <string name="natiq_clipboard_lock_on">مفعّل</string>
     <string name="natiq_clipboard_lock_off">متوقّف</string>
+    <string name="natiq_clipboard_show_links">عرض الروابط فقط</string>
+    <string name="natiq_clipboard_show_all">عرض كل النصوص</string>
 </resources>

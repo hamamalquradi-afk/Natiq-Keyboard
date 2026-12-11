@@ -17,7 +17,11 @@ import helium314.keyboard.latin.database.ClipboardTextEdit
 import helium314.keyboard.latin.database.ClipboardTextCrypto
 import helium314.keyboard.latin.database.ClipboardKeyProvider
 import helium314.keyboard.latin.database.Database
+import helium314.keyboard.latin.database.clipboardCopyTime
 import helium314.keyboard.latin.database.filterClipboardText
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -84,6 +88,51 @@ class NatiqClipboardTest {
             assertEquals(listOf(original), filterClipboardText(rows, "المدرس").map { it.text })
             assertTrue(filterClipboardText(rows, "unmatched").isEmpty())
             assertEquals(2, filterClipboardText(rows, "").size)
+        } finally {
+            dao.clear()
+        }
+    }
+
+    @Test fun filtersLinksByFolderWithoutRewritingLongOrMixedText() {
+        val dao = ClipboardDao(Database.getInstance(RuntimeEnvironment.getApplication()))
+        dao.clear()
+        try {
+            val original = "  HTTPS://example.com/path?key=value%20one#fragment  "
+            val folder = assertNotNull(dao.ensureFolder("روابط"))
+            dao.insertNewEntry(1, false, original, null, null, null)
+            for (value in listOf("https://other.example.org/", "prefix https://example.com",
+                "https://user:pass@example.com/", "javascript:alert(0)", "https://", "نص مختلط")) {
+                dao.addClip(2, false, value)
+            }
+            val row = dao.textHistorySnapshot().single { it.text == original }
+            assertEquals(ClipboardTextEdit.SAVED, dao.editText(row, original, folder.id))
+            val snapshots = dao.textHistorySnapshot()
+            assertEquals(listOf(original), filterClipboardText(snapshots, "value", folder.id, linksOnly = true)
+                .map { it.text })
+            assertEquals(2, filterClipboardText(snapshots, "", linksOnly = true).size)
+            assertEquals(7, filterClipboardText(snapshots, "").size)
+        } finally {
+            dao.clear()
+        }
+    }
+
+    @Test fun pinDoesNotRewriteCopyTimeAndFormatterUsesLocalZone() {
+        val dao = ClipboardDao(Database.getInstance(RuntimeEnvironment.getApplication()))
+        dao.clear()
+        try {
+            val timestamp = 1_704_146_400_000L // 2024-01-01 at 22:00 UTC.
+            dao.insertNewEntry(timestamp, false, "synthetic", null, null, null)
+            val snapshot = dao.textHistorySnapshot().single()
+            val id = snapshot.entry.id
+            dao.togglePinned(id)
+            dao.reloadAfterRestore()
+            assertTrue(dao.get(id).isPinned)
+            assertEquals(timestamp, dao.textHistorySnapshot().single().copiedAt)
+            assertEquals(timestamp, snapshot.copiedAt)
+            val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("GMT+03:00") }
+            val time = SimpleDateFormat("HH:mm", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("GMT+03:00") }
+            assertEquals("2024-01-02 · 01:00", clipboardCopyTime(timestamp, date, time))
+            assertEquals(null, clipboardCopyTime(0L, date, time))
         } finally {
             dao.clear()
         }

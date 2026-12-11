@@ -108,6 +108,14 @@
 - Exact focused local JVM XML: **158 passed, 0 failures, 0 errors, 0 skips**. New fixtures cover migration/long text and reopen, missing or wrong key without overwriting old data, nonce/envelope integrity and row binding, and rejection of a nonportable raw encrypted backup. The successful local run emitted stackless `DefaultDispatcher` worker warnings seen in related test runs; CI is independent.
 - Next: protect clipboard media and labels beyond the text column without breaking Android content insertion. Complete encrypted export/restore, F1 personal dictionary protection, remaining writing tools and provider verification. No SEC-001 or F1/F2 gate marked accepted.
 
+## F2 scheduled continuation — links and copy time
+
+- CLIP-011 / CLIP-019 implementation in Preview Settings → Preferences → Clipboard history → Manage saved clipboard text. A links-only filter combines with the existing search and folder selection. It recognizes standalone HTTP(S) URLs with a parsed host and no user-info, leaves stored text unchanged, and does not open, upload or fetch the links.
+- Each text row shows the last stored copy timestamp in Android's current local date and time format. Pinning/unpinning in Preview now preserves that timestamp; legacy timestamps previously changed by old versions cannot be reconstructed. No schema or upstream variant behavior changes.
+- Focused tests: 160 passed, zero failures, errors or skips (local JVM XML). Tests include the combined link, folder and keyword filters; original text preservation; Preview pinning across reload; and local-time formatting across midnight. Phone UI acceptance remains pending. CLIP-020 sort by usage and other remaining F2 clipboard work are separate. No APK assembled or phase accepted.
+- Previous text encryption CI [48686489146](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48686489146) stopped before tests on attempt one due to Maven Central HTTP 429; one bounded retry succeeded without changing dependencies; independent XML in artifact 16476122428 verified 158 passes, zero failures, errors or skips.
+- Next: continue remaining F2 clipboard controls, at-rest protection of media and folder labels, and provider compliance. The translation provider and real-device checks remain outstanding.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

@@ -2,6 +2,7 @@
 package helium314.keyboard.settings.screens
 
 import android.text.InputType
+import android.text.format.DateFormat
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.compose.foundation.clickable
@@ -39,6 +40,7 @@ import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.database.ClipboardFolder
 import helium314.keyboard.latin.database.ClipboardTextEdit
 import helium314.keyboard.latin.database.ClipboardTextRow
+import helium314.keyboard.latin.database.clipboardCopyTime
 import helium314.keyboard.latin.database.filterClipboardText
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.preferences.Preference
@@ -107,6 +109,7 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var folders by remember(dao) { mutableStateOf(dao.folders()) }
     var filter by remember { mutableStateOf<Long?>(null) }
+    var linksOnly by remember { mutableStateOf(false) }
     var creatingFolder by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ClipboardTextRow?>(null) }
     if (creatingFolder) {
@@ -195,8 +198,8 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
             },
         )
     } else {
-        val matches by produceState(emptyList<ClipboardTextRow>(), rows, query, filter) {
-            value = withContext(Dispatchers.Default) { filterClipboardText(rows, query, filter) }
+        val matches by produceState(emptyList<ClipboardTextRow>(), rows, query, filter, linksOnly) {
+            value = withContext(Dispatchers.Default) { filterClipboardText(rows, query, filter, linksOnly) }
         }
         AlertDialog(
             properties = secureWindow,
@@ -207,6 +210,10 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                     ClipboardFolderMenu(folders, filter, R.string.natiq_clipboard_all_folders) { filter = it }
                     TextButton(onClick = { creatingFolder = true }) {
                         Text(stringResource(R.string.natiq_clipboard_new_folder))
+                    }
+                    TextButton(onClick = { linksOnly = !linksOnly }) {
+                        Text(stringResource(if (linksOnly) R.string.natiq_clipboard_show_all
+                            else R.string.natiq_clipboard_show_links))
                     }
                     PrivateClipboardField(query, stringResource(R.string.natiq_clipboard_search), false) {
                         query = it
@@ -220,9 +227,13 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                                     Text(row.text.take(240), maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 },
                                 supportingContent = {
-                                    folders.firstOrNull { it.id == row.folderId }?.let {
-                                        Text(it.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    val folder = folders.firstOrNull { it.id == row.folderId }?.name
+                                    val copiedAt = remember(row.copiedAt, context) {
+                                        clipboardCopyTime(row.copiedAt, DateFormat.getDateFormat(context),
+                                            DateFormat.getTimeFormat(context))
                                     }
+                                    val details = listOfNotNull(folder, copiedAt).joinToString(" · ")
+                                    if (details.isNotEmpty()) Text(details, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 },
                             )
                         }
