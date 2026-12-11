@@ -26,6 +26,17 @@ adb shell ime set "$ime" | tee -a "$dir/ime-selection.txt"
 selected="$(adb shell settings get secure default_input_method | tr -d '\r')"
 [[ "$selected" == "$ime" ]]
 printf 'selected=%s\n' "$selected" | tee -a "$dir/ime-selection.txt"
-adb shell am instrument -w -r -e class helium314.keyboard.latin.NatiqClipboardImeTest "$component" | tr -d '\r' | tee "$dir/ime-instrumentation.txt"
-grep -Eq '^OK \(2 tests\)$' "$dir/ime-instrumentation.txt"
-! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$dir/ime-instrumentation.txt"
+# Each fixture gets a fresh instrumentation runner and reports independently.
+# Render both results before evaluating success so neither failure hides the other.
+ime_failed=0
+for name in clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet protectedImageTileGrantsTheNativeReceiverTheOriginalPng; do
+    output="$dir/ime-$name.txt"
+    if ! adb shell am instrument -w -r -e class "helium314.keyboard.latin.NatiqClipboardImeTest#$name" "$component" | tr -d '\r' | tee "$output"; then
+        ime_failed=1
+    fi
+    if ! grep -Eq '^OK \(1 test\)$' "$output" || grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$output"; then
+        ime_failed=1
+    fi
+done
+adb logcat -d -s NatiqImeFixture:I > "$dir/ime-receiver-logcat.txt"
+[[ "$ime_failed" -eq 0 ]]
