@@ -54,6 +54,12 @@ for name in clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet protected
 done
 adb logcat -d -s NatiqImeFixture:I > "$dir/ime-receiver-logcat.txt"
 if [[ "$ime_failed" -ne 0 ]]; then
+    # This disposable emulator has no personal apps or data; the host contains
+    # only hardcoded synthetic input. Capture a failed selector rather than guessing
+    # from the IME window type alone. Never capture a screenshot on a successful run.
+    if grep -Fq 'No visible keyboard mode ' "$output"; then
+        adb exec-out screencap -p > "$dir/ime-modes-failure.png" || rm -f "$dir/ime-modes-failure.png"
+    fi
     adb logcat -b crash -d > "$dir/ime-fixture-crash.txt"
     # Retain only state booleans, never editor or input text.
     adb shell dumpsys input_method | grep -E '^[[:space:]]*(mShowRequested|mInputShown|mWindowVisible|mShowExplicitlyRequested|mShowForced)=(true|false)([[:space:]]|$)' \

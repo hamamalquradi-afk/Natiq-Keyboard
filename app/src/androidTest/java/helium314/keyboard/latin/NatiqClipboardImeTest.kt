@@ -2,6 +2,7 @@
 package helium314.keyboard.latin
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
@@ -27,6 +28,7 @@ import org.junit.FixMethodOrder
 import org.junit.runners.MethodSorters
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
+import java.util.Locale
 
 private const val CLIP = "NATIQ clipboard sample — مرحبًا"
 
@@ -102,7 +104,7 @@ class NatiqClipboardImeTest {
         fun selectMode(label: Int) {
             tapKey(app.getString(R.string.natiq_layout_menu))
             val menuLabel = app.getString(label)
-            tap(waitFor("keyboard mode $menuLabel") {
+            tap(waitFor("keyboard mode $menuLabel", diagnoseModes = true) {
                 it.packageName == app.packageName && it.text?.toString() == menuLabel
             })
         }
@@ -182,7 +184,11 @@ class NatiqClipboardImeTest {
         }
     }
 
-    private fun waitFor(label: String, matches: (AccessibilityNodeInfo) -> Boolean): Rect {
+    private fun waitFor(
+        label: String,
+        diagnoseModes: Boolean = false,
+        matches: (AccessibilityNodeInfo) -> Boolean
+    ): Rect {
         val end = SystemClock.uptimeMillis() + 12_000
         while (SystemClock.uptimeMillis() < end) {
             for (window in automation.windows) {
@@ -195,8 +201,52 @@ class NatiqClipboardImeTest {
         for (window in automation.windows) {
             window.root?.let { summarizeFixture(it, visible) }
         }
+        if (diagnoseModes) logModesWindows()
         throw AssertionError("No visible $label; windows=" + automation.windows.map { it.type } +
             "; fixture nodes=" + visible.joinToString())
+    }
+
+    private fun logModesWindows() {
+        val titleAndChoices = listOf(
+            R.string.natiq_layout_menu, R.string.natiq_layout_typing, R.string.layout_symbols,
+            R.string.natiq_layout_computer, R.string.natiq_layout_programming,
+            R.string.natiq_layout_math, R.string.natiq_layout_diacritics
+        )
+        // Log text only when it exactly equals a public, shipped mode label. The
+        // window tree can also contain the host editor and never emits its text.
+        val labels = buildSet {
+            for (language in listOf("en", "ar")) {
+                val config = Configuration(app.resources.configuration).apply {
+                    setLocale(Locale.forLanguageTag(language))
+                }
+                val localized = app.createConfigurationContext(config)
+                titleAndChoices.forEach { add(localized.getString(it)) }
+            }
+            titleAndChoices.forEach { add(app.getString(it)) }
+        }
+        val nodes = mutableListOf<String>()
+        var visited = 0
+        fun collect(node: AccessibilityNodeInfo, windowId: Int) {
+            if (++visited > 300 || nodes.size >= 25) return
+            val id = node.viewIdResourceName.orEmpty()
+            val tag = node.text?.toString()?.takeIf(labels::contains)
+            if (tag != null || id.contains("Panel") || id == "android:id/select_dialog_listview" ||
+                node.className == "android.widget.ListView") {
+                val bounds = Rect().also(node::getBoundsInScreen)
+                nodes.add("window=$windowId view=${id.ifEmpty { node.className.toString() }} " +
+                    "package=${node.packageName} label=${tag.orEmpty()} visible=${node.isVisibleToUser} " +
+                    "clickable=${node.isClickable} children=${node.childCount} bounds=${bounds.toShortString()}")
+            }
+            for (index in 0 until node.childCount) node.getChild(index)?.let { collect(it, windowId) }
+        }
+        for (window in automation.windows) {
+            val bounds = Rect().also(window::getBoundsInScreen)
+            android.util.Log.i("NatiqImeFixture",
+                "modes window=${window.id} type=${window.type} layer=${window.layer} " +
+                    "focused=${window.isFocused} bounds=${bounds.toShortString()}")
+            window.root?.let { collect(it, window.id) }
+        }
+        nodes.forEach { android.util.Log.i("NatiqImeFixture", it) }
     }
 
     private fun summarizeFixture(node: AccessibilityNodeInfo, visible: MutableList<String>) {
