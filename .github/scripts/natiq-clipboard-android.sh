@@ -14,5 +14,5 @@ adb install "${tests[0]}" | tee -a "$dir/install.txt"
 component="$(adb shell pm list instrumentation | tr -d '\r' | awk '/target=com[.]natiq[.]keyboard[)]/ {sub(/^instrumentation:/,""); print $1}')"
 [[ "$component" == */androidx.test.runner.AndroidJUnitRunner && "$component" != *$'\n'* ]]
 adb shell am instrument -w -r -e class helium314.keyboard.latin.NatiqClipboardPlatformTest "$component" | tr -d '\r' | tee "$dir/instrumentation.txt"
-grep -Eq '^OK \(3 tests\)$' "$dir/instrumentation.txt"
+grep -Eq '^OK \(4 tests\)$' "$dir/instrumentation.txt"
 ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$dir/instrumentation.txt"

@@ -219,6 +219,14 @@
 - Local Kotlin instrumentation compilation succeeded; the runner script passed Bash syntax and the integration-only workflow parsed. GitHub documents [free standard hosted runners for public repositories](https://docs.github.com/en/actions/concepts/billing-and-usage).
 - Emulator execution results are pending until this workflow runs. Translation remains blocked. No phase accepted.
 
+## F2 scheduled continuation — private matching for repeated image capture
+
+- Incoming [Android 12 platform CI 48745337541](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48745337541) succeeded; artifact 16501550371 proves three instrumentation cases on API 31 x86_64, with two successful package installs. Verified Android Keystore save and migration, protected seek/read/write refusal, deletion, and separate-UID grant, lock and revocation. A third-party editor's IME receive path and a physical phone are still untested. Incoming [focused JVM CI 48745337397](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48745337397) succeeded; artifact 16500882114 confirms 188 passed and no failures, errors or skips.
+- CLIP duplicate detection now uses an indexed HMAC for newly captured images with identical bytes and primary MIME type. Android's [separate Keystore HMAC key](https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec) is not the encryption key; no raw content hash is stored. The old asset must authenticate and match before the new ciphertext copy is discarded. A repeat retains its existing identity, caption, pin, folder and last-use time, and refreshes the copy time only if the new timestamp is later.
+- SQLite v7→v8 adds a nullable matching column and partial index without rewriting older rows. Existing images are not bulk re-indexed or merged. A missing matching key is not silently regenerated when an index exists; encrypted storage remains available without matching. New captures remain usable if an earlier matching record is corrupt.
+- Exact local JVM XML: 191 passed, zero failures, errors or skips. New fixtures verify matching across reopen, preserved timestamp semantics and pin, differing MIME types, tamper fallback, missing-key fallback and v7→v8 retention of existing ciphertext. Platform instrumentation compiled locally; runtime results for the new fingerprint key are not yet available.
+- The scoped Android test now includes a fourth case for real Keystore-backed repeat capture. No stable APK, physical-device uptime result, purchased service or phase acceptance. Translation remains blocked.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

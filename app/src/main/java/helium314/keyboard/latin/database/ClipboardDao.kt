@@ -44,6 +44,7 @@ class ClipboardDao internal constructor(
     private val db: Database,
     keyProvider: ClipboardKeyProvider? = null,
     mediaContext: Context? = null,
+    fingerprintKeyProvider: ClipboardKeyProvider? = null,
 ) {
     interface Listener {
         fun onClipInserted(position: Int)
@@ -73,6 +74,19 @@ class ClipboardDao internal constructor(
     }
     private val media = if (storageKey != null && mediaContext != null)
         ClipboardMediaStore(mediaContext, ClipboardMediaCrypto(storageKey)) else null
+    private val mediaFingerprint by lazy {
+        if (media == null || fingerprintKeyProvider == null) null
+        else try {
+            val indexed = db.readableDatabase.rawQuery(
+                "SELECT 1 FROM $TABLE WHERE $COLUMN_MEDIA_FINGERPRINT IS NOT NULL LIMIT 1", null,
+            ).use { it.moveToFirst() }
+            ClipboardMediaFingerprint(fingerprintKeyProvider.key(allowCreate = !indexed))
+        } catch (_: Exception) {
+            // Encryption still works. Never fall back to storing a clear content hash.
+            Log.w(TAG, "Protected image matching unavailable")
+            null
+        }
+    }
     private val crypto = storageKey?.let { ClipboardTextCrypto(it) }
     private val folderCrypto = storageKey?.let { ClipboardTextCrypto(it, ClipboardTextCrypto.Purpose.FOLDER) }
 
@@ -231,16 +245,30 @@ class ClipboardDao internal constructor(
         val store = media ?: throw FileNotFoundException("Protected clipboard media unavailable")
         val types = mimeTypes.filter(::isClipboardImageMime).distinct()
         if (types.isEmpty() || !canAccess()) throw FileNotFoundException("Clipboard media unavailable")
-        val token = store.put(input, canAccess)
+        val key = mediaFingerprint
+        val watched = try { key?.watch(input, types.first()) } catch (_: Exception) { null }
+        val token = store.put(watched ?: input, canAccess)
         val filename = CLIPBOARD_MEDIA_PREFIX + token
-        return synchronized(this) {
-            val row = try {
-                db.writableDatabase.transaction {
-                    val values = ContentValues(4).apply {
+        var retained = false
+        try {
+            val fingerprint = try { watched?.finish() } catch (_: Exception) { null }
+            // Verify the candidate's authenticated bytes off the DAO lock, never discard a
+            // valid new image merely because an older file is missing or corrupted.
+            val duplicate = if (fingerprint != null && key != null)
+                verifiedImageMatch(fingerprint, types.first(), key, canAccess) else null
+            return synchronized(this) {
+                if (!canAccess()) throw FileNotFoundException("Clipboard media unavailable")
+                if (duplicate != null && cache.any { it === duplicate }) {
+                    touchProtectedCopy(duplicate, timestamp, canAccess)
+                    return@synchronized duplicate
+                }
+                val row = db.writableDatabase.transaction {
+                    val values = ContentValues(5).apply {
                         put(COLUMN_TIMESTAMP, timestamp)
                         put(COLUMN_PINNED, false)
                         put(COLUMN_FILE, filename)
                         put(COLUMN_MIME_TYPE, types.joinToString("§"))
+                        put(COLUMN_MEDIA_FINGERPRINT, fingerprint)
                     }
                     val id = insertOrThrow(TABLE, null, values)
                     if (caption != null) {
@@ -251,16 +279,49 @@ class ClipboardDao internal constructor(
                     if (!canAccess()) throw FileNotFoundException("Clipboard media unavailable")
                     ClipboardHistoryEntry(id, timestamp, false, caption, filename, types)
                 }
-            } catch (e: Exception) {
-                store.delete(token)
-                throw e
+                retained = true
+                cache.add(row)
+                cache.sort()
+                deleteIfSizeExceeded(prefs)
+                notifyUi { it.onClipsReset() }
+                row
             }
-            cache.add(row)
-            cache.sort()
-            deleteIfSizeExceeded(prefs)
-            notifyUi { it.onClipsReset() }
-            row
+        } finally {
+            if (!retained) store.delete(token)
         }
+    }
+
+    private fun verifiedImageMatch(
+        fingerprint: String, mime: String, key: ClipboardMediaFingerprint, canAccess: () -> Boolean,
+    ): ClipboardHistoryEntry? {
+        val candidates = synchronized(this) {
+            db.readableDatabase.query(TABLE, arrayOf(COLUMN_ID), "$COLUMN_MEDIA_FINGERPRINT = ?",
+                arrayOf(fingerprint), null, null, "$COLUMN_PINNED DESC,$COLUMN_ID ASC", "8").use { rows ->
+                buildList {
+                    while (rows.moveToNext()) findById(rows.getLong(0))?.let { add(it) }
+                }
+            }
+        }
+        for (row in candidates) {
+            if (!canAccess()) return null
+            val id = parseProtectedClipboardFilename(row.filename) ?: continue
+            val bytes = try { readProtectedMedia(id, canAccess) } catch (_: Exception) { continue }
+            val matched = try { key.matches(bytes, mime, fingerprint) } catch (_: Exception) { false } finally { bytes.fill(0) }
+            if (matched) return row
+        }
+        return null
+    }
+
+    private fun touchProtectedCopy(row: ClipboardHistoryEntry, timestamp: Long, canAccess: () -> Boolean) {
+        if (timestamp <= row.timeStamp) return
+        db.writableDatabase.transaction {
+            val values = ContentValues(1).apply { put(COLUMN_TIMESTAMP, timestamp) }
+            check(update(TABLE, values, "$COLUMN_ID = ?", arrayOf(row.id.toString())) == 1)
+            if (!canAccess()) throw FileNotFoundException("Clipboard media unavailable")
+        }
+        row.timeStamp = timestamp
+        cache.sort()
+        notifyUi { it.onClipsReset() }
     }
 
     /**
@@ -765,6 +826,7 @@ class ClipboardDao internal constructor(
         private const val COLUMN_LAST_USED = "LAST_USED"
         private const val COLUMN_PINNED = "PINNED"
         private const val COLUMN_TEXT = "TEXT" // we could enforce unique text, but that's only necessary if we can drop the cache (later)
+        private const val COLUMN_MEDIA_FINGERPRINT = "MEDIA_FINGERPRINT"
         private const val COLUMN_FILE = "FILE" // path relative to files dir
         private const val COLUMN_MIME_TYPE = "MIME_TYPE" // for files, actually a list of mime types according to clipboard description
         const val CREATE_TABLE = """
@@ -776,6 +838,8 @@ class ClipboardDao internal constructor(
             )
         """
 
+        const val ADD_MEDIA_FINGERPRINT_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_MEDIA_FINGERPRINT TEXT"
+        const val CREATE_MEDIA_FINGERPRINT_INDEX = "CREATE INDEX CLIPBOARD_MEDIA_MATCH ON $TABLE ($COLUMN_MEDIA_FINGERPRINT) WHERE $COLUMN_MEDIA_FINGERPRINT IS NOT NULL"
         const val ADD_FILE_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_FILE TEXT"
         const val ADD_MIME_TYPE_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_MIME_TYPE TEXT"
         const val CREATE_FOLDERS = """
@@ -822,7 +886,8 @@ class ClipboardDao internal constructor(
             if (SystemClock.elapsedRealtime() < retryNotBefore) return null
             try {
                 val keyProvider = if (BuildConfig.BUILD_TYPE == "preview") AndroidClipboardKeyProvider else null
-                val created = ClipboardDao(Database.getInstance(context), keyProvider, context)
+                val fingerprintProvider = if (BuildConfig.BUILD_TYPE == "preview") AndroidClipboardMediaFingerprintKey else null
+                val created = ClipboardDao(Database.getInstance(context), keyProvider, context, fingerprintProvider)
                 clipFilesDir = File(context.filesDir, "clipboard")
                 clipFilesDir.mkdirs()
                 created.cleanupFiles(context.prefs(), pruneProtectedOrphans = true)

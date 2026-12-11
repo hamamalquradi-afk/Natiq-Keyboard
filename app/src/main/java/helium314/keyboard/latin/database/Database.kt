@@ -30,10 +30,14 @@ class Database internal constructor(context: Context, name: String = NAME) : SQL
             db.execSQL(ClipboardDao.ADD_FOLDER_COLUMN)
         }
         if (oldVersion < 7) db.execSQL(ClipboardDao.ADD_FOLDER_CIPHER_COLUMN)
+        if (oldVersion < 8) {
+            db.execSQL(ClipboardDao.ADD_MEDIA_FINGERPRINT_COLUMN)
+            db.execSQL(ClipboardDao.CREATE_MEDIA_FINGERPRINT_INDEX)
+        }
     }
 
     companion object {
-        private const val VERSION = 7
+        private const val VERSION = 8
         const val NAME = "heliboard.db"
         private var instance: Database? = null
         @Synchronized fun getInstance(context: Context): Database {

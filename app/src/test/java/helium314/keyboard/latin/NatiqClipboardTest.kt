@@ -344,7 +344,7 @@ class NatiqClipboardTest {
                 }
                 var reads = 0
                 assertFailsWith<FileNotFoundException> {
-                    dao.saveProtectedMedia(32, null, listOf("image/png"), payload.inputStream(), context.prefs()) { ++reads < 6 }
+                    dao.saveProtectedMedia(32, null, listOf("image/png"), payload.inputStream(), context.prefs()) { ++reads < 7 }
                 }
                 assertEquals(setOf("$token.ncm"), directory.list().orEmpty().toSet())
                 assertEquals(1, dao.count())
@@ -511,6 +511,97 @@ class NatiqClipboardTest {
         } finally {
             context.deleteDatabase(name)
             root.deleteRecursively()
+            encrypted.deleteRecursively()
+        }
+    }
+
+    @Test fun duplicateProtectedCapturesReuseTheAuthenticatedRowAcrossReopenAndPreservePins() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-secure-matches.db"
+        val encryption = ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 41 }, "AES") }
+        val matching = ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 23 }, "HmacSHA256") }
+        val payload = byteArrayOf(3, 5, 2, 7)
+        val encrypted = File(context.noBackupFilesDir, "natiq-clipboard-media-v1")
+        var rowId = 0L
+        lateinit var firstName: String
+        try {
+            Database(context, name).use { db ->
+                val dao = ClipboardDao(db, encryption, context, matching)
+                val first = dao.saveProtectedMedia(15, "Original", listOf("image/png"),
+                    payload.inputStream(), context.prefs()) { true }
+                rowId = first.id
+                firstName = checkNotNull(first.filename)
+                dao.togglePinned(rowId)
+                assertEquals(1, encrypted.list().orEmpty().size)
+                val rawHash = ChecksumCalculator.checksum(payload.inputStream())
+                db.readableDatabase.rawQuery("SELECT MEDIA_FINGERPRINT FROM CLIPBOARD", null).use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals(64, it.getString(0).length)
+                    assertFalse(rawHash == it.getString(0))
+                }
+            }
+            Database(context, name).use { db ->
+                val dao = ClipboardDao(db, encryption, context, matching)
+                val existing = dao.saveProtectedMedia(21, "Duplicate caption", listOf("image/png"),
+                    payload.inputStream(), context.prefs()) { true }
+                assertEquals(rowId, existing.id)
+                assertEquals(firstName, existing.filename)
+                assertEquals("Original", existing.text)
+                assertEquals(21L, existing.timeStamp)
+                assertTrue(existing.isPinned)
+                assertEquals(1, dao.count())
+                assertEquals(1, encrypted.list().orEmpty().size)
+                val variant = dao.saveProtectedMedia(22, null, listOf("image/jpeg"),
+                    payload.inputStream(), context.prefs()) { true }
+                assertFalse(variant.id == existing.id)
+                assertEquals(2, dao.count())
+            }
+        } finally {
+            context.deleteDatabase(name)
+            encrypted.deleteRecursively()
+        }
+    }
+
+    @Test fun corruptProtectedMatchDoesNotDiscardNewBytesAndMissingIndexKeyDoesNotRotate() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-secure-invalid-match.db"
+        val encryption = ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 13 }, "AES") }
+        val matching = ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 21 }, "HmacSHA256") }
+        val payload = byteArrayOf(9, 8, 3, 5)
+        val encrypted = File(context.noBackupFilesDir, "natiq-clipboard-media-v1")
+        try {
+            Database(context, name).use { db ->
+                val dao = ClipboardDao(db, encryption, context, matching)
+                val old = dao.saveProtectedMedia(10, null, listOf("image/png"),
+                    payload.inputStream(), context.prefs()) { true }
+                val broken = File(encrypted, "${parseProtectedClipboardFilename(old.filename)}.ncm")
+                broken.writeBytes(byteArrayOf(0, 0, 0))
+                val fresh = dao.saveProtectedMedia(11, null, listOf("image/png"),
+                    payload.inputStream(), context.prefs()) { true }
+                assertFalse(fresh.id == old.id)
+                val id = assertNotNull(parseProtectedClipboardFilename(fresh.filename))
+                assertContentEquals(payload, dao.readProtectedMedia(id) { true })
+                assertEquals(2, dao.count())
+            }
+            Database(context, name).use { db ->
+                val missing = ClipboardKeyProvider { allowCreate ->
+                    assertFalse(allowCreate)
+                    throw GeneralSecurityException("Synthetic index key unavailable")
+                }
+                val dao = ClipboardDao(db, encryption, context, missing)
+                val captured = dao.saveProtectedMedia(12, null, listOf("image/png"),
+                    payload.inputStream(), context.prefs()) { true }
+                assertEquals(3, dao.count())
+                val id = assertNotNull(parseProtectedClipboardFilename(captured.filename))
+                assertContentEquals(payload, dao.readProtectedMedia(id) { true })
+                db.readableDatabase.rawQuery("SELECT MEDIA_FINGERPRINT FROM CLIPBOARD WHERE ID = ?",
+                    arrayOf(captured.id.toString())).use {
+                    assertTrue(it.moveToFirst())
+                    assertTrue(it.isNull(0))
+                }
+            }
+        } finally {
+            context.deleteDatabase(name)
             encrypted.deleteRecursively()
         }
     }
@@ -755,7 +846,7 @@ class NatiqClipboardTest {
         }
         try {
             Database(context, name).use { upgraded ->
-                assertEquals(7, upgraded.readableDatabase.version)
+                assertEquals(8, upgraded.readableDatabase.version)
                 val dao = ClipboardDao(upgraded)
                 val row = dao.get(7)
                 assertEquals("محفوظ", row.text)
@@ -765,6 +856,44 @@ class NatiqClipboardTest {
                 assertEquals("test.png", dao.get(8).filename)
                 assertEquals(listOf("image/png"), dao.get(8).mimeTypes)
                 assertTrue(dao.folders().isEmpty())
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun versionSevenUpgradeAddsOptionalMatchingIndexWithoutRewritingRows() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-clipboard-v7-index.db"
+        val file = context.getDatabasePath(name)
+        assertTrue(file.parentFile?.exists() == true || file.parentFile?.mkdirs() == true)
+        val key = SecretKeySpec(ByteArray(32) { 58 }, "AES")
+        val envelope = ClipboardTextCrypto(key).seal(7, "Pinned old caption")
+        try {
+            SQLiteDatabase.openOrCreateDatabase(file, null).use {
+                listOf(ClipboardDao.CREATE_TABLE, ClipboardDao.ADD_FILE_COLUMN,
+                    ClipboardDao.ADD_MIME_TYPE_COLUMN, ClipboardDao.CREATE_FOLDERS,
+                    ClipboardDao.ADD_FOLDER_COLUMN, ClipboardDao.ADD_CIPHER_COLUMN,
+                    ClipboardDao.ADD_LAST_USED_COLUMN, ClipboardDao.ADD_FOLDER_CIPHER_COLUMN).forEach(it::execSQL)
+                it.execSQL("INSERT INTO CLIPBOARD(ID,TIMESTAMP,PINNED,TEXT_CIPHER,FILE,MIME_TYPE) VALUES(7,42,1,?,'old.png','image/png')",
+                    arrayOf(envelope))
+                it.version = 7
+            }
+            Database(context, name).use {
+                val dao = ClipboardDao(it, ClipboardKeyProvider { key })
+                assertEquals(8, it.readableDatabase.version)
+                assertEquals("Pinned old caption", dao.get(7).text)
+                assertTrue(dao.get(7).isPinned)
+                assertEquals("old.png", dao.get(7).filename)
+                it.readableDatabase.rawQuery("SELECT MEDIA_FINGERPRINT,TEXT_CIPHER FROM CLIPBOARD WHERE ID=7", null).use { row ->
+                    assertTrue(row.moveToFirst())
+                    assertTrue(row.isNull(0))
+                    assertContentEquals(envelope, row.getBlob(1))
+                }
+                it.readableDatabase.rawQuery("PRAGMA index_list(CLIPBOARD)", null).use { indexes ->
+                    assertTrue(indexes.moveToFirst())
+                    assertEquals("CLIPBOARD_MEDIA_MATCH", indexes.getString(indexes.getColumnIndexOrThrow("name")))
+                }
             }
         } finally {
             context.deleteDatabase(name)

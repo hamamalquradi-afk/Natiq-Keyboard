@@ -129,6 +129,25 @@ class NatiqClipboardPlatformTest {
         }
     }
 
+    @Test fun repeatImageUsesTheDeviceKeystoreMatchingKey() {
+        val dao = checkNotNull(ClipboardDao.getInstance(app))
+        val payload = image()
+        val first = dao.saveProtectedMedia(204, "Original", listOf("image/png"),
+            payload.inputStream(), app.prefs()) { true }
+        var second: ClipboardHistoryEntry? = null
+        try {
+            second = dao.saveProtectedMedia(205, "Repeat", listOf("image/png"),
+                payload.inputStream(), app.prefs()) { true }
+            assertEquals(first.id, second.id)
+            assertEquals(first.filename, second.filename)
+            assertEquals("Original", second.text)
+            assertEquals(205L, second.timeStamp)
+        } finally {
+            second?.takeIf { it.id != first.id }?.let(dao::deleteUnpinnedEntry)
+            dao.deleteUnpinnedEntry(first)
+        }
+    }
+
     private fun assertNoShellImage(uri: Uri, expected: ByteArray) {
         val (bytes, error) = executeShell("content read --uri $uri")
         assertFalse("A caller without access received the image", expected.contentEquals(bytes))
