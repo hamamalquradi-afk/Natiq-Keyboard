@@ -155,6 +155,35 @@ class NatiqClipboardImeTest {
         assertArabicEditor("\u064e\u0651")
     }
 
+    @Test fun writingShortcutsSelectAllInTheHostWithoutLeakingCtrl() {
+        prepareClipboard()
+        val host = openHost()
+        selectMode(R.string.natiq_layout_computer)
+        tapKey("Ctrl")
+        tapKey("a")
+        waitFor("Ctrl+A selected all original text in the separate app") {
+            it.packageName == host && it.contentDescription == EDITOR &&
+                it.text?.toString() == PREFIX + SUFFIX &&
+                it.textSelectionStart == 0 && it.textSelectionEnd == (PREFIX + SUFFIX).length
+        }
+
+        // A one-shot modifier must have cleared: z must replace the selection, not undo.
+        tapKey("z")
+        waitFor("unmodified z replaced the selection in the separate app") {
+            it.packageName == host && it.contentDescription == EDITOR &&
+                it.text?.toString() == "z" && it.textSelectionStart == 1 && it.textSelectionEnd == 1
+        }
+        tapKey(app.getString(R.string.spoken_description_to_alpha))
+        val toSymbols = app.getString(R.string.spoken_description_to_symbol)
+        waitFor("ordinary typing page restored after the shortcut") {
+            it.packageName == app.packageName && it.contentDescription?.toString() == toSymbols
+        }
+        waitFor("shortcut result and caret preserved after returning to Letters") {
+            it.packageName == host && it.contentDescription == EDITOR &&
+                it.text?.toString() == "z" && it.textSelectionStart == 1 && it.textSelectionEnd == 1
+        }
+    }
+
     private fun tapKey(description: String) {
         val bounds = waitFor("keyboard key $description", windowFilter = {
             it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD

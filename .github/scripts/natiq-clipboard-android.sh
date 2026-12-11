@@ -32,16 +32,16 @@ show_ime="$(adb shell settings get secure show_ime_with_hard_keyboard | tr -d '\
 [[ "$show_ime" == 1 ]]
 printf 'show_ime_with_hard_keyboard=%s\n' "$show_ime" | tee -a "$dir/ime-selection.txt"
 
-# Keep one instrumentation session for all four tests so the selected IME process is not
+# Keep one instrumentation session for all five tests so the selected IME process is not
 # restarted between the text and image editors. JUnit still reports each case separately.
 output="$dir/ime-instrumentation.txt"
 ime_failed=0
 if ! adb shell am instrument -w -r -e class helium314.keyboard.latin.NatiqClipboardImeTest "$component" | tr -d '\r' | tee "$output"; then
     ime_failed=1
 fi
-grep -Eq '^OK \(4 tests\)$' "$output" || ime_failed=1
+grep -Eq '^OK \(5 tests\)$' "$output" || ime_failed=1
 ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$output" || ime_failed=1
-for name in clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet protectedImageTileGrantsTheNativeReceiverTheOriginalPng typingModesKeepTheEditorTextAndCaret writingDiacriticsInsertCombiningMarksWithoutTheDisplayCircle; do
+for name in clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet protectedImageTileGrantsTheNativeReceiverTheOriginalPng typingModesKeepTheEditorTextAndCaret writingDiacriticsInsertCombiningMarksWithoutTheDisplayCircle writingShortcutsSelectAllInTheHostWithoutLeakingCtrl; do
     # Require a successful status for each individually named case, not just the summary.
     awk -v test="$name" '
         $0 == "INSTRUMENTATION_STATUS: test=" test { matching=1 }
