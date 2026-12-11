@@ -381,6 +381,11 @@
 - [Android matrix CI 48893452726](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48893452726) at `a6c39153130187dcd0ec83faf267532b0cc56b32`: API 31 x86_64 completed all 15 cases (artifact 16577923983). On API 35 x86_64 both packages installed, but clipboard instrumentation reported `Process crashed.` before emitting a test name (artifact 16580115151). No API 35 case is verified, and the original archive lacks the Android exception or kill reason. The root cause is not yet known.
 - Capture the crash buffer, relevant process events and app exit reasons if either early platform suite fails. Fail closed without changing any test or success count. The follow-up matrix will collect the missing failure evidence; do not infer that it fixes the crash. Translation-provider and physical-device acceptance remain open.
 
+## F2 scheduled continuation — distinguish cold editor startup from Android 15 process death
+
+- [Matrix CI 48897815850](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48897815850): Android 12 artifact 16581012964 contains 14 passing cases; the first cold text-paste test never reached its paste assertion because the editor's request returned false and the input window stayed hidden. The next seven IME cases passed. The preceding matrix passed all 15 on Android 12, so this is intermittent. On Android 15 artifact 16581028421 provides an OS process exit reason: SIGKILL (signal 9), unknown subreason; no Java/native exception or test case was emitted. This does not by itself establish memory pressure or an application defect.
+- Keep all original assertions. Request the keyboard explicitly through Android for the still-focused, served test editor; do not force the keyboard globally. Separately, run API 35 with 4 GiB of emulator RAM as a bounded infrastructure experiment, retaining observed memory and scoped Android system traces. Production code, API 31 emulator profile and phase gates are unchanged. Runtime results, translation and physical-device acceptance remain pending.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

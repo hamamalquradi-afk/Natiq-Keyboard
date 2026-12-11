@@ -51,7 +51,7 @@ public final class NatiqClipboardTestEditor extends Activity {
     private EditText editor;
     private boolean waitingForActiveEditor;
     private int attemptsRemaining;
-    private final Runnable requestImplicitImeIfStillHidden = () -> {
+    private final Runnable requestImeIfStillHidden = () -> {
         if (editor == null || !editor.hasWindowFocus() || !editor.hasFocus()) return;
         final WindowInsets insets = editor.getRootWindowInsets();
         if (insets != null && insets.isVisible(WindowInsets.Type.ime())) return;
@@ -60,8 +60,8 @@ public final class NatiqClipboardTestEditor extends Activity {
             Log.i(TRACE, "fixture fallback skipped; editor connection no longer active");
             return;
         }
-        final boolean requested = imm.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT);
-        Log.i(TRACE, "served editor implicit show requested=" + requested);
+        final boolean requested = imm.showSoftInput(editor, 0);
+        Log.i(TRACE, "served editor explicit show requested=" + requested);
     };
     private final Runnable showWhenEditorIsServed = new Runnable() {
         @Override
@@ -88,10 +88,10 @@ public final class NatiqClipboardTestEditor extends Activity {
             if (controller != null) {
                 controller.show(WindowInsets.Type.ime());
                 // An insets show can be lost while control transfers on a cold start.
-                // Make one standard implicit request only if this same editor is still served.
-                editor.postDelayed(requestImplicitImeIfStillHidden, 700);
+                // Make one standard explicit request only if this same editor is still served.
+                editor.postDelayed(requestImeIfStillHidden, 700);
             } else {
-                imm.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT);
+                imm.showSoftInput(editor, 0);
             }
             Log.i(TRACE, "served editor requested software keyboard; controller=" + (controller != null));
         }
@@ -256,7 +256,7 @@ public final class NatiqClipboardTestEditor extends Activity {
     private void cancelImeRequests() {
         if (editor == null) return;
         editor.removeCallbacks(showWhenEditorIsServed);
-        editor.removeCallbacks(requestImplicitImeIfStillHidden);
+        editor.removeCallbacks(requestImeIfStillHidden);
     }
 
     @Override

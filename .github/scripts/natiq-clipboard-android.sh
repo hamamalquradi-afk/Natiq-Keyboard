@@ -16,6 +16,9 @@ if [[ "$actual_api" != "$expected_api" || "$actual_abi" != x86_64 ]]; then
         "$actual_api" "$actual_abi" "$expected_api" >&2
     exit 1
 fi
+# Record the observed emulator memory, not only the requested AVD setting.
+adb shell cat /proc/meminfo | tr -d '\r' |
+    awk '/^(MemTotal|MemAvailable|SwapTotal):/' > "$dir/emulator-memory.txt"
 apps=(app/build/outputs/apk/preview/*.apk)
 tests=(app/build/outputs/apk/androidTest/preview/*.apk)
 [[ "${#apps[@]}" -eq 1 && "${#tests[@]}" -eq 1 ]]
@@ -32,6 +35,10 @@ capture_platform_failure() {
     adb logcat -b events -d -v threadtime -s am_crash am_anr am_kill am_proc_died |
         grep -F 'com.natiq.keyboard' > "$dir/$stage-process-events.txt" || true
     adb shell dumpsys activity exit-info com.natiq.keyboard > "$dir/$stage-exit-info.txt" || true
+    # Preserve package-scoped lifecycle traces and Android's low-memory daemon output.
+    adb logcat -b main -b system -d -v threadtime -s ActivityManager AndroidRuntime Zygote lmkd |
+        awk '/com[.]natiq[.]keyboard|[[:space:]]lmkd[[:space:]]*:/' |
+        tail -160 > "$dir/$stage-system.txt" || true
     printf 'Stage %s failed on API %s; inspect its device diagnostics.\n' "$stage" "$actual_api" >&2
 }
 run_platform_suite() {

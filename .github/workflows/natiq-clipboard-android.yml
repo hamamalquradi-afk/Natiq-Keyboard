@@ -64,6 +64,9 @@ jobs:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
+          # The latest API 35 instrumentation process exited with SIGKILL.
+          # Test explicit memory headroom there; keep the API 31 profile unchanged.
+          emulator-options: ${{ matrix.api == 35 && '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096' || '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim' }}
           disable-animations: true
           script: bash .github/scripts/natiq-clipboard-android.sh "${{ matrix.api }}"
       - uses: actions/upload-artifact@v4
