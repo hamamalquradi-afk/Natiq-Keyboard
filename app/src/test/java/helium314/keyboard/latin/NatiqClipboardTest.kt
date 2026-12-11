@@ -223,7 +223,7 @@ class NatiqClipboardTest {
         }
         try {
             Database(context, name).use { upgraded ->
-                assertEquals(6, upgraded.readableDatabase.version)
+                assertEquals(7, upgraded.readableDatabase.version)
                 val dao = ClipboardDao(upgraded)
                 val row = dao.get(7)
                 assertEquals("محفوظ", row.text)
@@ -274,6 +274,90 @@ class NatiqClipboardTest {
         } finally {
             context.deleteDatabase(name)
         }
+    }
+
+    @Test fun encryptsFolderLabelsPreservingIdsMembershipAndCanonicalDuplicates() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-clipboard-private-folders.db"
+        val label = "ملاحظات Cafe\u0301"
+        val key = ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 31 }, "AES") }
+        try {
+            val id = Database(context, name).use { db ->
+                val legacy = ClipboardDao(db)
+                val folder = assertNotNull(legacy.ensureFolder(label))
+                legacy.insertNewEntry(20, true, "synthetic clip", null, null, null, folder.id)
+                folder.id
+            }
+            Database(context, name).use { db ->
+                val dao = ClipboardDao(db, key)
+                val previous = dao.folders().single()
+                assertEquals(id, previous.id)
+                assertEquals(label, previous.name)
+                assertEquals(previous, dao.ensureFolder("  ملاحظات CAFÉ "))
+                val entry = dao.textHistorySnapshot().single()
+                assertEquals(id, entry.folderId)
+                assertTrue(entry.entry.isPinned)
+                val created = assertNotNull(dao.ensureFolder("مجلد جديد"))
+                assertEquals(created, dao.ensureFolder("مجلد جديد"))
+                db.readableDatabase.rawQuery("SELECT NAME, NAME_KEY, NAME_CIPHER FROM CLIPBOARD_FOLDER", null).use {
+                    assertEquals(2, it.count)
+                    while (it.moveToNext()) {
+                        assertEquals("", it.getString(0))
+                        assertTrue(it.getString(1).startsWith("natiq-encrypted:"))
+                        assertTrue(it.getBlob(2).isNotEmpty())
+                    }
+                }
+            }
+            Database(context, name).use { db ->
+                val dao = ClipboardDao(db, key)
+                assertEquals(setOf(label, "مجلد جديد"), dao.folders().map { it.name }.toSet())
+                assertEquals(id, dao.textHistorySnapshot().single().folderId)
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun missingFolderOnlyKeyDoesNotReplaceKeyOrMigrateLegacyLabels() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-clipboard-folder-only-key.db"
+        val original = SecretKeySpec(ByteArray(32) { 19 }, "AES")
+        try {
+            Database(context, name).use { db ->
+                val dao = ClipboardDao(db, ClipboardKeyProvider { original })
+                val folder = assertNotNull(dao.ensureFolder("Private"))
+                db.writableDatabase.execSQL("INSERT INTO CLIPBOARD_FOLDER(NAME, NAME_KEY) VALUES('Legacy', 'legacy')")
+                assertFailsWith<GeneralSecurityException> {
+                    ClipboardDao(db, ClipboardKeyProvider { mayCreate ->
+                        assertFalse(mayCreate)
+                        throw GeneralSecurityException("Synthetic missing key")
+                    })
+                }
+                assertFailsWith<GeneralSecurityException> {
+                    ClipboardDao(db, ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 20 }, "AES") })
+                }
+                db.readableDatabase.rawQuery("SELECT NAME, NAME_CIPHER FROM CLIPBOARD_FOLDER WHERE NAME_KEY='legacy'", null).use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals("Legacy", it.getString(0))
+                    assertTrue(it.isNull(1))
+                }
+                val restored = ClipboardDao(db, ClipboardKeyProvider { original })
+                assertEquals(folder, restored.ensureFolder("private"))
+                assertEquals(2, restored.folders().size)
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun folderAndTextCiphertextsCannotBeExchangedEvenWithSameIdAndKey() {
+        val key = SecretKeySpec(ByteArray(32) { 8 }, "AES")
+        val label = ClipboardTextCrypto(key, ClipboardTextCrypto.Purpose.FOLDER)
+        val text = ClipboardTextCrypto(key)
+        val seal = label.seal(7L, "folder")
+        assertEquals("folder", label.open(7L, seal))
+        assertFailsWith<GeneralSecurityException> { text.open(7L, seal) }
+        assertFailsWith<GeneralSecurityException> { label.open(8L, seal) }
     }
 
     @Test fun folderAssignmentAndArabicSearchSurviveDatabaseReopening() {
@@ -429,6 +513,26 @@ class NatiqClipboardTest {
             assertFailsWith<IllegalStateException> { Database.copyFromDb(file, context, local) }
             assertEquals("keep local history", local.textHistorySnapshot().single().text)
             assertTrue(local.getAll().single().isPinned)
+        } finally {
+            local.clear()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun encryptedEmptyFolderAlsoMakesRawBackupNonportable() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-raw-folders-only.db"
+        val local = ClipboardDao(Database.getInstance(context))
+        local.clear()
+        try {
+            local.addClip(11L, true, "still present")
+            Database(context, name).use { db ->
+                val foreign = ClipboardDao(db, ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 5 }, "AES") })
+                assertNotNull(foreign.ensureFolder("protected but empty"))
+                assertTrue(foreign.getAll().isEmpty())
+            }
+            assertFailsWith<IllegalStateException> { Database.copyFromDb(context.getDatabasePath(name), context, local) }
+            assertEquals("still present", local.getAll().single().text)
         } finally {
             local.clear()
             context.deleteDatabase(name)

@@ -34,6 +34,7 @@ import helium314.keyboard.latin.utils.prefs
 import java.io.File
 import java.text.Normalizer
 import java.util.Locale
+import java.util.UUID
 import kotlin.collections.joinToString
 
 /** Class providing cached access to the clipboard table */
@@ -58,24 +59,39 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
     // we clean up old clips when a new clip is added, but not too frequently
     private var lastClearOldClips = 0L
 
-    private val crypto = keyProvider?.let { provider ->
-        val sql = db.writableDatabase
-        val containsCiphertext = sql.rawQuery(
-            "SELECT 1 FROM $TABLE WHERE $COLUMN_CIPHER IS NOT NULL LIMIT 1", null,
+    private val storageKey = keyProvider?.let { provider ->
+        val containsCiphertext = db.writableDatabase.rawQuery(
+            "SELECT 1 FROM $TABLE WHERE $COLUMN_CIPHER IS NOT NULL UNION ALL " +
+                "SELECT 1 FROM $FOLDER_TABLE WHERE $COLUMN_FOLDER_CIPHER IS NOT NULL LIMIT 1", null,
         ).use { it.moveToFirst() }
-        ClipboardTextCrypto(provider.key(allowCreate = !containsCiphertext)).also { prepareEncryptedText(it) }
+        provider.key(allowCreate = !containsCiphertext)
+    }
+    private val crypto = storageKey?.let { ClipboardTextCrypto(it) }
+    private val folderCrypto = storageKey?.let { ClipboardTextCrypto(it, ClipboardTextCrypto.Purpose.FOLDER) }
+
+    init {
+        if (crypto != null && folderCrypto != null) prepareEncryptedClipboard(crypto, folderCrypto)
     }
 
-    private fun prepareEncryptedText(crypto: ClipboardTextCrypto) {
+    private fun prepareEncryptedClipboard(textCrypto: ClipboardTextCrypto, labelCrypto: ClipboardTextCrypto) {
         val sql = db.writableDatabase
-        val legacyIds = sql.rawQuery("SELECT $COLUMN_ID FROM $TABLE WHERE $COLUMN_TEXT IS NOT NULL", null).use { cursor ->
-            buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) }
-        }
-        if (legacyIds.isEmpty()) return
+        val mixed = sql.rawQuery(
+            "SELECT 1 FROM $TABLE WHERE $COLUMN_TEXT IS NOT NULL UNION ALL " +
+                "SELECT 1 FROM $FOLDER_TABLE WHERE $COLUMN_FOLDER_CIPHER IS NULL LIMIT 1", null,
+        ).use { it.moveToFirst() }
+        if (!mixed) return
         sql.rawQuery("PRAGMA secure_delete=ON", null).use { it.moveToFirst() }
         sql.transaction {
+            // Validate both authenticated domains before changing anything in a mixed database.
             rawQuery("SELECT $COLUMN_ID,$COLUMN_CIPHER FROM $TABLE WHERE $COLUMN_CIPHER IS NOT NULL", null).use {
-                while (it.moveToNext()) crypto.open(it.getLong(0), it.getBlob(1))
+                while (it.moveToNext()) textCrypto.open(it.getLong(0), it.getBlob(1))
+            }
+            rawQuery("SELECT $COLUMN_ID,$COLUMN_FOLDER_CIPHER FROM $FOLDER_TABLE WHERE $COLUMN_FOLDER_CIPHER IS NOT NULL", null).use {
+                while (it.moveToNext()) labelCrypto.open(it.getLong(0), it.getBlob(1))
+            }
+
+            val legacyIds = rawQuery("SELECT $COLUMN_ID FROM $TABLE WHERE $COLUMN_TEXT IS NOT NULL", null).use {
+                buildList { while (it.moveToNext()) add(it.getLong(0)) }
             }
             for (id in legacyIds) {
                 val plain = rawQuery("SELECT $COLUMN_TEXT FROM $TABLE WHERE $COLUMN_ID = ?",
@@ -84,13 +100,41 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
                     cursor.getString(0)
                 }
                 val values = ContentValues(2).apply {
-                    put(COLUMN_CIPHER, crypto.seal(id, plain))
+                    put(COLUMN_CIPHER, textCrypto.seal(id, plain))
                     putNull(COLUMN_TEXT)
                 }
                 check(update(TABLE, values, "$COLUMN_ID = ?", arrayOf(id.toString())) == 1)
             }
+
+            val oldNames = rawQuery("SELECT $COLUMN_ID, NAME FROM $FOLDER_TABLE WHERE $COLUMN_FOLDER_CIPHER IS NULL", null).use {
+                buildList { while (it.moveToNext()) add(ClipboardFolder(it.getLong(0), it.getString(1))) }
+            }
+            for (folder in oldNames) {
+                val values = ContentValues(3).apply {
+                    put("NAME", "")
+                    put("NAME_KEY", opaqueFolderSlot())
+                    put(COLUMN_FOLDER_CIPHER, labelCrypto.seal(folder.id, folder.name))
+                }
+                check(update(FOLDER_TABLE, values, "$COLUMN_ID = ?", arrayOf(folder.id.toString())) == 1)
+            }
         }
     }
+
+    private fun opaqueFolderSlot() = "natiq-encrypted:" + UUID.randomUUID()
+
+    private fun readProtectedFolders(labelCrypto: ClipboardTextCrypto): MutableList<ClipboardFolder> =
+        db.readableDatabase.query(FOLDER_TABLE, arrayOf(COLUMN_ID, COLUMN_FOLDER_CIPHER),
+            null, null, null, null, null).use { cursor ->
+            mutableListOf<ClipboardFolder>().apply {
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(0)
+                    check(!cursor.isNull(1)) { "Unmigrated clipboard folder" }
+                    add(ClipboardFolder(id, labelCrypto.open(id, cursor.getBlob(1))))
+                }
+            }
+        }
+
+    private val protectedFolders = folderCrypto?.let(::readProtectedFolders)
 
     private val cache = loadCache()
 
@@ -265,6 +309,7 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
     }
 
     internal fun folders(): List<ClipboardFolder> = synchronized(this) {
+        protectedFolders?.let { return@synchronized it.sortedBy { item -> folderNameKey(item.name) } }
         db.readableDatabase.query(FOLDER_TABLE, arrayOf(COLUMN_ID, "NAME"),
             null, null, null, null, "NAME_KEY", null).use { cursor ->
             buildList {
@@ -273,13 +318,28 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
         }
     }
 
+    private fun folderNameKey(name: String) = Normalizer.normalize(name.lowercase(Locale.ROOT), Normalizer.Form.NFC)
+
     // Existing folders are reused on duplicate names and when a backup is restored.
     internal fun ensureFolder(rawName: String): ClipboardFolder? = synchronized(this) {
         val name = rawName.trim()
         if (name.isBlank() || name.codePointCount(0, name.length) > 80 ||
             name.any { Character.isISOControl(it) }) return@synchronized null
-        val key = Normalizer.normalize(name.lowercase(Locale.ROOT), Normalizer.Form.NFC)
+        val key = folderNameKey(name)
         val sql = db.writableDatabase
+        if (folderCrypto != null && protectedFolders != null) {
+            protectedFolders.firstOrNull { folderNameKey(it.name) == key }?.let { return@synchronized it }
+            return@synchronized sql.transaction {
+                val placeholder = ContentValues(2).apply {
+                    put("NAME", "")
+                    put("NAME_KEY", opaqueFolderSlot())
+                }
+                val id = insertOrThrow(FOLDER_TABLE, null, placeholder)
+                val values = ContentValues(1).apply { put(COLUMN_FOLDER_CIPHER, folderCrypto.seal(id, name)) }
+                check(update(FOLDER_TABLE, values, "$COLUMN_ID = ?", arrayOf(id.toString())) == 1)
+                ClipboardFolder(id, name)
+            }.also { protectedFolders.add(it) }
+        }
         val values = ContentValues(2).apply {
             put("NAME", name)
             put("NAME_KEY", key)
@@ -332,6 +392,11 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
     fun count() = cache.size
 
     internal fun reloadAfterRestore() = synchronized(this) {
+        if (folderCrypto != null && protectedFolders != null) {
+            val current = readProtectedFolders(folderCrypto)
+            protectedFolders.clear()
+            protectedFolders.addAll(current)
+        }
         cache.clear()
         cache.addAll(loadCache())
         notifyUi { it.onClipsReset() }
@@ -432,6 +497,7 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
 
         private const val TABLE = "CLIPBOARD"
         private const val FOLDER_TABLE = "CLIPBOARD_FOLDER"
+        private const val COLUMN_FOLDER_CIPHER = "NAME_CIPHER"
         private const val COLUMN_FOLDER = "FOLDER_ID"
         private const val COLUMN_CIPHER = "TEXT_CIPHER"
         // it's possible timestamp is not unique, so we use a separate ID
@@ -461,6 +527,7 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
                 NAME_KEY TEXT NOT NULL UNIQUE
             )
         """
+        const val ADD_FOLDER_CIPHER_COLUMN = "ALTER TABLE $FOLDER_TABLE ADD COLUMN $COLUMN_FOLDER_CIPHER BLOB"
         const val ADD_LAST_USED_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_LAST_USED INTEGER"
         const val ADD_CIPHER_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_CIPHER BLOB"
         const val ADD_FOLDER_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_FOLDER INTEGER REFERENCES $FOLDER_TABLE($COLUMN_ID)"

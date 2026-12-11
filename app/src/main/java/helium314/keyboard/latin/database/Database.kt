@@ -29,10 +29,11 @@ class Database internal constructor(context: Context, name: String = NAME) : SQL
             db.execSQL(ClipboardDao.CREATE_FOLDERS)
             db.execSQL(ClipboardDao.ADD_FOLDER_COLUMN)
         }
+        if (oldVersion < 7) db.execSQL(ClipboardDao.ADD_FOLDER_CIPHER_COLUMN)
     }
 
     companion object {
-        private const val VERSION = 6
+        private const val VERSION = 7
         const val NAME = "heliboard.db"
         private var instance: Database? = null
         @Synchronized fun getInstance(context: Context): Database {
@@ -55,7 +56,7 @@ class Database internal constructor(context: Context, name: String = NAME) : SQL
 
             try {
                 val containsCiphertext = otherDb.readableDatabase.rawQuery(
-                    "SELECT 1 FROM CLIPBOARD WHERE TEXT_CIPHER IS NOT NULL LIMIT 1", null,
+                    "SELECT 1 FROM CLIPBOARD WHERE TEXT_CIPHER IS NOT NULL UNION ALL SELECT 1 FROM CLIPBOARD_FOLDER WHERE NAME_CIPHER IS NOT NULL LIMIT 1", null,
                 ).use { it.moveToFirst() }
                 check(!containsCiphertext) { "Device-encrypted clipboard data cannot be imported from raw database backups" }
                 try {

@@ -125,6 +125,14 @@
 - Translation remains BLOCKED. [MyMemory API documentation](https://mymemory.translated.net/doc/spec.php) caps queries at 500 UTF-8 bytes; its [anonymous limit](https://mymemory.translated.net/doc/usagelimits.php) is 5,000 characters per day. Current [terms](https://mymemory.translated.net/terms-and-conditions) do not establish suitable retention and downstream handling for NATIQ’s typed query text. No query text was sent and no provider was integrated.
 - Next: complete remaining F2 clipboard tools, encryption for folder labels and real media, and establish a compliant translation provider. F1/P00 and physical acceptance remain open.
 
+## F2 scheduled continuation — private folder labels
+
+- Incoming [clipboard ordering CI 48694585057](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48694585057) succeeded; artifact 16476894601 XML verified 162 passed with zero failures, errors or skips.
+- SEC-001 partial: Preview folder names are stored in an authenticated ciphertext BLOB; the existing label database fields contain a blank value and an opaque random uniqueness token, not a name or normalized name. The folder encryption domain differs from the one for clipboard text even at the same row ID. The existing device-backed key and authenticated encryption are reused without changing the text envelope.
+- SQLite v6→v7 adds a nullable column. Migration keeps stable folder IDs and memberships and atomically converts labels and any remaining legacy text. Existing ciphertext is authenticated before modifying mixed data; a missing or wrong key cannot overwrite existing folders. Folder names are cached privately in memory after decryption, with localized name matching preserved; raw backups with only encrypted folders are also rejected before clearing existing data.
+- Local focused JVM XML: 166 passed with zero failures, errors or skips; cases cover protected storage, canonical duplicate labels, key loss, authenticated domain and row isolation, and rejection of a folder-only encrypted raw backup. Physical Android Keystore acceptance remains pending. This does not claim encryption of actual media bytes or remaining structural metadata, or secure deletion of old backups or storage. No APK, provider integration, or phase acceptance.
+- Next: protect saved media bytes without breaking authorized Android image paste, then remaining F2 clipboard tools. Translation is still blocked pending an authorized sustainable provider.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

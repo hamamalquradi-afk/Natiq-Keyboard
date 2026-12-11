@@ -39,9 +39,15 @@ internal object AndroidClipboardKeyProvider : ClipboardKeyProvider {
     }
 }
 
-internal class ClipboardTextCrypto(private val key: SecretKey) {
+internal class ClipboardTextCrypto(private val key: SecretKey, purpose: Purpose = Purpose.TEXT) {
+    internal enum class Purpose(val domain: String) {
+        TEXT("NATIQ/clipboard/text/v1/"), FOLDER("NATIQ/clipboard/folder/v1/"),
+    }
+
+    private val domain = purpose.domain.toByteArray(Charsets.UTF_8)
+
     private fun context(rowId: Long): ByteArray =
-        ByteBuffer.allocate(DOMAIN.size + Long.SIZE_BYTES).put(DOMAIN).putLong(rowId).array()
+        ByteBuffer.allocate(domain.size + Long.SIZE_BYTES).put(domain).putLong(rowId).array()
 
     fun seal(rowId: Long, text: String): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -72,7 +78,6 @@ internal class ClipboardTextCrypto(private val key: SecretKey) {
     }
 
     private companion object {
-        val DOMAIN = "NATIQ/clipboard/text/v1/".toByteArray(Charsets.UTF_8)
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val VERSION: Byte = 1
         const val IV_BYTES = 12
