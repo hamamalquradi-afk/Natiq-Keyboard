@@ -25,6 +25,13 @@ import helium314.keyboard.latin.utils.mainLayoutNameOrQwerty
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.addPinnedKey
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.latin.NatiqClipboardTestEditor.CAPTURE_CONTROL
+import helium314.keyboard.latin.NatiqClipboardTestEditor.CAPTURE_MARKED
+import helium314.keyboard.latin.NatiqClipboardTestEditor.CAPTURE_PRIVATE
+import helium314.keyboard.latin.NatiqClipboardTestEditor.CAPTURE_RESUMED
+import helium314.keyboard.latin.NatiqClipboardTestEditor.COPY_CASE
+import helium314.keyboard.latin.NatiqClipboardTestEditor.COPY_OK
+import helium314.keyboard.latin.NatiqClipboardTestEditor.NO_LEARNING_MODE
 import helium314.keyboard.latin.NatiqClipboardTestEditor.ARABIC_PREFIX
 import helium314.keyboard.latin.NatiqClipboardTestEditor.GESTURE_MODE
 import helium314.keyboard.latin.NatiqClipboardTestEditor.GESTURE_PREFIX
@@ -351,6 +358,52 @@ class NatiqClipboardImeTest {
         }
     }
 
+    @Test fun writingWithPrivateInputKeepsMarkedAndProtectedCopiesOutOfHistory() {
+        val dao = prepareClipboard()
+        val samples = setOf(CAPTURE_CONTROL, CAPTURE_MARKED, CAPTURE_PRIVATE, CAPTURE_RESUMED)
+        fun history() = dao.getAll().mapNotNull { it.text }.toSet()
+        fun publish(host: String, kind: String) {
+            startFixture(host, "--es $COPY_CASE $kind")
+            waitFor("separate editor verified its synthetic system copy") {
+                it.packageName == host && it.contentDescription == EDITOR &&
+                    it.stateDescription?.toString() == COPY_OK + kind
+            }
+        }
+        fun awaitCapture(expected: String) {
+            val end = SystemClock.uptimeMillis() + 5000
+            while (SystemClock.uptimeMillis() < end && expected !in history()) SystemClock.sleep(50)
+            assertTrue("Normal system clipboard event must reach NATIQ history", expected in history())
+        }
+        fun requireNotCaptured(sample: String, label: String) {
+            // Hold the actual editor context while the asynchronous Android event is delivered.
+            val end = SystemClock.uptimeMillis() + 600
+            do {
+                assertTrue(label, sample !in history())
+                SystemClock.sleep(50)
+            } while (SystemClock.uptimeMillis() < end)
+        }
+        try {
+            assertTrue("No disposable test samples should be present at the start", history().intersect(samples).isEmpty())
+            val normalHost = openHost()
+            publish(normalHost, "ordinary")
+            awaitCapture(CAPTURE_CONTROL)
+            publish(normalHost, "marked")
+            requireNotCaptured(CAPTURE_MARKED, "Sensitive-marked plain text must not enter history")
+            val protectedHost = openHost(noLearning = true)
+            publish(protectedHost, "private")
+            requireNotCaptured(CAPTURE_PRIVATE, "No-personalized-learning editor must not capture text")
+
+            val resumedHost = openHost()
+            publish(resumedHost, "resumed")
+            awaitCapture(CAPTURE_RESUMED)
+            // The actual clipboard listener and history are active before and after both negative events.
+            assertTrue("Sensitive-marked plain text must not enter history", CAPTURE_MARKED !in history())
+            assertTrue("Copy while no-personalized-learning is active must not enter history", CAPTURE_PRIVATE !in history())
+        } finally {
+            dao.getAll().filter { it.text in samples }.forEach { dao.deleteUnpinnedEntry(it) }
+        }
+    }
+
     private fun tapKey(description: String) = tap(keyBounds(description))
 
     private fun keyBounds(description: String): Rect {
@@ -387,20 +440,26 @@ class NatiqClipboardImeTest {
         return checkNotNull(ClipboardDao.getInstance(app))
     }
 
-    private fun openHost(imageCase: Boolean = false, marksCase: Boolean = false, gestureCase: Boolean = false): String {
-        val host = instrumentation.context.packageName
-        check(host != app.packageName)
-        val prefix = if (gestureCase) GESTURE_PREFIX else if (marksCase) ARABIC_PREFIX else PREFIX
+    private fun startFixture(host: String, extras: String) {
         val target = host + "/" + NatiqClipboardTestEditor::class.java.name
         // API 31's am parser does not implement a named --activity-new-task switch.
         val flags = (Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).toString(16)
-        val command = automation.executeShellCommand(
-            "am start -W -f 0x$flags -n $target --ez $IMAGE_MODE $imageCase --ez $MARKS_MODE $marksCase --ez $GESTURE_MODE $gestureCase"
-        )
+        val command = automation.executeShellCommand("am start -W -f 0x$flags -n $target $extras")
         val launch = ParcelFileDescriptor.AutoCloseInputStream(command).bufferedReader().use { it.readText() }
         assertTrue("Fixture launch failed: $launch", launch.lineSequence().any {
             it.trim() == "Status: ok" || it.contains("intent has been delivered to currently running")
         })
+    }
+
+    private fun openHost(
+        imageCase: Boolean = false, marksCase: Boolean = false, gestureCase: Boolean = false,
+        noLearning: Boolean = false,
+    ): String {
+        val host = instrumentation.context.packageName
+        check(host != app.packageName)
+        val prefix = if (gestureCase) GESTURE_PREFIX else if (marksCase) ARABIC_PREFIX else PREFIX
+        startFixture(host, "--ez $IMAGE_MODE $imageCase --ez $MARKS_MODE $marksCase " +
+            "--ez $GESTURE_MODE $gestureCase --ez $NO_LEARNING_MODE $noLearning")
         val editorBounds = waitFor("active fixture window and focused host editor", windowFilter = {
             it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
         }) {

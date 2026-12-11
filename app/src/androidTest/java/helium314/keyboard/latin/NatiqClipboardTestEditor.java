@@ -3,9 +3,12 @@ package helium314.keyboard.latin;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.PersistableBundle;
 import android.text.InputType;
 import android.util.Log;
 import android.view.ContentInfo;
@@ -33,6 +36,13 @@ public final class NatiqClipboardTestEditor extends Activity {
     static final String GESTURE_PREFIX = PREFIX + MARKED_LETTER + FAMILY_EMOJI;
     static final String MARKS_MODE = "natiq_fixture_marks";
     static final String SUFFIX = " keep this suffix";
+    static final String NO_LEARNING_MODE = "natiq_fixture_no_learning";
+    static final String COPY_CASE = "natiq_fixture_copy_case";
+    static final String COPY_OK = "Synthetic clipboard delivered: ";
+    static final String CAPTURE_CONTROL = "NATIQ-clip-ordinary";
+    static final String CAPTURE_MARKED = "NATIQ-clip-marked-synthetic";
+    static final String CAPTURE_PRIVATE = "000123";
+    static final String CAPTURE_RESUMED = "NATIQ-clip-resumed";
     static final String IMAGE_MODE = "natiq_fixture_image";
     static final String WAITING = "Waiting for synthetic image";
     static final String PLAIN = "Ready for synthetic text";
@@ -105,12 +115,52 @@ public final class NatiqClipboardTestEditor extends Activity {
     @Override
     protected void onNewIntent(final Intent intent) {
         super.onNewIntent(intent);
+        final String copyCase = intent.getStringExtra(COPY_CASE);
+        if (copyCase != null && editor != null) {
+            publishSyntheticClipboard(editor, copyCase, 20);
+            return;
+        }
         setIntent(intent);
         installEditor(intent);
     }
 
+    private void publishSyntheticClipboard(final EditText source, final String copyCase, final int attempts) {
+        if (editor != source) return;
+        final InputMethodManager imm = getSystemService(InputMethodManager.class);
+        if (!source.hasWindowFocus() || !imm.isActive(source) || !imm.isAcceptingText()) {
+            if (attempts > 0) source.postDelayed(() -> publishSyntheticClipboard(source, copyCase, attempts - 1), 100);
+            return;
+        }
+        final String text = switch (copyCase) {
+            case "ordinary" -> CAPTURE_CONTROL;
+            case "marked" -> CAPTURE_MARKED;
+            case "private" -> CAPTURE_PRIVATE;
+            case "resumed" -> CAPTURE_RESUMED;
+            default -> null;
+        };
+        if (text == null) return;
+        final boolean marked = copyCase.equals("marked");
+        final ClipData clip = ClipData.newPlainText("NATIQ disposable test copy", text);
+        if (marked) {
+            final PersistableBundle extras = new PersistableBundle();
+            extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+            clip.getDescription().setExtras(extras);
+        }
+        final ClipboardManager manager = getSystemService(ClipboardManager.class);
+        manager.setPrimaryClip(clip);
+        final ClipData readBack = manager.getPrimaryClip();
+        if (readBack != null && readBack.getItemCount() == 1 && text.contentEquals(readBack.getItemAt(0).getText())) {
+            final PersistableBundle extras = readBack.getDescription().getExtras();
+            if (marked == (extras != null && extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))) {
+                source.setStateDescription(COPY_OK + copyCase);
+                Log.i(TRACE, "synthetic clip acknowledged; sensitive=" + marked);
+            }
+        }
+    }
+
     private void installEditor(final Intent intent) {
         final boolean imageCase = intent.getBooleanExtra(IMAGE_MODE, false);
+        final boolean noLearning = intent.getBooleanExtra(NO_LEARNING_MODE, false);
         final String prefix = intent.getBooleanExtra(GESTURE_MODE, false) ? GESTURE_PREFIX
                 : intent.getBooleanExtra(MARKS_MODE, false) ? ARABIC_PREFIX : PREFIX;
         // Rebind a new native editor without tearing down the Android task/IME window.
@@ -126,6 +176,7 @@ public final class NatiqClipboardTestEditor extends Activity {
         };
         editor.setContentDescription(EDITOR);
         editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        if (noLearning) editor.setImeOptions(editor.getImeOptions() | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         editor.setText(prefix + SUFFIX);
         editor.setSelection(prefix.length());
         editor.setOnTouchListener((view, event) -> {
