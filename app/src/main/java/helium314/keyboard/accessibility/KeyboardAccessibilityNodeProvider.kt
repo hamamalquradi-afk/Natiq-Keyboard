@@ -41,9 +41,9 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
 ) : AccessibilityNodeProviderCompat() {
     private val mKeyCodeDescriptionMapper: KeyCodeDescriptionMapper = KeyCodeDescriptionMapper.instance
     private val mAccessibilityUtils: AccessibilityUtils = AccessibilityUtils.instance
-    /** Temporary rect used to calculate in-screen bounds.  */
+    private val mTempBoundsInParent = Rect()
     private val mTempBoundsInScreen = Rect()
-    /** The parent view's cached on-screen location.  */
+    /** Scratch location refreshed for each virtual key. */
     private val mParentLocation = CoordinateUtils.newInstance()
     /** The virtual view identifier for the focused node.  */
     private var mAccessibilityFocusedView = UNDEFINED
@@ -159,7 +159,6 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
             // this View, i.e. the root of the virtual sub-tree.
             val rootInfo = AccessibilityNodeInfoCompat.obtain(mKeyboardView)
             ViewCompat.onInitializeAccessibilityNodeInfo(mKeyboardView, rootInfo)
-            updateParentLocation()
             // Add the virtual children of the root View.
             val sortedKeys = keyboard.sortedKeys
             val size = sortedKeys.size
@@ -180,18 +179,20 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
             return null
         }
         val keyDescription = getKeyDescription(key)
-        val boundsInParent = key.hitBox
-        // Calculate the key's in-screen bounds.
-        mTempBoundsInScreen.set(boundsInParent)
+        // Key hit boxes use keyboard-content coordinates. Android can query a
+        // virtual child directly, including while the IME moves after insets.
+        mTempBoundsInParent.set(key.hitBox)
+        mTempBoundsInParent.offset(mKeyboardView.paddingLeft, mKeyboardView.paddingTop)
+        mKeyboardView.getLocationOnScreen(mParentLocation)
+        mTempBoundsInScreen.set(mTempBoundsInParent)
         mTempBoundsInScreen.offset(CoordinateUtils.x(mParentLocation), CoordinateUtils.y(mParentLocation))
-        val boundsInScreen = mTempBoundsInScreen
         // Obtain and initialize an AccessibilityNodeInfo with information about the virtual view.
         val info = AccessibilityNodeInfoCompat.obtain()
         info.packageName = mKeyboardView.context.packageName
         info.className = key.javaClass.name
         info.contentDescription = keyDescription
-        info.setBoundsInParent(boundsInParent)
-        info.setBoundsInScreen(boundsInScreen)
+        info.setBoundsInParent(mTempBoundsInParent)
+        info.setBoundsInScreen(mTempBoundsInScreen)
         info.setParent(mKeyboardView)
         info.setSource(mKeyboardView, virtualViewId)
         info.isEnabled = key.isEnabled
@@ -276,13 +277,6 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
         return if (currentSettings.isWordSeparator(key.code)) {
             mAccessibilityUtils.getAutoCorrectionDescription(keyCodeDescription, shouldObscure)
         } else keyCodeDescription
-    }
-
-    /**
-     * Updates the parent's on-screen location.
-     */
-    private fun updateParentLocation() {
-        mKeyboardView.getLocationOnScreen(mParentLocation)
     }
 
     companion object {

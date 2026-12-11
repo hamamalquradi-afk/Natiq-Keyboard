@@ -101,9 +101,15 @@ class NatiqClipboardImeTest {
         prepareClipboard()
         val host = openHost()
         fun tapKey(description: String) {
-            val bounds = waitFor("keyboard key $description") {
+            val bounds = waitFor("keyboard key $description", windowFilter = {
+                it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+            }) {
                 it.packageName == app.packageName && it.contentDescription?.toString() == description
             }
+            val windowBounds = automation.windows.filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+                .map { Rect().also(it::getBoundsInScreen) }
+            assertTrue("Key $description at $bounds must land inside the on-screen keyboard: $windowBounds",
+                windowBounds.any { it.contains(bounds.centerX(), bounds.centerY()) })
             android.util.Log.i("NatiqImeFixture", "touch key=$description bounds=${bounds.toShortString()}")
             tap(bounds)
         }
