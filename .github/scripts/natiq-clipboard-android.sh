@@ -27,5 +27,5 @@ selected="$(adb shell settings get secure default_input_method | tr -d '\r')"
 [[ "$selected" == "$ime" ]]
 printf 'selected=%s\n' "$selected" | tee -a "$dir/ime-selection.txt"
 adb shell am instrument -w -r -e class helium314.keyboard.latin.NatiqClipboardImeTest "$component" | tr -d '\r' | tee "$dir/ime-instrumentation.txt"
-grep -Eq '^OK \(1 test\)$' "$dir/ime-instrumentation.txt"
+grep -Eq '^OK \(2 tests\)$' "$dir/ime-instrumentation.txt"
 ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$dir/ime-instrumentation.txt"

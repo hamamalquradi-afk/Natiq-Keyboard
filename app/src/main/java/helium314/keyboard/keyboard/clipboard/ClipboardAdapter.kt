@@ -142,6 +142,10 @@ class ClipboardAdapter(
                 itemView.isPressed = false
             }
             boundEntry = next
+            // An on-screen thumbnail replaces its text label; keep the image tile named for TalkBack.
+            itemView.contentDescription = if (next?.filename != null &&
+                next.mimeTypes?.any { it.startsWith("image/") } == true)
+                itemView.context.getString(R.string.natiq_saved_clipboard_image) else null
             if (boundEntry == null || historyEntry == null) {
                 contentTextView.text = null
                 contentImageView.setImageDrawable(null)
