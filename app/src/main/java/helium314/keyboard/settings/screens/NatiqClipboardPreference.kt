@@ -6,6 +6,7 @@ import android.text.format.DateFormat
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ListItem
@@ -24,10 +26,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -37,6 +41,7 @@ import androidx.core.content.edit
 import androidx.core.widget.doAfterTextChanged
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.NatiqClipboardLock
+import helium314.keyboard.latin.database.ClipboardBulkResult
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.database.ClipboardFolder
 import helium314.keyboard.latin.database.ClipboardTextEdit
@@ -49,6 +54,7 @@ import helium314.keyboard.latin.database.filterClipboardText
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.preferences.Preference
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal const val NATIQ_MANAGE_CLIPBOARD = "natiq_manage_saved_clipboard"
@@ -118,6 +124,48 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
     var sortByUse by remember(prefs) { mutableStateOf(prefs.getBoolean("natiq_clipboard_sort_by_use", false)) }
     var creatingFolder by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ClipboardTextRow?>(null) }
+    val scope = rememberCoroutineScope()
+    var selecting by remember { mutableStateOf(false) }
+    var marked by remember { mutableStateOf(emptyMap<Long, ClipboardTextRow>()) }
+    var bulkMenu by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var bulkBusy by remember { mutableStateOf(false) }
+    var bulkMessage by remember { mutableStateOf<Int?>(null) }
+    fun clearSelection() {
+        marked = emptyMap()
+        bulkMessage = null
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            properties = secureWindow,
+            onDismissRequest = { if (!bulkBusy) confirmDelete = false },
+            title = { Text(stringResource(R.string.natiq_clipboard_bulk_delete)) },
+            text = { Text(stringResource(R.string.natiq_clipboard_bulk_confirm, marked.size)) },
+            confirmButton = {
+                TextButton(enabled = !bulkBusy, onClick = {
+                    val chosen = marked.values.toList()
+                    bulkBusy = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            dao.deleteTextSelection(chosen) { NatiqClipboardLock.isLocked(context) }
+                        }
+                        rows = dao.textHistorySnapshot()
+                        if (result == ClipboardBulkResult.DONE || result == ClipboardBulkResult.STALE)
+                            clearSelection()
+                        bulkMessage = bulkStatus(result, R.string.natiq_clipboard_bulk_deleted)
+                        bulkBusy = false
+                        confirmDelete = false
+                    }
+                }) { Text(stringResource(R.string.natiq_clipboard_bulk_delete)) }
+            },
+            dismissButton = {
+                TextButton(enabled = !bulkBusy, onClick = { confirmDelete = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+        return
+    }
     if (creatingFolder) {
         var name by remember { mutableStateOf("") }
         var failed by remember { mutableStateOf(false) }
@@ -221,38 +269,78 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
             },
         )
     } else {
-        val matches by produceState(emptyList<ClipboardTextRow>(), rows, query, filter, linksOnly, sortByUse) {
+        val criteria = remember(rows, query, filter, linksOnly, sortByUse) { Any() }
+        val results by produceState(null as Pair<Any, List<ClipboardTextRow>>?, criteria) {
             value = withContext(Dispatchers.Default) {
                 val order = if (sortByUse) ClipboardTextOrder.USED else ClipboardTextOrder.COPIED
-                sortedClipboardText(filterClipboardText(rows, query, filter, linksOnly), order)
+                criteria to sortedClipboardText(filterClipboardText(rows, query, filter, linksOnly), order)
             }
         }
+        val matches = results?.takeIf { it.first === criteria }?.second.orEmpty()
         AlertDialog(
             properties = secureWindow,
             onDismissRequest = close,
             title = { Text(stringResource(R.string.natiq_clipboard_manage)) },
             text = {
                 Column {
-                    ClipboardFolderMenu(folders, filter, R.string.natiq_clipboard_all_folders) { filter = it }
-                    TextButton(onClick = { creatingFolder = true }) {
+                    ClipboardFolderMenu(folders, filter, R.string.natiq_clipboard_all_folders) { filter = it; clearSelection() }
+                    TextButton(onClick = { clearSelection(); creatingFolder = true }) {
                         Text(stringResource(R.string.natiq_clipboard_new_folder))
                     }
-                    TextButton(onClick = { linksOnly = !linksOnly }) {
+                    TextButton(onClick = { linksOnly = !linksOnly; clearSelection() }) {
                         Text(stringResource(if (linksOnly) R.string.natiq_clipboard_show_all
                             else R.string.natiq_clipboard_show_links))
                     }
                     ClipboardSortMenu(sortByUse) { use ->
                         sortByUse = use
+                        clearSelection()
                         prefs.edit { putBoolean("natiq_clipboard_sort_by_use", use) }
                     }
                     PrivateClipboardField(query, stringResource(R.string.natiq_clipboard_search), false) {
                         query = it
+                        clearSelection()
                     }
+                    TextButton(onClick = {
+                        selecting = !selecting
+                        clearSelection()
+                    }) {
+                        Text(stringResource(if (selecting) R.string.natiq_clipboard_bulk_done
+                            else R.string.natiq_clipboard_bulk_select))
+                    }
+                    if (selecting) Box {
+                        TextButton(enabled = marked.isNotEmpty(), onClick = { bulkMenu = true }) {
+                            Text(stringResource(R.string.natiq_clipboard_bulk_count, marked.size))
+                        }
+                        DropdownMenu(expanded = bulkMenu, onDismissRequest = { bulkMenu = false }) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.natiq_clipboard_bulk_copy)) },
+                                onClick = {
+                                    bulkMenu = false
+                                    val result = copyNatiqClipboardSelection(context, dao, marked.values.toList()) {
+                                        NatiqClipboardLock.isLocked(context)
+                                    }
+                                    if (result == ClipboardBulkResult.STALE) {
+                                        rows = dao.textHistorySnapshot()
+                                        clearSelection()
+                                    }
+                                    bulkMessage = bulkStatus(result, R.string.natiq_clipboard_bulk_copied)
+                                })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.natiq_clipboard_bulk_delete)) },
+                                onClick = { bulkMenu = false; confirmDelete = true })
+                        }
+                    }
+                    bulkMessage?.let { Text(stringResource(it)) }
                     if (matches.isEmpty()) Text(stringResource(R.string.natiq_clipboard_no_results))
                     else LazyColumn(Modifier.heightIn(max = 280.dp)) {
-                        items(matches) { row ->
+                        items(matches, key = { it.entry.id }) { row ->
+                            val isMarked = marked.containsKey(row.entry.id)
                             ListItem(
-                                modifier = Modifier.clickable { editing = row },
+                                modifier = if (selecting) Modifier.toggleable(isMarked, role = Role.Checkbox) { checked ->
+                                    marked = if (checked) marked + (row.entry.id to row)
+                                        else marked - row.entry.id
+                                    bulkMessage = null
+                                } else Modifier.clickable { editing = row },
+                                leadingContent = if (selecting) ({ Checkbox(checked = isMarked, onCheckedChange = null) })
+                                    else null,
                                 headlineContent = {
                                     Text(row.text.take(240), maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 },
@@ -275,6 +363,15 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
             },
         )
     }
+}
+
+private fun bulkStatus(status: ClipboardBulkResult, success: Int): Int = when (status) {
+    ClipboardBulkResult.DONE -> success
+    ClipboardBulkResult.LOCKED -> R.string.natiq_clipboard_lock_locked
+    ClipboardBulkResult.STALE -> R.string.natiq_clipboard_stale
+    ClipboardBulkResult.PINNED -> R.string.natiq_clipboard_bulk_pinned
+    ClipboardBulkResult.TOO_LARGE -> R.string.natiq_clipboard_bulk_too_large
+    ClipboardBulkResult.UNAVAILABLE -> R.string.natiq_clipboard_unavailable
 }
 
 @Composable

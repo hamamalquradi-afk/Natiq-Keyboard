@@ -3,6 +3,8 @@ package helium314.keyboard.latin
 
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.ComponentName
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
@@ -12,6 +14,9 @@ import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
 import androidx.core.content.IntentCompat
 import helium314.keyboard.settings.screens.ClipboardShareResult
+import helium314.keyboard.settings.screens.copyNatiqClipboardSelection
+import helium314.keyboard.compat.ClipboardManagerCompat
+import helium314.keyboard.latin.database.ClipboardBulkResult
 import helium314.keyboard.settings.screens.MAX_INLINE_SHARE_LENGTH
 import helium314.keyboard.settings.screens.openNatiqClipboardShare
 import helium314.keyboard.latin.settings.Settings
@@ -47,6 +52,81 @@ import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class NatiqClipboardTest {
+    @Test fun bulkCopyPublishesOnlySelectedTextInSelectionOrderAndMarksItSensitive() {
+        val context = RuntimeEnvironment.getApplication()
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val dao = ClipboardDao(Database.getInstance(context))
+        dao.clear()
+        try {
+            dao.insertNewEntry(1, true, "النص الأول", null, null, null)
+            dao.insertNewEntry(2, false, "not selected", null, null, null)
+            dao.insertNewEntry(3, false, "last ✅", null, null, null)
+            val rows = dao.textHistorySnapshot().associateBy { it.text }
+            val chosen = listOf(rows.getValue("last ✅"), rows.getValue("النص الأول"))
+            assertEquals(ClipboardBulkResult.DONE, copyNatiqClipboardSelection(context, dao, chosen) { false })
+            val clip = assertNotNull(clipboard.primaryClip)
+            assertEquals(1, clip.itemCount)
+            assertEquals("last ✅\nالنص الأول", clip.getItemAt(0).text.toString())
+            assertEquals(true, ClipboardManagerCompat.getClipSensitivity(clip.description))
+            assertEquals(3, dao.count())
+            assertEquals(ClipboardBulkResult.TOO_LARGE, dao.copyTextSelection(chosen, 3, { false }) {
+                error("must not publish")
+            })
+            var checks = 0
+            assertEquals(ClipboardBulkResult.LOCKED, dao.copyTextSelection(chosen, 100, { ++checks == 2 }) {
+                error("must not publish after relock")
+            })
+        } finally {
+            ClipboardManagerCompat.clearPrimaryClip(clipboard)
+            dao.clear()
+        }
+    }
+
+    @Test fun bulkDeleteIsAtomicProtectsPinnedRowsAndLeavesUnselectedRows() {
+        val dao = ClipboardDao(Database.getInstance(RuntimeEnvironment.getApplication()))
+        dao.clear()
+        try {
+            dao.insertNewEntry(1, false, "first", null, null, null)
+            dao.insertNewEntry(2, true, "pinned", null, null, null)
+            dao.insertNewEntry(3, false, "third", null, null, null)
+            dao.insertNewEntry(4, false, "untouched", null, null, null)
+            val rows = dao.textHistorySnapshot().associateBy { it.text }
+            val chosen = listOf(rows.getValue("first"), rows.getValue("third"))
+            assertEquals(ClipboardBulkResult.PINNED,
+                dao.deleteTextSelection(chosen + rows.getValue("pinned")) { false })
+            var calls = 0
+            assertEquals(ClipboardBulkResult.LOCKED, dao.deleteTextSelection(chosen) { ++calls == 2 })
+            assertEquals(rows.keys, dao.textHistorySnapshot().map { it.text }.toSet())
+            assertEquals(ClipboardBulkResult.DONE, dao.deleteTextSelection(chosen) { false })
+            dao.reloadAfterRestore()
+            assertEquals(setOf("pinned", "untouched"), dao.textHistorySnapshot().map { it.text }.toSet())
+        } finally {
+            dao.clear()
+        }
+    }
+
+    @Test fun staleOrDuplicateBulkSelectionCannotPartiallyDeleteOrCopy() {
+        val dao = ClipboardDao(Database.getInstance(RuntimeEnvironment.getApplication()))
+        dao.clear()
+        try {
+            dao.insertNewEntry(1, false, "old", null, null, null)
+            dao.insertNewEntry(2, false, "keep", null, null, null)
+            val rows = dao.textHistorySnapshot().associateBy { it.text }
+            val old = rows.getValue("old")
+            assertEquals(ClipboardTextEdit.SAVED, dao.editText(old, "updated"))
+            val chosen = listOf(rows.getValue("keep"), old)
+            assertEquals(ClipboardBulkResult.STALE, dao.deleteTextSelection(chosen) { false })
+            assertEquals(ClipboardBulkResult.STALE, dao.copyTextSelection(chosen, 500, { false }) {
+                error("stale row")
+            })
+            val keep = rows.getValue("keep")
+            assertEquals(ClipboardBulkResult.STALE, dao.deleteTextSelection(listOf(keep, keep)) { false })
+            assertEquals(setOf("updated", "keep"), dao.textHistorySnapshot().map { it.text }.toSet())
+        } finally {
+            dao.clear()
+        }
+    }
+
     @Test fun mediaCryptoRoundTripsBinaryPayloadAndRandomizesCiphertext() {
         val crypto = ClipboardMediaCrypto(SecretKeySpec(ByteArray(32) { 1 }, "AES"))
         val id = UUID(1L, 2L)

@@ -301,6 +301,67 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
             ?.text?.takeIf { it.isNotEmpty() }
     }
 
+    private fun validatedTextSelection(rows: List<ClipboardTextRow>): Map<Long, ClipboardHistoryEntry>? {
+        if (rows.isEmpty()) return null
+        val requested = rows.associateBy { it.entry.id }
+        if (requested.size != rows.size) return null
+        val entries = cache.filter { it.id in requested }.associateBy { it.id }
+        if (entries.size != requested.size) return null
+        return entries.takeIf {
+            rows.all { row ->
+                val entry = entries[row.entry.id]
+                entry != null && entry === row.entry && entry.filename == null && entry.text == row.text &&
+                    entry.folderId == row.folderId && entry.timeStamp == row.copiedAt
+            }
+        }
+    }
+
+    internal fun copyTextSelection(
+        rows: List<ClipboardTextRow>, limit: Int, isLocked: () -> Boolean, publish: (String) -> Unit,
+    ): ClipboardBulkResult = synchronized(this) {
+        if (isLocked()) return@synchronized ClipboardBulkResult.LOCKED
+        if (validatedTextSelection(rows) == null) return@synchronized ClipboardBulkResult.STALE
+        val size = rows.sumOf { it.text.length.toLong() } + rows.size - 1
+        if (size > limit) return@synchronized ClipboardBulkResult.TOO_LARGE
+        val contents = rows.joinToString("\n") { it.text }
+        if (isLocked()) return@synchronized ClipboardBulkResult.LOCKED
+        try {
+            publish(contents)
+            ClipboardBulkResult.DONE
+        } catch (_: RuntimeException) {
+            ClipboardBulkResult.UNAVAILABLE
+        }
+    }
+
+    internal fun deleteTextSelection(
+        rows: List<ClipboardTextRow>, isLocked: () -> Boolean,
+    ): ClipboardBulkResult = synchronized(this) {
+        if (isLocked()) return@synchronized ClipboardBulkResult.LOCKED
+        val entries = validatedTextSelection(rows) ?: return@synchronized ClipboardBulkResult.STALE
+        if (entries.values.any { it.isPinned }) return@synchronized ClipboardBulkResult.PINNED
+        try {
+            val sql = db.writableDatabase
+            sql.beginTransaction()
+            try {
+                for (ids in entries.keys.chunked(500)) {
+                    val placeholders = ids.joinToString(",") { "?" }
+                    if (sql.delete(TABLE, "$COLUMN_FILE IS NULL AND $COLUMN_PINNED = 0 AND $COLUMN_ID IN ($placeholders)",
+                            ids.map(Long::toString).toTypedArray()) != ids.size)
+                        return@synchronized ClipboardBulkResult.STALE
+                }
+                if (isLocked()) return@synchronized ClipboardBulkResult.LOCKED
+                sql.setTransactionSuccessful()
+            } finally {
+                sql.endTransaction()
+            }
+        } catch (_: RuntimeException) {
+            return@synchronized ClipboardBulkResult.UNAVAILABLE
+        }
+        cache.removeAll { it.id in entries }
+        notifyUi { it.onClipsReset() }
+        ClipboardBulkResult.DONE
+    }
+
     // Records an explicit selection, not a guarantee that an external editor accepted the paste.
     // A delayed action must not mark a different clip if SQLite reuses an ID.
     internal fun recordTextSelection(entry: ClipboardHistoryEntry, whenSelected: Long): Boolean = synchronized(this) {

@@ -149,6 +149,14 @@
 - Existing media capture, storage, thumbnails and Android attachment delivery are unchanged; no existing files are migrated or newly protected by this commit. Next: integrate verified encrypted writes and preserve the original during migration; update preview thumbnails and authorized, lock-aware paste to use authenticated reads before retiring any legacy bytes. Test memory/IPC and Android Keystore behavior on device.
 - Translation remains blocked pending an authorized provider. No APK assembled and no phase accepted.
 
+## F2 scheduled continuation — select multiple saved text entries
+
+- Incoming [authenticated media envelope CI 48706162619](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48706162619) succeeded; artifact 16483482638 XML confirms 171 passes with no failures, errors or skips. That envelope is not yet connected to media capture/storage.
+- CLIP-025 source implementation: Preview Settings → Preferences → Clipboard history → Manage saved clipboard text → **Select multiple**. Selection resets on search/sort/filter changes. Copy writes exactly the selected texts, in selection order separated by newlines, to Android's local clipboard on Android 7+ with the [sensitive-content marker](https://developer.android.com/develop/ui/views/touch-and-input/copy-paste) to suppress NATIQ re-capture and applicable system previews. This remains an explicit system copy, not a history write, network transfer, or guarantee of isolation from all apps. Oversized combined items are not copied or truncated; copy fewer at a time.
+- Delete asks for confirmation and runs in one transaction. A stale, duplicate, locked, or newly pinned selection cannot partially delete others. Pinned entries can be copied but must be individually unpinned before any batch containing them can be deleted. No image selection or schema change in this feature.
+- Focused local JVM XML: 174 passed, zero failures, errors or skips. Fixtures verify the real clipboard payload in Robolectric, sensitive marking, payload limit, stale/duplicate selections, pinned protection, lock-abort rollback, and durable selected-only deletion.
+- Android UI behavior on a physical phone and activation of protected media storage remain open. Translation is also blocked; no APK assembled and no phase accepted.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

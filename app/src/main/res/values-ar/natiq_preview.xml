@@ -59,4 +59,14 @@
     <string name="natiq_clipboard_share_saved">مشاركة النص المحفوظ…</string>
     <string name="natiq_clipboard_share_too_large">النص أطول مما يمكن مشاركته عبر أندرويد. لم يتغيّر النص.</string>
     <string name="natiq_clipboard_share_unavailable">تعذّر فتح قائمة المشاركة في أندرويد.</string>
+    <string name="natiq_clipboard_bulk_select">تحديد عدة عناصر</string>
+    <string name="natiq_clipboard_bulk_done">إنهاء التحديد</string>
+    <string name="natiq_clipboard_bulk_count">المحدد: %1$d · الإجراءات</string>
+    <string name="natiq_clipboard_bulk_copy">نسخ النصوص المحددة</string>
+    <string name="natiq_clipboard_bulk_delete">حذف النصوص المحددة</string>
+    <string name="natiq_clipboard_bulk_confirm">حذف العناصر المحددة (%1$d)؟ إذا كان بينها عنصر مثبّت فلن يُحذف شيء.</string>
+    <string name="natiq_clipboard_bulk_copied">نُسخت النصوص المحددة إلى حافظة أندرويد.</string>
+    <string name="natiq_clipboard_bulk_deleted">حُذفت النصوص المحددة من سجل ناطق.</string>
+    <string name="natiq_clipboard_bulk_pinned">لم يُحذف شيء. ألغِ تثبيت العناصر المحددة قبل حذفها.</string>
+    <string name="natiq_clipboard_bulk_too_large">النص المحدد أكبر من أن يُنسخ دفعة واحدة. حدّد عناصر أقل.</string>
 </resources>

@@ -59,4 +59,14 @@
     <string name="natiq_clipboard_share_saved">Share saved text…</string>
     <string name="natiq_clipboard_share_too_large">This text is too long for Android sharing. It was not changed.</string>
     <string name="natiq_clipboard_share_unavailable">Android sharing could not be opened.</string>
+    <string name="natiq_clipboard_bulk_select">Select multiple</string>
+    <string name="natiq_clipboard_bulk_done">Finish selection</string>
+    <string name="natiq_clipboard_bulk_count">%1$d selected · Actions</string>
+    <string name="natiq_clipboard_bulk_copy">Copy selected text</string>
+    <string name="natiq_clipboard_bulk_delete">Delete selected text</string>
+    <string name="natiq_clipboard_bulk_confirm">Delete %1$d selected item(s)? If any is pinned, nothing will be deleted.</string>
+    <string name="natiq_clipboard_bulk_copied">Selected text copied to Android clipboard.</string>
+    <string name="natiq_clipboard_bulk_deleted">Selected text deleted from NATIQ history.</string>
+    <string name="natiq_clipboard_bulk_pinned">Nothing deleted. Unpin the selected items before deleting them.</string>
+    <string name="natiq_clipboard_bulk_too_large">Selected text is too large to copy together. Copy fewer items at a time.</string>
 </resources>
