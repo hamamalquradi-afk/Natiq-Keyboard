@@ -1,11 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 shopt -s nullglob
+expected_api="${1:-}"
+case "$expected_api" in
+    31|35) ;;
+    *) printf 'Expected Android API 31 or 35, got %s\n' "$expected_api" >&2; exit 2 ;;
+esac
 dir=natiq-clipboard-android-evidence
 mkdir -p "$dir"
-{ printf 'source=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID"; adb shell getprop ro.build.version.sdk; adb shell getprop ro.product.cpu.abi; } | tr -d '\r' | tee "$dir/runtime.txt"
-grep -Fx 31 "$dir/runtime.txt"
-grep -Fx x86_64 "$dir/runtime.txt"
+actual_api="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+actual_abi="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+printf 'source=%s\nrun=%s\n%s\n%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$actual_api" "$actual_abi" | tee "$dir/runtime.txt"
+if [[ "$actual_api" != "$expected_api" || "$actual_abi" != x86_64 ]]; then
+    printf 'Unexpected emulator: API %s, ABI %s (expected API %s x86_64)\n' \
+        "$actual_api" "$actual_abi" "$expected_api" >&2
+    exit 1
+fi
 apps=(app/build/outputs/apk/preview/*.apk)
 tests=(app/build/outputs/apk/androidTest/preview/*.apk)
 [[ "${#apps[@]}" -eq 1 && "${#tests[@]}" -eq 1 ]]
