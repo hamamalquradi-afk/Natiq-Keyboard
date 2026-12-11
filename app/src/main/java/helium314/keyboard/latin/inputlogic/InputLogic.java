@@ -248,16 +248,21 @@ public final class InputLogic {
      * @return the complete transaction object
      */
     public InputTransaction onTextInput(SettingsValues settingsValues, Event event, CapsMode keyboardCapsMode, LatinIME.UIHandler handler) {
+        return onTextInput(settingsValues, event, keyboardCapsMode, handler, false);
+    }
+
+    public InputTransaction onTextInput(SettingsValues settingsValues, Event event,
+            CapsMode keyboardCapsMode, LatinIME.UIHandler handler, boolean literalClipboardText) {
         String rawText = event.getTextToCommit().toString();
         InputTransaction inputTransaction = new InputTransaction(settingsValues, event,
                 SystemClock.uptimeMillis(), mSpaceState,
                 getActualCapsMode(settingsValues, keyboardCapsMode));
         mConnection.beginBatchEdit();
-        if (GestureDataGatheringKt.useBackgroundGathering && mConnection.hasSelection())
+        if (!literalClipboardText && GestureDataGatheringKt.useBackgroundGathering && mConnection.hasSelection())
             BackgroundGatheringCache.INSTANCE.onEditSelection(mConnection.getSelectedText(0), mConnection.getTextBeforeCursor(40, 0), mConnection.getTextAfterCursor(40, 0));
         if (mWordComposer.isComposingWord()) {
-            if (mWordComposer.isCursorFrontOrMiddleOfComposingWord()) {
-                if (GestureDataGatheringKt.useBackgroundGathering)
+            if (literalClipboardText || mWordComposer.isCursorFrontOrMiddleOfComposingWord()) {
+                if (!literalClipboardText && GestureDataGatheringKt.useBackgroundGathering)
                     BackgroundGatheringCache.INSTANCE.onEditWord(mWordComposer.getTypedWord());
 
                 // stop composing, otherwise the text will end up at the end of the current word
@@ -268,12 +273,12 @@ public final class InputLogic {
                 addToHistoryIfEmoji(rawText, settingsValues); // add emoji after committing text
             }
         } else {
-            addToHistoryIfEmoji(rawText, settingsValues); // add emoji before resetting, otherwise lastComposedWord is empty
+            if (!literalClipboardText) addToHistoryIfEmoji(rawText, settingsValues); // add emoji before resetting, otherwise lastComposedWord is empty
             resetComposingState(true /* alsoResetLastComposedWord */);
         }
         handler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING);
-        final String text = performSpecificTldProcessingOnTextInput(rawText);
-        if (SpaceState.PHANTOM == mSpaceState) {
+        final String text = literalClipboardText ? rawText : performSpecificTldProcessingOnTextInput(rawText);
+        if (!literalClipboardText && SpaceState.PHANTOM == mSpaceState) {
             insertAutomaticSpaceIfOptionsAndTextAllow(settingsValues);
         }
         mConnection.commitText(text, 1);

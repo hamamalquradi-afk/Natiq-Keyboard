@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -44,6 +45,7 @@ import helium314.keyboard.latin.NatiqClipboardLock
 import helium314.keyboard.latin.database.ClipboardBulkResult
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.database.ClipboardFolder
+import helium314.keyboard.latin.database.ClipboardPhraseResult
 import helium314.keyboard.latin.database.ClipboardTextEdit
 import helium314.keyboard.latin.database.ClipboardTextRow
 import helium314.keyboard.latin.database.ClipboardTextOrder
@@ -123,6 +125,7 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
     val prefs = remember(context) { context.prefs() }
     var sortByUse by remember(prefs) { mutableStateOf(prefs.getBoolean("natiq_clipboard_sort_by_use", false)) }
     var creatingFolder by remember { mutableStateOf(false) }
+    var creatingPhrase by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ClipboardTextRow?>(null) }
     val scope = rememberCoroutineScope()
     var selecting by remember { mutableStateOf(false) }
@@ -160,6 +163,59 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
             },
             dismissButton = {
                 TextButton(enabled = !bulkBusy, onClick = { confirmDelete = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+        return
+    }
+    if (creatingPhrase) {
+        var phrase by remember { mutableStateOf("") }
+        var saving by remember { mutableStateOf(false) }
+        var message by remember { mutableStateOf<Int?>(null) }
+        AlertDialog(
+            properties = secureWindow,
+            onDismissRequest = { if (!saving) creatingPhrase = false },
+            title = { Text(stringResource(R.string.natiq_clipboard_phrase_new)) },
+            text = {
+                Column {
+                    PrivateClipboardField("", stringResource(R.string.natiq_clipboard_phrase_body), true) {
+                        phrase = it
+                        message = null
+                    }
+                    message?.let { Text(stringResource(it)) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !saving && phrase.isNotBlank(), onClick = {
+                    val submitted = phrase
+                    saving = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            dao.savePinnedPhrase(submitted, System.currentTimeMillis()) {
+                                NatiqClipboardLock.isLocked(context)
+                            }
+                        }
+                        saving = false
+                        when (result) {
+                            ClipboardPhraseResult.SAVED -> {
+                                rows = dao.textHistorySnapshot()
+                                query = ""
+                                filter = null
+                                linksOnly = false
+                                clearSelection()
+                                bulkMessage = R.string.natiq_clipboard_phrase_saved
+                                creatingPhrase = false
+                            }
+                            ClipboardPhraseResult.EMPTY -> message = R.string.natiq_clipboard_empty
+                            ClipboardPhraseResult.LOCKED -> message = R.string.natiq_clipboard_lock_locked
+                            ClipboardPhraseResult.UNAVAILABLE -> message = R.string.natiq_clipboard_unavailable
+                        }
+                    }
+                }) { Text(stringResource(R.string.natiq_clipboard_save)) }
+            },
+            dismissButton = {
+                TextButton(enabled = !saving, onClick = { creatingPhrase = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
@@ -284,8 +340,13 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
             text = {
                 Column {
                     ClipboardFolderMenu(folders, filter, R.string.natiq_clipboard_all_folders) { filter = it; clearSelection() }
-                    TextButton(onClick = { clearSelection(); creatingFolder = true }) {
-                        Text(stringResource(R.string.natiq_clipboard_new_folder))
+                    Row {
+                        TextButton(onClick = { clearSelection(); creatingFolder = true }) {
+                            Text(stringResource(R.string.natiq_clipboard_new_folder))
+                        }
+                        TextButton(onClick = { clearSelection(); creatingPhrase = true }) {
+                            Text(stringResource(R.string.natiq_clipboard_phrase_new))
+                        }
                     }
                     TextButton(onClick = { linksOnly = !linksOnly; clearSelection() }) {
                         Text(stringResource(if (linksOnly) R.string.natiq_clipboard_show_all

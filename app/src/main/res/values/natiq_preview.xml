@@ -69,4 +69,7 @@
     <string name="natiq_clipboard_bulk_deleted">Selected text deleted from NATIQ history.</string>
     <string name="natiq_clipboard_bulk_pinned">Nothing deleted. Unpin the selected items before deleting them.</string>
     <string name="natiq_clipboard_bulk_too_large">Selected text is too large to copy together. Copy fewer items at a time.</string>
+    <string name="natiq_clipboard_phrase_new">New phrase</string>
+    <string name="natiq_clipboard_phrase_body">Type a reusable phrase</string>
+    <string name="natiq_clipboard_phrase_saved">Phrase saved and pinned in keyboard history.</string>
 </resources>

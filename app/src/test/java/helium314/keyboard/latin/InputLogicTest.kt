@@ -978,6 +978,27 @@ class InputLogicTest {
         assertEquals("{\"label\": \"c", text)
     }
 
+    @Test fun natiqSavedClipboardInsertionKeepsPunctuationWhitespaceAndSuffix() {
+        val phrase = ".مرحبا\n  Test ✅ "
+        setText("prefix.tail")
+        setCursorPosition("prefix.".length)
+        spaceStateReader.set(inputLogic, SpaceState.PHANTOM)
+        latinIME.onNatiqClipboardText(phrase)
+        handleMessages()
+        assertEquals("prefix." + phrase, textBeforeCursor)
+        assertEquals("tail", textAfterCursor)
+        assertEquals("prefix." + phrase + "tail", getTextFromConnection())
+        assertEquals(SpaceState.NONE, spaceState)
+        checkConnectionConsistency()
+
+        setText("prefix")
+        spaceStateReader.set(inputLogic, SpaceState.PHANTOM)
+        latinIME.onNatiqClipboardText("word")
+        handleMessages()
+        assertEquals("prefixword", text)
+        checkConnectionConsistency()
+    }
+
     @Test fun `text input and delete`() {
         input("hello")
         assertEquals("hello", text)

@@ -18,6 +18,8 @@ internal class ClipboardTextRow(
 
 internal data class ClipboardFolder(val id: Long, val name: String)
 
+internal enum class ClipboardPhraseResult { SAVED, EMPTY, LOCKED, UNAVAILABLE }
+
 internal enum class ClipboardBulkResult { DONE, LOCKED, STALE, PINNED, TOO_LARGE, UNAVAILABLE }
 
 internal enum class ClipboardTextEdit { SAVED, EMPTY, DUPLICATE, STALE, UNAVAILABLE }

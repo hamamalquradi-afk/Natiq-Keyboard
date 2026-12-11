@@ -1542,12 +1542,20 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onTextInput(@Nullable String rawText) {
+        onTextInputInternal(rawText, false);
+    }
+
+    void onNatiqClipboardText(@Nullable String rawText) {
+        onTextInputInternal(rawText, true);
+    }
+
+    private void onTextInputInternal(@Nullable String rawText, boolean literalClipboardText) {
         stopNatiqVoice(true);
         if (rawText == null) return;
         // TODO: have the keyboard pass the correct key code when we need it.
         Event event = Event.createSoftwareTextEvent(rawText, KeyCode.MULTIPLE_CODE_POINTS, null);
         InputTransaction completeInputTransaction = mInputLogic.onTextInput(mSettings.getCurrent(),
-            event, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
+            event, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler, literalClipboardText);
         updateStateAfterInputTransaction(completeInputTransaction);
         mInputLogic.restartSuggestionsOnWordTouchedByCursor(mSettings.getCurrent(), mKeyboardSwitcher.getCurrentKeyboardScript());
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());

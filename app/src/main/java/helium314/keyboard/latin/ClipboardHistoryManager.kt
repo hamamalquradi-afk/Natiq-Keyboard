@@ -205,6 +205,15 @@ class ClipboardHistoryManager(
 
     fun getHistoryEntryContent(id: Long) = if (locked()) null else clipboardDao?.findById(id)
 
+    internal fun insertPreviewSavedText(entry: ClipboardHistoryEntry): Boolean {
+        if (BuildConfig.BUILD_TYPE != "preview") return false
+        if (locked() || latinIME.currentInputConnection == null || entry.filename != null) return true
+        val text = entry.text ?: return true
+        recordTextHistorySelection(entry)
+        if (!locked()) latinIME.onNatiqClipboardText(text)
+        return true
+    }
+
     internal fun recordTextHistorySelection(entry: ClipboardHistoryEntry) {
         if (BuildConfig.BUILD_TYPE != "preview" || locked() ||
             !canCaptureNatiqClipboard(latinIME.currentInputEditorInfo, latinIME.mSettings.current.mIncognitoModeEnabled,

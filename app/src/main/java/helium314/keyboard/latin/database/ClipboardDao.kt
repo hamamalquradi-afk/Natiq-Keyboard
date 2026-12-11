@@ -301,6 +301,33 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
             ?.text?.takeIf { it.isNotEmpty() }
     }
 
+    // User-authored reusable phrases are ordinary pinned history rows; do not use Android's system clipboard.
+    internal fun savePinnedPhrase(
+        text: String, timestamp: Long, isLocked: () -> Boolean,
+    ): ClipboardPhraseResult = synchronized(this) {
+        if (isLocked()) return@synchronized ClipboardPhraseResult.LOCKED
+        if (text.isBlank()) return@synchronized ClipboardPhraseResult.EMPTY
+        // No plaintext fallback for this Preview-only action.
+        if (crypto == null) return@synchronized ClipboardPhraseResult.UNAVAILABLE
+        val existing = cache.firstOrNull { it.filename == null && it.text == text }
+        if (isLocked()) return@synchronized ClipboardPhraseResult.LOCKED
+        try {
+            if (existing == null) {
+                insertNewEntry(timestamp, true, text, null, null, null)
+            } else if (!existing.isPinned) {
+                val pinned = ContentValues(1).apply { put(COLUMN_PINNED, true) }
+                if (db.writableDatabase.update(TABLE, pinned, "$COLUMN_ID = ? AND $COLUMN_FILE IS NULL",
+                        arrayOf(existing.id.toString())) != 1) return@synchronized ClipboardPhraseResult.UNAVAILABLE
+                existing.isPinned = true
+                cache.sort()
+                notifyUi { it.onClipsReset() }
+            }
+            ClipboardPhraseResult.SAVED
+        } catch (_: Exception) {
+            ClipboardPhraseResult.UNAVAILABLE
+        }
+    }
+
     private fun validatedTextSelection(rows: List<ClipboardTextRow>): Map<Long, ClipboardHistoryEntry>? {
         if (rows.isEmpty()) return null
         val requested = rows.associateBy { it.entry.id }

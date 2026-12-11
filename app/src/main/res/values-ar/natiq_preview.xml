@@ -69,4 +69,7 @@
     <string name="natiq_clipboard_bulk_deleted">حُذفت النصوص المحددة من سجل ناطق.</string>
     <string name="natiq_clipboard_bulk_pinned">لم يُحذف شيء. ألغِ تثبيت العناصر المحددة قبل حذفها.</string>
     <string name="natiq_clipboard_bulk_too_large">النص المحدد أكبر من أن يُنسخ دفعة واحدة. حدّد عناصر أقل.</string>
+    <string name="natiq_clipboard_phrase_new">عبارة جديدة</string>
+    <string name="natiq_clipboard_phrase_body">اكتب عبارة لإعادة استخدامها</string>
+    <string name="natiq_clipboard_phrase_saved">حُفظت العبارة وثُبّتت في سجل لوحة المفاتيح.</string>
 </resources>

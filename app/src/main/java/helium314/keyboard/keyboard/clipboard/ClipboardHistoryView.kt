@@ -221,9 +221,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
     override fun onKeyUp(clipId: Long) {
         val clipContent = clipboardHistoryManager.getHistoryEntryContent(clipId)
         if (clipContent?.filename != null) keyboardActionListener.onContent(clipContent.getContentInfo(context))
-        else {
-            if (clipContent != null) clipboardHistoryManager.recordTextHistorySelection(clipContent)
-            keyboardActionListener.onTextInput(clipContent?.text)
+        else if (clipContent != null && !clipboardHistoryManager.insertPreviewSavedText(clipContent)) {
+            keyboardActionListener.onTextInput(clipContent.text)
         }
         keyboardActionListener.onReleaseKey(KeyCode.NOT_SPECIFIED, false)
         if (Settings.getValues().mAlphaAfterClipHistoryEntry)

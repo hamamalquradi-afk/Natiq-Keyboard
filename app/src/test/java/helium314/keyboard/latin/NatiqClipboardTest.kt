@@ -17,6 +17,7 @@ import helium314.keyboard.settings.screens.ClipboardShareResult
 import helium314.keyboard.settings.screens.copyNatiqClipboardSelection
 import helium314.keyboard.compat.ClipboardManagerCompat
 import helium314.keyboard.latin.database.ClipboardBulkResult
+import helium314.keyboard.latin.database.ClipboardPhraseResult
 import helium314.keyboard.settings.screens.MAX_INLINE_SHARE_LENGTH
 import helium314.keyboard.settings.screens.openNatiqClipboardShare
 import helium314.keyboard.latin.settings.Settings
@@ -52,6 +53,62 @@ import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class NatiqClipboardTest {
+    @Test fun pinnedPhraseIsEncryptedPreservesInputAndReusesExistingRows() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-phrase-vault.db"
+        val provider = ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 33 }, "AES") }
+        val phrase = "  مرحبًا\nTest ✅  "
+        try {
+            Database(context, name).use { db ->
+                val vault = ClipboardDao(db, provider)
+                assertEquals(ClipboardPhraseResult.SAVED, vault.savePinnedPhrase(phrase, 11) { false })
+                assertEquals(ClipboardPhraseResult.SAVED, vault.savePinnedPhrase(phrase, 12) { false })
+                val folder = assertNotNull(vault.ensureFolder("Replies"))
+                vault.insertNewEntry(21, false, "Already exists", null, null, null, folder.id)
+                val existing = vault.textHistorySnapshot().single { it.text == "Already exists" }
+                assertEquals(ClipboardPhraseResult.SAVED, vault.savePinnedPhrase("Already exists", 22) { false })
+                assertTrue(existing.entry.isPinned)
+                assertEquals(21L, existing.entry.timeStamp)
+                assertEquals(folder.id, existing.entry.folderId)
+                vault.clearNonPinned()
+                db.readableDatabase.rawQuery("SELECT TEXT,TEXT_CIPHER FROM CLIPBOARD", null).use { rows ->
+                    assertEquals(2, rows.count)
+                    while (rows.moveToNext()) {
+                        assertTrue(rows.isNull(0))
+                        assertTrue(rows.getBlob(1).isNotEmpty())
+                    }
+                }
+            }
+            Database(context, name).use { db ->
+                val rows = ClipboardDao(db, provider).getAll()
+                assertEquals(2, rows.size)
+                assertTrue(rows.all { it.isPinned })
+                assertEquals(11L, rows.single { it.text == phrase }.timeStamp)
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun pinnedPhraseRejectsBlankRelockAndMissingEncryption() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-phrase-locked.db"
+        try {
+            Database(context, name).use { db ->
+                val unprotected = ClipboardDao(db)
+                assertEquals(ClipboardPhraseResult.UNAVAILABLE, unprotected.savePinnedPhrase("private", 1) { false })
+                val provider = ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 34 }, "AES") }
+                val vault = ClipboardDao(db, provider)
+                assertEquals(ClipboardPhraseResult.EMPTY, vault.savePinnedPhrase(" \n", 2) { false })
+                var checks = 0
+                assertEquals(ClipboardPhraseResult.LOCKED, vault.savePinnedPhrase("private", 3) { ++checks == 2 })
+                assertEquals(emptyList(), vault.getAll())
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun bulkCopyPublishesOnlySelectedTextInSelectionOrderAndMarksItSensitive() {
         val context = RuntimeEnvironment.getApplication()
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

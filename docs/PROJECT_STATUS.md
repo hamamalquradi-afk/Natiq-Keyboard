@@ -157,6 +157,14 @@
 - Focused local JVM XML: 174 passed, zero failures, errors or skips. Fixtures verify the real clipboard payload in Robolectric, sensitive marking, payload limit, stale/duplicate selections, pinned protection, lock-abort rollback, and durable selected-only deletion.
 - Android UI behavior on a physical phone and activation of protected media storage remain open. Translation is also blocked; no APK assembled and no phase accepted.
 
+## F2 scheduled continuation — reusable text phrases
+
+- Incoming [multi-selection CI 48709806680](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48709806680) succeeded; artifact 16486300420 XML confirms 174 passes with no failures, errors or skips.
+- CLIP-007 source implementation: Preview Settings → Preferences → Clipboard history → Manage saved clipboard text → **New phrase**. Saving creates an encrypted pinned text entry without writing to the Android system clipboard. An exact existing text match is pinned in place without duplicating the data or moving its folder or timestamp. Whitespace and original Unicode are preserved, but blank-only input is refused. A locked or unavailable vault does not write plaintext.
+- Tap the phrase in the keyboard clipboard history to insert it. Preview saved-text insertion now bypasses generic shortcut-specific leading-period removal, automatic space insertion and autocorrection of the preceding composing word; it replaces only the current insertion/selection using the existing editor connection. Emoji input, ordinary typing, image paste and the upstream variant are not rerouted. Use the same history editing and pin controls to manage phrases.
+- Focused local JVM XML: 177 passed, zero failures, errors or skips. Three new fixtures check encrypted persistence, exact Unicode, deduplication without relocation, locked/missing-key refusal, and preserved punctuation, spacing and suffix in the synthetic editor.
+- Physical phone acceptance, activated media encryption, and provider validation remain open; no intermediate APK or phase acceptance is claimed.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint
