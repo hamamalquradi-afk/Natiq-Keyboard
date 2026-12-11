@@ -23,6 +23,8 @@ import helium314.keyboard.latin.NatiqClipboardTestEditor.SUFFIX
 import helium314.keyboard.latin.NatiqClipboardTestEditor.WAITING
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.FixMethodOrder
+import org.junit.runners.MethodSorters
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 
@@ -31,6 +33,7 @@ private const val CLIP = "NATIQ clipboard sample — مرحبًا"
 private fun sha256(bytes: ByteArray) = NatiqClipboardTestEditor.toHex(
     MessageDigest.getInstance("SHA-256").digest(bytes))
 
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class NatiqClipboardImeTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext
@@ -111,13 +114,16 @@ class NatiqClipboardImeTest {
         val launch = ParcelFileDescriptor.AutoCloseInputStream(command).bufferedReader().use { it.readText() }
         assertTrue("Fixture launch failed: $launch", launch.lineSequence().any { it.trim() == "Status: ok" })
         val editorBounds = waitFor("host editor") {
-            it.packageName == host && it.contentDescription == EDITOR &&
+            it.packageName == host && it.contentDescription == EDITOR && it.isFocused &&
                 (!imageCase || it.stateDescription == WAITING)
         }
         // Touch the real editor when the emulator has not opened the keyboard automatically.
         // The fixture resets its synthetic caret after that touch.
         if (!automation.windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }) {
             tap(editorBounds)
+        }
+        waitFor("visible NATIQ input window") {
+            it.packageName == app.packageName && it.viewIdResourceName?.endsWith(":id/keyboard_view") == true
         }
         return host
     }

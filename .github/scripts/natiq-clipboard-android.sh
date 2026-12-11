@@ -32,21 +32,31 @@ show_ime="$(adb shell settings get secure show_ime_with_hard_keyboard | tr -d '\
 [[ "$show_ime" == 1 ]]
 printf 'show_ime_with_hard_keyboard=%s\n' "$show_ime" | tee -a "$dir/ime-selection.txt"
 
-# Each fixture gets a fresh instrumentation runner and reports independently.
-# Render both results before evaluating success so neither failure hides the other.
+# Keep one instrumentation session for both tests so the selected IME process is not
+# restarted between the text and image editors. JUnit still reports each case separately.
+output="$dir/ime-instrumentation.txt"
 ime_failed=0
+if ! adb shell am instrument -w -r -e class helium314.keyboard.latin.NatiqClipboardImeTest "$component" | tr -d '\r' | tee "$output"; then
+    ime_failed=1
+fi
+grep -Eq '^OK \(2 tests\)$' "$output" || ime_failed=1
+! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$output" || ime_failed=1
 for name in clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet protectedImageTileGrantsTheNativeReceiverTheOriginalPng; do
-    output="$dir/ime-$name.txt"
-    if ! adb shell am instrument -w -r -e class "helium314.keyboard.latin.NatiqClipboardImeTest#$name" "$component" | tr -d '\r' | tee "$output"; then
-        ime_failed=1
-    fi
-    if ! grep -Eq '^OK \(1 test\)$' "$output" || grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$output"; then
-        ime_failed=1
-    fi
+    # Require a successful status for each individually named case, not just the summary.
+    awk -v test="$name" '
+        $0 == "INSTRUMENTATION_STATUS: test=" test { matching=1 }
+        /^INSTRUMENTATION_STATUS_CODE:/ {
+            if (matching && $2 == 0) matched=1
+            matching=0
+        }
+        END { exit !matched }
+    ' "$output" || ime_failed=1
 done
 adb logcat -d -s NatiqImeFixture:I > "$dir/ime-receiver-logcat.txt"
 if [[ "$ime_failed" -ne 0 ]]; then
-    # Crash buffer belongs to this clean disposable emulator; both fixtures use only synthetic fixtures.
     adb logcat -b crash -d > "$dir/ime-fixture-crash.txt"
+    # Retain only state booleans, never editor or input text.
+    adb shell dumpsys input_method | grep -E '^[[:space:]]*(mShowRequested|mInputShown|mWindowVisible|mShowExplicitlyRequested|mShowForced)=(true|false)([[:space:]]|$)' \
+        > "$dir/ime-visibility.txt" || true
 fi
 [[ "$ime_failed" -eq 0 ]]

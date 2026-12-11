@@ -9,9 +9,10 @@ import android.text.InputType;
 import android.util.Log;
 import android.view.ContentInfo;
 import android.view.MotionEvent;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 
 import java.io.InputStream;
@@ -111,11 +112,16 @@ public final class NatiqClipboardTestEditor extends Activity {
     public void onWindowFocusChanged(final boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && editor != null) {
-            editor.post(() -> {
-                if (editor.hasWindowFocus()) {
-                    getSystemService(InputMethodManager.class).showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT);
+            // Start after window focus has settled; a window transition can hide an earlier request.
+            editor.postDelayed(() -> {
+                if (editor.hasWindowFocus() && editor.hasFocus()) {
+                    final WindowInsetsController controller = editor.getWindowInsetsController();
+                    if (controller != null) {
+                        controller.show(WindowInsets.Type.ime());
+                    }
+                    Log.i(TRACE, "focused editor requested software keyboard; controller=" + (controller != null));
                 }
-            });
+            }, 250);
         }
     }
 }
