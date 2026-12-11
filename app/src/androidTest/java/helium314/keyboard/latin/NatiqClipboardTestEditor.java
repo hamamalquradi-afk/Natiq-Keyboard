@@ -26,6 +26,8 @@ import java.util.Arrays;
 public final class NatiqClipboardTestEditor extends Activity {
     static final String EDITOR = "NATIQ disposable test editor";
     static final String PREFIX = "Keep this prefix ";
+    static final String ARABIC_PREFIX = "Keep this prefix باب";
+    static final String MARKS_MODE = "natiq_fixture_marks";
     static final String SUFFIX = " keep this suffix";
     static final String IMAGE_MODE = "natiq_fixture_image";
     static final String WAITING = "Waiting for synthetic image";
@@ -93,17 +95,19 @@ public final class NatiqClipboardTestEditor extends Activity {
     @Override
     protected void onCreate(final Bundle state) {
         super.onCreate(state);
-        installEditor(getIntent().getBooleanExtra(IMAGE_MODE, false));
+        installEditor(getIntent());
     }
 
     @Override
     protected void onNewIntent(final Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        installEditor(intent.getBooleanExtra(IMAGE_MODE, false));
+        installEditor(intent);
     }
 
-    private void installEditor(final boolean imageCase) {
+    private void installEditor(final Intent intent) {
+        final boolean imageCase = intent.getBooleanExtra(IMAGE_MODE, false);
+        final String prefix = intent.getBooleanExtra(MARKS_MODE, false) ? ARABIC_PREFIX : PREFIX;
         // Rebind a new native editor without tearing down the Android task/IME window.
         cancelImeRequests();
         editor = new EditText(this) {
@@ -117,14 +121,14 @@ public final class NatiqClipboardTestEditor extends Activity {
         };
         editor.setContentDescription(EDITOR);
         editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        editor.setText(PREFIX + SUFFIX);
-        editor.setSelection(PREFIX.length());
+        editor.setText(prefix + SUFFIX);
+        editor.setSelection(prefix.length());
         editor.setOnTouchListener((view, event) -> {
             if (event.getActionMasked() == MotionEvent.ACTION_UP) {
                 final EditText touchedEditor = (EditText) view;
                 touchedEditor.post(() -> {
-                    if (editor == touchedEditor && touchedEditor.getText().toString().equals(PREFIX + SUFFIX)) {
-                        touchedEditor.setSelection(PREFIX.length());
+                    if (editor == touchedEditor && touchedEditor.getText().toString().equals(prefix + SUFFIX)) {
+                        touchedEditor.setSelection(prefix.length());
                     }
                 });
             }

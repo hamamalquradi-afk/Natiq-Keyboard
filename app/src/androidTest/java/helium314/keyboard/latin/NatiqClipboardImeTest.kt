@@ -18,6 +18,8 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.addPinnedKey
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.latin.NatiqClipboardTestEditor.ARABIC_PREFIX
+import helium314.keyboard.latin.NatiqClipboardTestEditor.MARKS_MODE
 import helium314.keyboard.latin.NatiqClipboardTestEditor.EDITOR
 import helium314.keyboard.latin.NatiqClipboardTestEditor.IMAGE_MODE
 import helium314.keyboard.latin.NatiqClipboardTestEditor.PLAIN
@@ -100,26 +102,6 @@ class NatiqClipboardImeTest {
     @Test fun typingModesKeepTheEditorTextAndCaret() {
         prepareClipboard()
         val host = openHost()
-        fun tapKey(description: String) {
-            val bounds = waitFor("keyboard key $description", windowFilter = {
-                it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
-            }) {
-                it.packageName == app.packageName && it.contentDescription?.toString() == description
-            }
-            val windowBounds = automation.windows.filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-                .map { Rect().also(it::getBoundsInScreen) }
-            assertTrue("Key $description at $bounds must land inside the on-screen keyboard: $windowBounds",
-                windowBounds.any { it.contains(bounds.centerX(), bounds.centerY()) })
-            android.util.Log.i("NatiqImeFixture", "touch key=$description bounds=${bounds.toShortString()}")
-            tap(bounds)
-        }
-        fun selectMode(label: Int) {
-            tapKey(app.getString(R.string.natiq_layout_menu))
-            val menuLabel = app.getString(label)
-            tap(waitFor("keyboard mode $menuLabel", diagnoseModes = true) {
-                it.packageName == app.packageName && it.text?.toString() == menuLabel
-            })
-        }
         fun assertEditor(inserted: String, suffix: String = SUFFIX) {
             waitFor("host text and selection preserved across keyboard modes") {
                 it.packageName == host && it.contentDescription == EDITOR &&
@@ -147,6 +129,53 @@ class NatiqClipboardImeTest {
         assertEditor("{π", SUFFIX.drop(1))
     }
 
+    @Test fun writingDiacriticsInsertCombiningMarksWithoutTheDisplayCircle() {
+        prepareClipboard()
+        val host = openHost(marksCase = true)
+        fun assertArabicEditor(marks: String) {
+            waitFor("exact combining marks and caret in the separate app") {
+                it.packageName == host && it.contentDescription == EDITOR &&
+                    it.text?.toString() == ARABIC_PREFIX + marks + SUFFIX &&
+                    it.textSelectionStart == ARABIC_PREFIX.length + marks.length &&
+                    it.textSelectionEnd == it.textSelectionStart
+            }
+        }
+
+        assertArabicEditor("")
+        selectMode(R.string.natiq_layout_diacritics)
+        tapKey("\u064e") // Fatha. The dotted circle is a key label, not inserted.
+        assertArabicEditor("\u064e")
+        tapKey("\u0651") // Shadda, after the existing combining mark.
+        assertArabicEditor("\u064e\u0651")
+        tapKey(app.getString(R.string.spoken_description_to_alpha))
+        val toSymbols = app.getString(R.string.spoken_description_to_symbol)
+        waitFor("ordinary typing page restored after diacritics") {
+            it.packageName == app.packageName && it.contentDescription?.toString() == toSymbols
+        }
+        assertArabicEditor("\u064e\u0651")
+    }
+
+    private fun tapKey(description: String) {
+        val bounds = waitFor("keyboard key $description", windowFilter = {
+            it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+        }) {
+            it.packageName == app.packageName && it.contentDescription?.toString() == description
+        }
+        val windowBounds = automation.windows.filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+            .map { Rect().also(it::getBoundsInScreen) }
+        assertTrue("Key $description at $bounds must land inside the on-screen keyboard: $windowBounds",
+            windowBounds.any { it.contains(bounds.centerX(), bounds.centerY()) })
+        android.util.Log.i("NatiqImeFixture", "touch key=$description bounds=${bounds.toShortString()}")
+        tap(bounds)
+    }
+    private fun selectMode(label: Int) {
+        tapKey(app.getString(R.string.natiq_layout_menu))
+        val menuLabel = app.getString(label)
+        tap(waitFor("keyboard mode $menuLabel", diagnoseModes = true) {
+            it.packageName == app.packageName && it.text?.toString() == menuLabel
+        })
+    }
+
     private fun prepareClipboard(): ClipboardDao {
         val prefs = app.prefs()
         // Only the disposable emulator is altered. Seed saved records without the system clipboard.
@@ -160,14 +189,15 @@ class NatiqClipboardImeTest {
         return checkNotNull(ClipboardDao.getInstance(app))
     }
 
-    private fun openHost(imageCase: Boolean = false): String {
+    private fun openHost(imageCase: Boolean = false, marksCase: Boolean = false): String {
         val host = instrumentation.context.packageName
         check(host != app.packageName)
+        val prefix = if (marksCase) ARABIC_PREFIX else PREFIX
         val target = host + "/" + NatiqClipboardTestEditor::class.java.name
         // API 31's am parser does not implement a named --activity-new-task switch.
         val flags = (Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).toString(16)
         val command = automation.executeShellCommand(
-            "am start -W -f 0x$flags -n $target --ez $IMAGE_MODE $imageCase"
+            "am start -W -f 0x$flags -n $target --ez $IMAGE_MODE $imageCase --ez $MARKS_MODE $marksCase"
         )
         val launch = ParcelFileDescriptor.AutoCloseInputStream(command).bufferedReader().use { it.readText() }
         assertTrue("Fixture launch failed: $launch", launch.lineSequence().any {
@@ -178,8 +208,8 @@ class NatiqClipboardImeTest {
         }) {
             it.packageName == host && it.contentDescription == EDITOR && it.isFocused &&
                 it.stateDescription?.toString() == (if (imageCase) WAITING else PLAIN) &&
-                it.text?.toString() == PREFIX + SUFFIX &&
-                it.textSelectionStart == PREFIX.length && it.textSelectionEnd == PREFIX.length
+                it.text?.toString() == prefix + SUFFIX &&
+                it.textSelectionStart == prefix.length && it.textSelectionEnd == prefix.length
         }
         // Touch the real editor when the emulator has not opened the keyboard automatically.
         // The fixture resets its synthetic caret after that touch.
