@@ -27,6 +27,10 @@ public final class NatiqClipboardTestEditor extends Activity {
     static final String EDITOR = "NATIQ disposable test editor";
     static final String PREFIX = "Keep this prefix ";
     static final String ARABIC_PREFIX = "Keep this prefix باب";
+    static final String GESTURE_MODE = "natiq_fixture_graphemes";
+    static final String MARKED_LETTER = "بَ";
+    static final String FAMILY_EMOJI = "👨‍👩‍👧‍👦";
+    static final String GESTURE_PREFIX = PREFIX + MARKED_LETTER + FAMILY_EMOJI;
     static final String MARKS_MODE = "natiq_fixture_marks";
     static final String SUFFIX = " keep this suffix";
     static final String IMAGE_MODE = "natiq_fixture_image";
@@ -107,7 +111,8 @@ public final class NatiqClipboardTestEditor extends Activity {
 
     private void installEditor(final Intent intent) {
         final boolean imageCase = intent.getBooleanExtra(IMAGE_MODE, false);
-        final String prefix = intent.getBooleanExtra(MARKS_MODE, false) ? ARABIC_PREFIX : PREFIX;
+        final String prefix = intent.getBooleanExtra(GESTURE_MODE, false) ? GESTURE_PREFIX
+                : intent.getBooleanExtra(MARKS_MODE, false) ? ARABIC_PREFIX : PREFIX;
         // Rebind a new native editor without tearing down the Android task/IME window.
         cancelImeRequests();
         editor = new EditText(this) {

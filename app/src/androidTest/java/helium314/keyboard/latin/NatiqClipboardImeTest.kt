@@ -4,6 +4,7 @@ package helium314.keyboard.latin
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
@@ -13,6 +14,7 @@ import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
+import helium314.keyboard.keyboard.KeyboardActionListener
 import helium314.keyboard.keyboard.KeyboardLayoutSet
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.database.ClipboardDao
@@ -24,6 +26,9 @@ import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.addPinnedKey
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.NatiqClipboardTestEditor.ARABIC_PREFIX
+import helium314.keyboard.latin.NatiqClipboardTestEditor.GESTURE_MODE
+import helium314.keyboard.latin.NatiqClipboardTestEditor.GESTURE_PREFIX
+import helium314.keyboard.latin.NatiqClipboardTestEditor.MARKED_LETTER
 import helium314.keyboard.latin.NatiqClipboardTestEditor.MARKS_MODE
 import helium314.keyboard.latin.NatiqClipboardTestEditor.EDITOR
 import helium314.keyboard.latin.NatiqClipboardTestEditor.IMAGE_MODE
@@ -260,7 +265,92 @@ class NatiqClipboardImeTest {
         }
     }
 
-    private fun tapKey(description: String) {
+    @Test fun writingUsesSingleGraphemeStepsDuringTouchSwipes() {
+        prepareClipboard()
+        val prefs = app.prefs()
+        val original = prefs.all
+        val spaceSwipe = Settings.PREF_SPACE_HORIZONTAL_SWIPE
+        val deleteSwipe = Settings.PREF_DELETE_SWIPE
+
+        try {
+            instrumentation.runOnMainSync {
+                check(prefs.edit().putString(spaceSwipe, KeyboardActionListener.SwipeAction.MOVE_CURSOR.name)
+                    .putBoolean(deleteSwipe, true).commit())
+            }
+            val host = openHost(gestureCase = true)
+            val rtl = RichInputMethodManager.getInstance().currentSubtype.isRtlSubtype
+            val step = 12f * Resources.getSystem().displayMetrics.density
+            val back = if (rtl) step else -step
+            val withoutFamily = PREFIX + MARKED_LETTER
+            val originalText = GESTURE_PREFIX + SUFFIX
+
+            fun assertHost(label: String, text: String, start: Int, end: Int = start) {
+                waitFor(label) {
+                    it.packageName == host && it.contentDescription == EDITOR &&
+                        it.text?.toString() == text && it.textSelectionStart == start && it.textSelectionEnd == end
+                }
+            }
+
+            val space = keyBounds(app.getString(R.string.spoken_description_space))
+            swipeOneStep(space, back) {
+                assertHost("space swipe crosses the whole family emoji", originalText, withoutFamily.length)
+            }
+            swipeOneStep(space, -back) {
+                assertHost("reverse space swipe restores the caret", originalText, GESTURE_PREFIX.length)
+            }
+            val delete = keyBounds(app.getString(R.string.spoken_description_delete))
+            swipeOneStep(delete, -step) {
+                assertHost("held delete selects exactly the family emoji", originalText,
+                    withoutFamily.length, GESTURE_PREFIX.length)
+            }
+            assertHost("release deletes only the family emoji", withoutFamily + SUFFIX, withoutFamily.length)
+            swipeOneStep(delete, -step) {
+                assertHost("held delete selects the Arabic letter and its mark", withoutFamily + SUFFIX,
+                    PREFIX.length, withoutFamily.length)
+            }
+            assertHost("release deletes the full marked letter and preserves the suffix",
+                PREFIX + SUFFIX, PREFIX.length)
+        } finally {
+            instrumentation.runOnMainSync {
+                val editor = prefs.edit()
+                (original[spaceSwipe] as? String)?.let { editor.putString(spaceSwipe, it) }
+                    ?: editor.remove(spaceSwipe)
+                (original[deleteSwipe] as? Boolean)?.let { editor.putBoolean(deleteSwipe, it) }
+                    ?: editor.remove(deleteSwipe)
+                check(editor.commit())
+            }
+        }
+    }
+
+    private fun swipeOneStep(bounds: Rect, dx: Float, whileHeld: () -> Unit) {
+        val x = bounds.exactCenterX()
+        val y = bounds.exactCenterY()
+        val down = SystemClock.uptimeMillis()
+        fun emit(action: Int, offset: Float) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x + offset, y, 0)
+            try {
+                event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                assertTrue("IME swipe touch event must be injected", automation.injectInputEvent(event, true))
+            } finally {
+                event.recycle()
+            }
+        }
+        android.util.Log.i("NatiqImeFixture", "swipe dx=$dx bounds=${bounds.toShortString()}")
+        emit(MotionEvent.ACTION_DOWN, 0f)
+        var release = false
+        try {
+            SystemClock.sleep(45)
+            emit(MotionEvent.ACTION_MOVE, dx)
+            whileHeld()
+            release = true
+        } finally {
+            emit(if (release) MotionEvent.ACTION_UP else MotionEvent.ACTION_CANCEL, dx)
+        }
+    }
+
+    private fun tapKey(description: String) = tap(keyBounds(description))
+
+    private fun keyBounds(description: String): Rect {
         val bounds = waitFor("keyboard key $description", windowFilter = {
             it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
         }) {
@@ -271,7 +361,7 @@ class NatiqClipboardImeTest {
         assertTrue("Key $description at $bounds must land inside the on-screen keyboard: $windowBounds",
             windowBounds.any { it.contains(bounds.centerX(), bounds.centerY()) })
         android.util.Log.i("NatiqImeFixture", "touch key=$description bounds=${bounds.toShortString()}")
-        tap(bounds)
+        return bounds
     }
     private fun selectMode(label: Int) {
         tapKey(app.getString(R.string.natiq_layout_menu))
@@ -294,15 +384,15 @@ class NatiqClipboardImeTest {
         return checkNotNull(ClipboardDao.getInstance(app))
     }
 
-    private fun openHost(imageCase: Boolean = false, marksCase: Boolean = false): String {
+    private fun openHost(imageCase: Boolean = false, marksCase: Boolean = false, gestureCase: Boolean = false): String {
         val host = instrumentation.context.packageName
         check(host != app.packageName)
-        val prefix = if (marksCase) ARABIC_PREFIX else PREFIX
+        val prefix = if (gestureCase) GESTURE_PREFIX else if (marksCase) ARABIC_PREFIX else PREFIX
         val target = host + "/" + NatiqClipboardTestEditor::class.java.name
         // API 31's am parser does not implement a named --activity-new-task switch.
         val flags = (Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).toString(16)
         val command = automation.executeShellCommand(
-            "am start -W -f 0x$flags -n $target --ez $IMAGE_MODE $imageCase --ez $MARKS_MODE $marksCase"
+            "am start -W -f 0x$flags -n $target --ez $IMAGE_MODE $imageCase --ez $MARKS_MODE $marksCase --ez $GESTURE_MODE $gestureCase"
         )
         val launch = ParcelFileDescriptor.AutoCloseInputStream(command).bufferedReader().use { it.readText() }
         assertTrue("Fixture launch failed: $launch", launch.lineSequence().any {
