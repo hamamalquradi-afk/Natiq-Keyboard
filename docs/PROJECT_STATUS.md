@@ -286,6 +286,11 @@
 - The image test now uses the same single native EditText as the passing text fixture, without wrapping its input connection. The editor exposes the synthetic receipt checksum separately from its text. The disposable test host process is reset between cases and crash evidence is captured on failure. Direct changes to the test harness and manifest now trigger the emulator workflow. The test still requires the exact PNG SHA-256, untouched editor text, actual keyboard tile tap and return to the keyboard. No production permission or provider behavior changed.
 - Pending: verify native image receipt on Android 12, then cover remaining real IME navigation and supported host behaviors. Physical-device acceptance and compliant translation remain unresolved. No release APK or F2 acceptance.
 
+## F2 scheduled continuation — load the separate test editor without Kotlin
+
+- Incoming [Android CI 48797894303](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48797894303), job 150027799991 / artifact 16528503090, installed and selected NATIQ on Android 12 x86_64. Five clipboard and two writing platform cases passed. The text UI case could not see the keyboard; the crash buffer identified the image editor exiting at its first input connection because its independently launched test APK does not contain Kotlin Intrinsics. No image insertion result was reached. [JVM 48797894329](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48797894329) artifact 16527789409: 196 tests passed, no failures, errors or skips.
+- Replaced only the separate test-host Activity with framework-only Java; no runtime or production dependency added. It still opens a native EditText, advertises PNG, reads the temporarily granted URI and checks the byte digest, unchanged editor text and keyboard return. The harness no longer resets the test app process unnecessarily and makes the emulator show the software keyboard even when it enumerates a hardware keyboard. If the emulator does not show the keyboard on focus, the test touches the native editor and preserves the expected synthetic caret before exercising the toolbar. Next: review the new emulator result; physical device and translation remain unresolved. No phase or APK release accepted.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

@@ -26,13 +26,16 @@ adb shell ime set "$ime" | tee -a "$dir/ime-selection.txt"
 selected="$(adb shell settings get secure default_input_method | tr -d '\r')"
 [[ "$selected" == "$ime" ]]
 printf 'selected=%s\n' "$selected" | tee -a "$dir/ime-selection.txt"
+# The disposable emulator may enumerate a hardware keyboard; test the visible soft IME.
+adb shell settings put secure show_ime_with_hard_keyboard 1
+show_ime="$(adb shell settings get secure show_ime_with_hard_keyboard | tr -d '\r')"
+[[ "$show_ime" == 1 ]]
+printf 'show_ime_with_hard_keyboard=%s\n' "$show_ime" | tee -a "$dir/ime-selection.txt"
+
 # Each fixture gets a fresh instrumentation runner and reports independently.
 # Render both results before evaluating success so neither failure hides the other.
 ime_failed=0
 for name in clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet protectedImageTileGrantsTheNativeReceiverTheOriginalPng; do
-    # The external fixture runs in the test APK's own process, not the IME process.
-    # Stop only that disposable host so a previous task/window cannot be reused.
-    adb shell am force-stop "${component%%/*}"
     output="$dir/ime-$name.txt"
     if ! adb shell am instrument -w -r -e class "helium314.keyboard.latin.NatiqClipboardImeTest#$name" "$component" | tr -d '\r' | tee "$output"; then
         ime_failed=1

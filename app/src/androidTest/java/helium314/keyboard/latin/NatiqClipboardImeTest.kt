@@ -2,100 +2,34 @@
 package helium314.keyboard.latin
 
 import android.accessibilityservice.AccessibilityServiceInfo
-import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
-import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
-import android.text.InputType
-import android.util.Log
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputConnection
-import android.view.inputmethod.InputMethodManager
-import android.view.ContentInfo
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.EditText
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.addPinnedKey
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.latin.NatiqClipboardTestEditor.EDITOR
+import helium314.keyboard.latin.NatiqClipboardTestEditor.IMAGE_MODE
+import helium314.keyboard.latin.NatiqClipboardTestEditor.PREFIX
+import helium314.keyboard.latin.NatiqClipboardTestEditor.SUFFIX
+import helium314.keyboard.latin.NatiqClipboardTestEditor.WAITING
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 
-private const val EDITOR = "NATIQ disposable test editor"
-private const val PREFIX = "Keep this prefix "
 private const val CLIP = "NATIQ clipboard sample — مرحبًا"
-private const val SUFFIX = " keep this suffix"
-private const val TRACE = "NatiqImeFixture"
-private const val IMAGE_MODE = "natiq_fixture_image"
 
-private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256")
-    .digest(bytes).joinToString("") { "%02x".format(it) }
-
-class NatiqClipboardTestEditor : Activity() {
-    private lateinit var editor: EditText
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val imageCase = intent.getBooleanExtra(IMAGE_MODE, false)
-        editor = if (imageCase) object : EditText(this) {
-            override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
-                return super.onCreateInputConnection(outAttrs).also {
-                    Log.i(TRACE, "native editor advertises: " + outAttrs.contentMimeTypes.orEmpty().joinToString())
-                }
-            }
-        } else EditText(this)
-        editor.apply {
-            contentDescription = EDITOR
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            setText(PREFIX + SUFFIX)
-            setSelection(PREFIX.length)
-        }
-        if (imageCase) {
-            // Use exactly the same root editor and focus path as the text fixture.
-            editor.stateDescription = "Waiting for synthetic image"
-            editor.setOnReceiveContentListener(arrayOf("image/png")) { _, payload ->
-                val clip = payload.clip
-                val uri = if (clip.itemCount == 1) clip.getItemAt(0).uri else null
-                Log.i(TRACE, "native receiver called: source=" + payload.source + ", hasUri=" + (uri != null))
-                if (payload.source != ContentInfo.SOURCE_INPUT_METHOD || uri == null) {
-                    payload
-                } else {
-                    val bytes = try {
-                        contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    } catch (e: Exception) {
-                        Log.w(TRACE, "native receiver read failed: " + e.javaClass.simpleName)
-                        null
-                    }
-                    editor.stateDescription = if (bytes != null) sha256(bytes) else "No provider data"
-                    Log.i(TRACE, "native receiver byte count=" + (bytes?.size ?: 0))
-                    null
-                }
-            }
-        }
-        setContentView(editor)
-        Log.i(TRACE, "fixture editor attached; image=$imageCase")
-        editor.requestFocus()
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && ::editor.isInitialized) {
-            editor.post {
-                if (editor.hasWindowFocus())
-                    getSystemService(InputMethodManager::class.java).showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
-            }
-        }
-    }
-
-}
+private fun sha256(bytes: ByteArray) = NatiqClipboardTestEditor.toHex(
+    MessageDigest.getInstance("SHA-256").digest(bytes))
 
 class NatiqClipboardImeTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -176,9 +110,14 @@ class NatiqClipboardImeTest {
         val command = automation.executeShellCommand("am start -W -f 0x10008000 -n $target --ez $IMAGE_MODE $imageCase")
         val launch = ParcelFileDescriptor.AutoCloseInputStream(command).bufferedReader().use { it.readText() }
         assertTrue("Fixture launch failed: $launch", launch.lineSequence().any { it.trim() == "Status: ok" })
-        waitFor("host editor") {
+        val editorBounds = waitFor("host editor") {
             it.packageName == host && it.contentDescription == EDITOR &&
-                (!imageCase || it.stateDescription == "Waiting for synthetic image")
+                (!imageCase || it.stateDescription == WAITING)
+        }
+        // Touch the real editor when the emulator has not opened the keyboard automatically.
+        // The fixture resets its synthetic caret after that touch.
+        if (!automation.windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }) {
+            tap(editorBounds)
         }
         return host
     }

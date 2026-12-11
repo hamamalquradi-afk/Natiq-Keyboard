@@ -8,6 +8,7 @@ on:
       - 'app/src/androidTest/**/NatiqClipboardPlatformTest.kt'
       - 'app/src/androidTest/**/NatiqWritingPlatformTest.kt'
       - 'app/src/androidTest/**/NatiqClipboardImeTest.kt'
+      - 'app/src/androidTest/**/NatiqClipboardTestEditor.java'
       - 'app/src/androidTest/AndroidManifest.xml'
       - 'app/src/main/java/helium314/keyboard/latin/database/Clipboard*'
       - 'app/src/main/java/helium314/keyboard/latin/ClipboardHistoryEntry.kt'
