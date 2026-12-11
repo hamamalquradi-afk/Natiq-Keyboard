@@ -252,19 +252,41 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onMoveDeletePointer(steps: Int) {
+        if (steps == 0) return
         inputLogic.finishInput()
         val end = connection.expectedSelectionEnd
-        val actualSteps = actualSteps(steps)
-        val start = connection.expectedSelectionStart + actualSteps
-        if (start > end) return
+        val from = connection.expectedSelectionStart
+        if (from < 0 || end < from) return
+        val bounded = steps.coerceIn(-64, 64)
+        val delta = if (bounded > 0) {
+            val selection = connection.getSelectedText(0) ?: return
+            moveStepsToCharCount(selection, bounded)
+        } else {
+            val limit = swipeContextSize(bounded)
+            val text = connection.getTextBeforeCursor(limit, 0) ?: return
+            swipeEditorDelta(text, bounded, limit) ?: return
+        }
+        val start = from + delta
+        if (start !in 0..end || start == from) return
         gestureMoveBackHaptics()
         connection.setSelection(start, end)
     }
 
-    private fun actualSteps(steps: Int): Int {
-        val text = if (steps > 0) connection.getSelectedText(0) ?: return steps
-        else connection.getTextBeforeCursor(-steps * 4, 0) ?: return steps
-        return moveStepsToCharCount(text, steps)
+    // Four UTF-16 units split common family/flag emoji and long combinations of marks.
+    // Bound both editor reads and break-iterator work even on an unusually large move.
+    private fun swipeContextSize(steps: Int) = maxOf(128, abs(steps) * 8)
+
+    private fun swipeEditorDelta(text: CharSequence, steps: Int, limit: Int): Int? {
+        val delta = moveStepsToCharCount(text, steps)
+        if (text.isNotEmpty() && abs(delta) == text.length) {
+            val hasStart = steps < 0 && text.length == connection.expectedSelectionStart
+            // A filled buffer's far edge may be inside a cluster. Don't move
+            // or delete there unless the start of the editor is known.
+            if (text.length >= limit && !hasStart) return null
+            if (steps < 0 && text.first().isLowSurrogate()) return null
+            if (steps > 0 && text.last().isHighSurrogate()) return null
+        }
+        return delta
     }
 
     override fun onUpWithDeletePointerActive() {
@@ -329,11 +351,13 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         if (rawSteps == 0) return false
         // for RTL languages we want to invert pointer movement
         val rtl = RichInputMethodManager.getInstance().currentSubtype.isRtlSubtype
-        val steps = if (rtl) -rawSteps else rawSteps
+        val bounded = rawSteps.coerceIn(-64, 64)
+        val steps = if (rtl) -bounded else bounded
+        val limit = swipeContextSize(steps)
         val moveSteps: Int
         if (steps < 0) {
-            val text = connection.getTextBeforeCursor(-steps * 4, 0) ?: return false
-            moveSteps = moveStepsToCharCount(text, steps)
+            val text = connection.getTextBeforeCursor(limit, 0) ?: return false
+            moveSteps = swipeEditorDelta(text, steps, limit) ?: return false
             if (moveSteps == 0) {
                 // some apps don't return any text via input connection, and the cursor can't be moved
                 // we fall back to virtually pressing the left/right key one or more times instead
@@ -348,8 +372,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             }
             gestureMoveBackHaptics()
         } else {
-            val text = connection.getTextAfterCursor(steps * 4, 0) ?: return false
-            moveSteps = moveStepsToCharCount(text, steps)
+            val text = connection.getTextAfterCursor(limit, 0) ?: return false
+            moveSteps = swipeEditorDelta(text, steps, limit) ?: return false
             if (moveSteps == 0) {
                 // some apps don't return any text via input connection, and the cursor can't be moved
                 // we fall back to virtually pressing the left/right key one or more times instead

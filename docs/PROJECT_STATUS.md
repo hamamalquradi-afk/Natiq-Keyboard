@@ -234,6 +234,13 @@
 - Exact local focused JVM XML: 193 passed, zero failures, errors or skips. The two new regression cases observe real dispatch into a test input connection: Ctrl, Alt and Shift rearm on their first tap after editor exit, expire after one arrow event, and do not leak into the next input after hiding the keyboard. Actual behavior in physical third-party apps and touch layouts remains unverified.
 - Next: verify integration CI, then validate the independent keyboard pages and remaining writing gestures without changing the accepted scope. Online translation remains blocked on a compliant provider. No standalone APK or phase acceptance.
 
+## F2 scheduled continuation — Unicode-safe swipe editing
+
+- Incoming [shortcut modifier CI 48754711115](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48754711115) succeeded; artifact 16505397045 contains 193 passes, zero failures, errors or skips.
+- UI-039/UI-040: a single horizontal swipe previously requested only four UTF-16 units of surrounding text, which can split a family emoji or a vowelized Arabic letter. Spacebar cursor swipes and delete-key selection now request bounded wider context and move by the existing grapheme iterator. Select/delete does not substitute raw offsets if an editor withholds the text. At a full window's uncertain outer boundary or an incomplete surrogate edge, do not select or move to that boundary. Preserve the existing direction mapping and selection-on-release behavior.
+- Exact local focused JVM XML: 195 passed, zero failures, errors or skips. Added editor fixtures for two-way cursor movement over a family emoji and Arabic combining marks, and selecting, retracting, and deleting an entire family emoji without changing the unrelated prefix or suffix. These are not physical touchscreen or third-party editor tests.
+- Next: verify integration CI and extend target-editor/device validation of writing tools and layouts. Translation remains blocked on an independently verified compliant provider. No standalone APK or phase acceptance.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

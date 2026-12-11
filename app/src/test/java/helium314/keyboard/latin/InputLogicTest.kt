@@ -1166,6 +1166,39 @@ class InputLogicTest {
         assertEquals(5, cursor)
     }
 
+    @Test fun natiqSwipeCursorMovesAcrossWholeEmojiAndArabicCombiningMarks() {
+        val family = "👨‍👩‍👧‍👦"
+        val vowelized = "ب" + "\u0651\u064E\u0652\u0654\u0670"
+        setText("L" + family + vowelized + "R")
+        setCursorPosition(1)
+        val listener = latinIME.mKeyboardActionListener
+        assertTrue(listener.onHorizontalSpaceSwipe(1))
+        assertEquals(1 + family.length, cursor)
+        assertTrue(listener.onHorizontalSpaceSwipe(1))
+        assertEquals(1 + family.length + vowelized.length, cursor)
+        assertTrue(listener.onHorizontalSpaceSwipe(-1))
+        assertEquals(1 + family.length, cursor)
+        assertTrue(listener.onHorizontalSpaceSwipe(-1))
+        assertEquals(1, cursor)
+        assertEquals("L" + family + vowelized + "R", text)
+    }
+
+    @Test fun natiqSwipeDeleteSelectsAndDeletesWholeEmojiWithoutChangingTheSuffix() {
+        val family = "👨‍👩‍👧‍👦"
+        setText("أ" + family + "suffix")
+        setCursorPosition(1 + family.length)
+        val listener = latinIME.mKeyboardActionListener
+        listener.onMoveDeletePointer(-1)
+        assertEquals(family, selectedText)
+        assertEquals("أ" + family + "suffix", text)
+        listener.onMoveDeletePointer(1)
+        assertEquals("", selectedText)
+        listener.onMoveDeletePointer(-1)
+        listener.onUpWithDeletePointerActive()
+        assertEquals("أ" + "suffix", text)
+        assertEquals(1, cursor)
+    }
+
     // ------- helper functions ---------
 
     // should be called before every test, so the same state is guaranteed
