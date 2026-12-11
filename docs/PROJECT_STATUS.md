@@ -99,6 +99,15 @@
 - Exact local focused XML: **154 passed, 0 failed or skipped**, including fail-closed credential/timing predicates and a simulated screen-off, with the Activity verified non-exported in the Preview manifest. The inherited stackless local `DefaultDispatcher` warning recurred without failing tests; independent CI remains separate.
 - This is access control, not at-rest encryption. It does not revoke contents already pasted or read by another app, and real Android credential behavior still needs device acceptance. No APK assembled; no F1/F2 gate accepted. Next: guarded Android Keystore storage and a verified, non-destructive encrypted migration; preserve compatible backup paths, then remaining writing tools and compliant provider.
 
+## F2 scheduled continuation — at-rest protection for clipboard text
+
+- Incoming [clipboard lock CI 48682455922](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48682455922) succeeded; independent artifact 16472913227 contains 154 passes, zero failures/errors/skips.
+- SEC-001 partial implementation: Preview clipboard text payloads and captions use AES-256-GCM in a BLOB, bound to their row ID, with an [Android Keystore](https://developer.android.com/privacy-and-security/keystore) key on Android 6+. Folder names, filenames and actual media bytes are not covered by this batch. Android system text paste remains distinct.
+- SQLite adds a nullable column without deleting existing rows. Secure initialization and migration run off the IME thread. Old text is converted in one transaction, with no plaintext fallback when a key is missing and no generation of a replacement key over existing ciphertext. Existing ciphertext is verified before changing a mixed legacy database. SQLite `secure_delete` is requested during replacement; this does not prove physical erasure of old storage, journals or previous backups.
+- Raw Preview backup of the clipboard database/media is blocked until an encrypted export is available. An incompatible raw encrypted import is rejected before the live clipboard is cleared; existing readable legacy backups use the normal target write path. Keystore retrieval on a physical Android phone is pending; test keys and SQLite fixtures are synthetic and no APK is assembled.
+- Exact focused local JVM XML: **158 passed, 0 failures, 0 errors, 0 skips**. New fixtures cover migration/long text and reopen, missing or wrong key without overwriting old data, nonce/envelope integrity and row binding, and rejection of a nonportable raw encrypted backup. The successful local run emitted stackless `DefaultDispatcher` worker warnings seen in related test runs; CI is independent.
+- Next: protect clipboard media and labels beyond the text column without breaking Android content insertion. Complete encrypted export/restore, F1 personal dictionary protection, remaining writing tools and provider verification. No SEC-001 or F1/F2 gate marked accepted.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

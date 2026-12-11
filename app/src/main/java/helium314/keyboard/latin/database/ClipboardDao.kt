@@ -7,6 +7,17 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.SystemClock
+import android.os.Build
+import android.os.Looper
+import android.os.Handler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.atomic.AtomicBoolean
+import android.os.UserManager
+import androidx.core.database.sqlite.transaction
 import android.os.ParcelFileDescriptor
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
@@ -27,7 +38,7 @@ import kotlin.collections.joinToString
 
 /** Class providing cached access to the clipboard table */
 // currently we should not need to worry about synchronizing access (though maybe we could addClip in a coroutine, then it might be relevant)
-class ClipboardDao internal constructor(private val db: Database) {
+class ClipboardDao internal constructor(private val db: Database, keyProvider: ClipboardKeyProvider? = null) {
     interface Listener {
         fun onClipInserted(position: Int)
         fun onClipsRemoved(position: Int, count: Int)
@@ -35,16 +46,58 @@ class ClipboardDao internal constructor(private val db: Database) {
         fun onClipMoved(oldPosition: Int, newPosition: Int)
     }
 
-    var listener: Listener? = null
+    @Volatile var listener: Listener? = null
+
+    private val callbacks by lazy { Handler(Looper.getMainLooper()) }
+    private fun notifyUi(event: (Listener) -> Unit) {
+        val current = listener ?: return
+        if (Looper.myLooper() == Looper.getMainLooper()) event(current)
+        else callbacks.post { if (listener === current) current.onClipsReset() }
+    }
 
     // we clean up old clips when a new clip is added, but not too frequently
     private var lastClearOldClips = 0L
 
-    // cache is loaded at start and never dropped
-    private val cache = mutableListOf<ClipboardHistoryEntry>().apply {
+    private val crypto = keyProvider?.let { provider ->
+        val sql = db.writableDatabase
+        val containsCiphertext = sql.rawQuery(
+            "SELECT 1 FROM $TABLE WHERE $COLUMN_CIPHER IS NOT NULL LIMIT 1", null,
+        ).use { it.moveToFirst() }
+        ClipboardTextCrypto(provider.key(allowCreate = !containsCiphertext)).also { prepareEncryptedText(it) }
+    }
+
+    private fun prepareEncryptedText(crypto: ClipboardTextCrypto) {
+        val sql = db.writableDatabase
+        val legacyIds = sql.rawQuery("SELECT $COLUMN_ID FROM $TABLE WHERE $COLUMN_TEXT IS NOT NULL", null).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) }
+        }
+        if (legacyIds.isEmpty()) return
+        sql.rawQuery("PRAGMA secure_delete=ON", null).use { it.moveToFirst() }
+        sql.transaction {
+            rawQuery("SELECT $COLUMN_ID,$COLUMN_CIPHER FROM $TABLE WHERE $COLUMN_CIPHER IS NOT NULL", null).use {
+                while (it.moveToNext()) crypto.open(it.getLong(0), it.getBlob(1))
+            }
+            for (id in legacyIds) {
+                val plain = rawQuery("SELECT $COLUMN_TEXT FROM $TABLE WHERE $COLUMN_ID = ?",
+                    arrayOf(id.toString())).use { cursor ->
+                    check(cursor.moveToFirst())
+                    cursor.getString(0)
+                }
+                val values = ContentValues(2).apply {
+                    put(COLUMN_CIPHER, crypto.seal(id, plain))
+                    putNull(COLUMN_TEXT)
+                }
+                check(update(TABLE, values, "$COLUMN_ID = ?", arrayOf(id.toString())) == 1)
+            }
+        }
+    }
+
+    private val cache = loadCache()
+
+    private fun loadCache() = mutableListOf<ClipboardHistoryEntry>().apply {
         db.readableDatabase.query(
             TABLE,
-            arrayOf(COLUMN_ID, COLUMN_TIMESTAMP, COLUMN_PINNED, COLUMN_TEXT, COLUMN_FILE, COLUMN_MIME_TYPE, COLUMN_FOLDER),
+            arrayOf(COLUMN_ID, COLUMN_TIMESTAMP, COLUMN_PINNED, COLUMN_TEXT, COLUMN_FILE, COLUMN_MIME_TYPE, COLUMN_FOLDER, COLUMN_CIPHER),
             null,
             null,
             null,
@@ -56,7 +109,13 @@ class ClipboardDao internal constructor(private val db: Database) {
                     it.getLong(0),
                     it.getLong(1),
                     it.getInt(2) != 0,
-                    it.getStringOrNull(3),
+                    if (it.isNull(7)) {
+                        it.getStringOrNull(3).also { text ->
+                            check(crypto == null || text == null) { "Unmigrated clipboard text" }
+                        }
+                    } else {
+                        checkNotNull(crypto) { "Protected clipboard is unavailable" }.open(it.getLong(0), it.getBlob(7))
+                    },
                     it.getStringOrNull(4),
                     it.getStringOrNull(5)?.split('§')?.filter { it.isNotEmpty() },
                     if (it.isNull(6)) null else it.getLong(6),
@@ -97,10 +156,18 @@ class ClipboardDao internal constructor(private val db: Database) {
             tempFile.delete()
             return@synchronized
         }
-        tempFile.renameTo(file)
+        if (!tempFile.renameTo(file)) {
+            tempFile.delete()
+            return@synchronized
+        }
         // we could try getting a thumbnail using context.contentResolver.loadThumbnail(uri, Size(a, b), null)
         // but currently we don't cache them anyway, so no use for that
-        insertNewEntry(timestamp, pinned, description.label?.toString(), file.name, description.getMimeTypes(), context)
+        try {
+            insertNewEntry(timestamp, pinned, description.label?.toString(), file.name, description.getMimeTypes(), context)
+        } catch (_: Exception) {
+            file.delete()
+            Log.w(TAG, "Clipboard capture unavailable")
+        }
     }
 
     // keep pinned and the first non-pinned, others can be deleted
@@ -131,26 +198,33 @@ class ClipboardDao internal constructor(private val db: Database) {
         val cv = ContentValues(6)
         cv.put(COLUMN_TIMESTAMP, timestamp)
         cv.put(COLUMN_PINNED, pinned)
-        cv.put(COLUMN_TEXT, text)
+        if (crypto == null) cv.put(COLUMN_TEXT, text)
         cv.put(COLUMN_FILE, filename)
         // § should be a safe separator, not allowed in mime types: https://datatracker.ietf.org/doc/html/rfc6838#section-4.2
         cv.put(COLUMN_MIME_TYPE, mimeTypes?.joinToString("§"))
         cv.put(COLUMN_FOLDER, folderId)
-        val rowId = db.writableDatabase.insert(TABLE, null, cv)
+        val rowId = if (crypto != null && text != null) {
+            db.writableDatabase.transaction {
+                val id = insertOrThrow(TABLE, null, cv)
+                val cipherValue = ContentValues(1).apply { put(COLUMN_CIPHER, crypto.seal(id, text)) }
+                check(update(TABLE, cipherValue, "$COLUMN_ID = ?", arrayOf(id.toString())) == 1)
+                id
+            }
+        } else db.writableDatabase.insertOrThrow(TABLE, null, cv)
 
         val entry = ClipboardHistoryEntry(rowId, timestamp, pinned, text, filename, mimeTypes, folderId)
         if (filename != null && context != null)
             deleteIfSizeExceeded(context.prefs())
         cache.add(entry)
         cache.sort()
-        listener?.onClipInserted(cache.indexOf(entry))
+        notifyUi { it.onClipInserted(cache.indexOf(entry)) }
     }
 
     private fun updateTimestampAt(index: Int, timestamp: Long) {
         val entry = cache[index]
         entry.timeStamp = timestamp
         cache.sort()
-        listener?.onClipMoved(index, cache.indexOf(entry))
+        notifyUi { it.onClipMoved(index, cache.indexOf(entry)) }
         val cv = ContentValues(1)
         cv.put(COLUMN_TIMESTAMP, timestamp)
         db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = ${entry.id}", null)
@@ -162,7 +236,11 @@ class ClipboardDao internal constructor(private val db: Database) {
 
     fun get(id: Long) = cache.first { it.id == id }
 
-    fun getAll(): List<ClipboardHistoryEntry> = cache
+    fun findAt(index: Int) = synchronized(this) { cache.getOrNull(index) }
+
+    fun findById(id: Long) = synchronized(this) { cache.firstOrNull { it.id == id } }
+
+    fun getAll(): List<ClipboardHistoryEntry> = synchronized(this) { cache.toList() }
 
     // Never expose the backing collection to search/filter work.
     internal fun textHistorySnapshot(): List<ClipboardTextRow> = synchronized(this) {
@@ -211,27 +289,39 @@ class ClipboardDao internal constructor(private val db: Database) {
         if (!textChanged && destination == row.folderId) return@synchronized ClipboardTextEdit.SAVED
         if (textChanged && cache.any { it !== entry && it.filename == null && it.text == newText })
             return@synchronized ClipboardTextEdit.DUPLICATE
-        val values = ContentValues(2).apply {
-            put(COLUMN_TEXT, newText)
-            put(COLUMN_FOLDER, destination)
-        }
         val changed = try {
+            val values = ContentValues(3).apply {
+                if (crypto == null) put(COLUMN_TEXT, newText)
+                else if (textChanged) {
+                    put(COLUMN_CIPHER, crypto.seal(entry.id, newText))
+                    putNull(COLUMN_TEXT)
+                }
+                put(COLUMN_FOLDER, destination)
+            }
             val sql = db.writableDatabase
             if (destination != null && !sql.query(FOLDER_TABLE, arrayOf(COLUMN_ID), "$COLUMN_ID = ?",
                     arrayOf(destination.toString()), null, null, null).use { it.moveToFirst() })
                 return@synchronized ClipboardTextEdit.STALE
-            sql.update(TABLE, values, "$COLUMN_ID = ? AND $COLUMN_TEXT = ?", arrayOf(entry.id.toString(), row.text))
-        } catch (_: android.database.sqlite.SQLiteException) {
+            if (crypto == null)
+                sql.update(TABLE, values, "$COLUMN_ID = ? AND $COLUMN_TEXT = ?", arrayOf(entry.id.toString(), row.text))
+            else sql.update(TABLE, values, "$COLUMN_ID = ? AND $COLUMN_CIPHER IS NOT NULL", arrayOf(entry.id.toString()))
+        } catch (_: Exception) {
             return@synchronized ClipboardTextEdit.UNAVAILABLE
         }
         if (changed != 1) return@synchronized ClipboardTextEdit.STALE
         entry.text = newText
         entry.folderId = destination
-        listener?.onClipsReset()
+        notifyUi { it.onClipsReset() }
         ClipboardTextEdit.SAVED
     }
 
     fun count() = cache.size
+
+    internal fun reloadAfterRestore() = synchronized(this) {
+        cache.clear()
+        cache.addAll(loadCache())
+        notifyUi { it.onClipsReset() }
+    }
 
     fun sort() = cache.sort()
 
@@ -243,7 +333,7 @@ class ClipboardDao internal constructor(private val db: Database) {
             val oldPos = cache.indexOf(entry)
             cache.sort()
             val newPos = cache.indexOf(entry)
-            listener?.onClipMoved(oldPos, newPos)
+            notifyUi { it.onClipMoved(oldPos, newPos) }
         } else {
             cache.sort()
         }
@@ -257,7 +347,7 @@ class ClipboardDao internal constructor(private val db: Database) {
         val index = cache.indexOfFirst { it === entry && !it.isPinned }
         if (index < 0) return@synchronized false
         delete(listOf(cache[index]))
-        listener?.onClipsRemoved(index, 1)
+        notifyUi { it.onClipsRemoved(index, 1) }
         true
     }
 
@@ -287,7 +377,7 @@ class ClipboardDao internal constructor(private val db: Database) {
         val unpinned = cache.filterNot { it.isPinned }
         if (unpinned.isEmpty()) return@synchronized
         delete(unpinned)
-        listener?.onClipsReset()
+        notifyUi { it.onClipsReset() }
     }
 
     fun clear() = synchronized(this) {
@@ -295,7 +385,7 @@ class ClipboardDao internal constructor(private val db: Database) {
         if (previousCount == 0) return@synchronized
         db.writableDatabase.delete(TABLE, null, null)
         cache.clear()
-        listener?.onClipsRemoved(0, previousCount)
+        notifyUi { it.onClipsRemoved(0, previousCount) }
     }
 
     fun cleanupFiles(prefs: SharedPreferences) {
@@ -329,6 +419,7 @@ class ClipboardDao internal constructor(private val db: Database) {
         private const val TABLE = "CLIPBOARD"
         private const val FOLDER_TABLE = "CLIPBOARD_FOLDER"
         private const val COLUMN_FOLDER = "FOLDER_ID"
+        private const val COLUMN_CIPHER = "TEXT_CIPHER"
         // it's possible timestamp is not unique, so we use a separate ID
         // ID is generated and returned on insert, see https://sqlite.org/rowidtable.html
         private const val COLUMN_ID = "ID"
@@ -355,24 +446,51 @@ class ClipboardDao internal constructor(private val db: Database) {
                 NAME_KEY TEXT NOT NULL UNIQUE
             )
         """
+        const val ADD_CIPHER_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_CIPHER BLOB"
         const val ADD_FOLDER_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_FOLDER INTEGER REFERENCES $FOLDER_TABLE($COLUMN_ID)"
 
 
-        private var instance: ClipboardDao? = null
+        @Volatile private var instance: ClipboardDao? = null
+        @Volatile private var retryNotBefore = 0L
+        private val initializing = AtomicBoolean(false)
+        private val initialized = MutableStateFlow<ClipboardDao?>(null)
+        val availability = initialized.asStateFlow()
         lateinit var clipFilesDir: File
             private set
 
         /** Returns the instance or creates a new one. Returns null if instance can't be created (e.g. no access to db due to device being locked) */
         fun getInstance(context: Context): ClipboardDao? {
-            if (instance == null)
-                try {
-                    instance = ClipboardDao(Database.getInstance(context))
-                    clipFilesDir = File(context.filesDir, "clipboard")
-                    clipFilesDir.mkdirs()
-                    instance?.cleanupFiles(context.prefs())
-                } catch (e: Throwable) {
-                    Log.e(TAG, "can't create ClipboardDao", e)
+            instance?.let { return it }
+            if (BuildConfig.BUILD_TYPE == "preview" && Build.VERSION.SDK_INT >= 24 &&
+                context.getSystemService(UserManager::class.java)?.isUserUnlocked != true) return null
+            if (SystemClock.elapsedRealtime() < retryNotBefore) return null
+            val app = context.applicationContext
+            if (BuildConfig.BUILD_TYPE == "preview" && Looper.myLooper() == Looper.getMainLooper()) {
+                if (initializing.compareAndSet(false, true)) {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        try { loadInstance(app) } finally { initializing.set(false) }
+                    }
                 }
+                return instance
+            }
+            return loadInstance(app)
+        }
+
+        @Synchronized private fun loadInstance(context: Context): ClipboardDao? {
+            instance?.let { return it }
+            if (SystemClock.elapsedRealtime() < retryNotBefore) return null
+            try {
+                val keyProvider = if (BuildConfig.BUILD_TYPE == "preview") AndroidClipboardKeyProvider else null
+                val created = ClipboardDao(Database.getInstance(context), keyProvider)
+                clipFilesDir = File(context.filesDir, "clipboard")
+                clipFilesDir.mkdirs()
+                created.cleanupFiles(context.prefs())
+                instance = created
+                initialized.value = created
+            } catch (_: Exception) {
+                retryNotBefore = SystemClock.elapsedRealtime() + 10_000
+                Log.w(TAG, "Clipboard history unavailable")
+            }
             return instance
         }
 

@@ -49,7 +49,7 @@
     <string name="natiq_clipboard_lock_unlock">فتح قفل الحافظة</string>
     <string name="natiq_clipboard_lock_prompt">أكّد رمز قفل الشاشة أو النمط أو كلمة المرور.</string>
     <string name="natiq_clipboard_lock_unavailable">أعدّ قفل شاشة في إعدادات أندرويد أولًا.</string>
-    <string name="natiq_clipboard_lock_backup_blocked">يلزم تشفير النسخة الاحتياطية عندما يكون قفل الحافظة مفعّلًا.</string>
+    <string name="natiq_clipboard_lock_backup_blocked">تصدير الحافظة بصيغة غير مشفّرة غير متاح. يلزم تصدير مشفّر.</string>
     <string name="natiq_clipboard_lock_on">مفعّل</string>
     <string name="natiq_clipboard_lock_off">متوقّف</string>
 </resources>

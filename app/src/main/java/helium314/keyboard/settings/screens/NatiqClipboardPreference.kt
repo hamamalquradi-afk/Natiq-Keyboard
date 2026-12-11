@@ -82,7 +82,9 @@ internal fun NatiqClipboardPreference(setting: Setting) {
             )
             return
         }
-        val dao = remember { ClipboardDao.getInstance(context.applicationContext) }
+        val ready by ClipboardDao.availability.collectAsState()
+        val first = remember { ClipboardDao.getInstance(context.applicationContext) }
+        val dao = ready ?: first
         if (dao == null) {
             AlertDialog(
                 onDismissRequest = { open = false },

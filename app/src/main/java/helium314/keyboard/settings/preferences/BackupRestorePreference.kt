@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.preferences
 
+import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Looper
@@ -18,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import helium314.keyboard.dictionarypack.DictionaryPackConstants
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.emoji.SupportedEmojis
+import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.NatiqClipboardLock
 import helium314.keyboard.latin.common.FileUtils
@@ -73,7 +75,12 @@ fun BackupRestorePreference(setting: Setting) {
                     .setAction(Intent.ACTION_OPEN_DOCUMENT)
                 restoreLauncher.launch(intent)
             },
-            onConfirmed = {
+            onConfirmed = confirm@{
+                if (NatiqClipboardLock.enabled(ctx) || rawPreviewClipboardBackupBlocked(ctx)) {
+                    showDialog = false
+                    error = "b" + ctx.getString(R.string.natiq_clipboard_lock_backup_blocked)
+                    return@confirm
+                }
                 val currentDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Calendar.getInstance().time)
                 val intent = IntentUtils.getResolvableTypeIntent(ctx, "application/zip")
                     .setAction(Intent.ACTION_CREATE_DOCUMENT)
@@ -95,11 +102,16 @@ fun BackupRestorePreference(setting: Setting) {
     }
 }
 
+private fun rawPreviewClipboardBackupBlocked(context: Context): Boolean =
+    BuildConfig.BUILD_TYPE == "preview" &&
+        (context.getDatabasePath(Database.NAME).exists() ||
+            File(context.filesDir, "clipboard").exists())
+
 @Composable
 private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLauncher<Intent, ActivityResult> {
     val ctx = LocalContext.current
     return filePicker { uri ->
-        if (NatiqClipboardLock.enabled(ctx)) {
+        if (NatiqClipboardLock.enabled(ctx) || rawPreviewClipboardBackupBlocked(ctx)) {
             onError("b" + ctx.getString(R.string.natiq_clipboard_lock_backup_blocked))
             return@filePicker
         }

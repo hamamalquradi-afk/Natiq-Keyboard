@@ -7,7 +7,6 @@ import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.database.getStringOrNull
 import androidx.core.database.sqlite.transaction
 import helium314.keyboard.latin.utils.GestureDataDao
-import helium314.keyboard.latin.utils.Log
 import java.io.File
 
 class Database internal constructor(context: Context, name: String = NAME) : SQLiteOpenHelper(context, name, null, VERSION) {
@@ -24,6 +23,7 @@ class Database internal constructor(context: Context, name: String = NAME) : SQL
             db.execSQL(ClipboardDao.ADD_FILE_COLUMN)
             db.execSQL(ClipboardDao.ADD_MIME_TYPE_COLUMN)
         }
+        if (oldVersion < 5) db.execSQL(ClipboardDao.ADD_CIPHER_COLUMN)
         if (oldVersion < 4) {
             db.execSQL(ClipboardDao.CREATE_FOLDERS)
             db.execSQL(ClipboardDao.ADD_FOLDER_COLUMN)
@@ -31,11 +31,10 @@ class Database internal constructor(context: Context, name: String = NAME) : SQL
     }
 
     companion object {
-        private val TAG = Database::class.java.simpleName
-        private const val VERSION = 4
+        private const val VERSION = 5
         const val NAME = "heliboard.db"
         private var instance: Database? = null
-        fun getInstance(context: Context): Database {
+        @Synchronized fun getInstance(context: Context): Database {
             if (instance == null)
                 instance = Database(context)
             return instance!!
@@ -43,17 +42,23 @@ class Database internal constructor(context: Context, name: String = NAME) : SQL
 
         // needs to be in sync with db version
         fun copyFromDb(file: File, context: Context) {
-            if (!file.exists())
-                return
-            val otherDb = Database(context, file.name) // this upgrades the DB if necessary
-            val clipDao = ClipboardDao.getInstance(context) // insert to dao because of cache
+            if (!file.exists()) return
+            val dao = checkNotNull(ClipboardDao.getInstance(context)) { "Clipboard history is unavailable" }
+            copyFromDb(file, context, dao)
+        }
+
+        internal fun copyFromDb(file: File, context: Context, clipDao: ClipboardDao) {
+            if (!file.exists()) return
+            val otherDb = Database(context, file.name) // opens a private temporary copy
             val db = getInstance(context)
 
             try {
-                db.writableDatabase.transaction {
-                    if (clipDao == null) {
-                        Log.e(TAG, "can't transfer clipboard data because ClipboardDao is null")
-                    } else {
+                val containsCiphertext = otherDb.readableDatabase.rawQuery(
+                    "SELECT 1 FROM CLIPBOARD WHERE TEXT_CIPHER IS NOT NULL LIMIT 1", null,
+                ).use { it.moveToFirst() }
+                check(!containsCiphertext) { "Device-encrypted clipboard data cannot be imported from raw database backups" }
+                try {
+                    db.writableDatabase.transaction {
                         val folderMap = otherDb.readableDatabase.rawQuery(
                             "SELECT ID, NAME FROM CLIPBOARD_FOLDER", null,
                         ).use { cursor ->
@@ -79,15 +84,18 @@ class Database internal constructor(context: Context, name: String = NAME) : SQL
                                     )
                                 }
                             }
-                    }
-                    db.writableDatabase.execSQL("DELETE FROM GESTURE_DATA")
-                    otherDb.readableDatabase.rawQuery("SELECT TIMESTAMP, WORD, EXPORTED, SOURCE_ACTIVE, DATA FROM GESTURE_DATA", null)
-                        .use { c ->
-                            while (c.moveToNext()) {
-                                execSQL("INSERT INTO GESTURE_DATA (TIMESTAMP, WORD, EXPORTED, SOURCE_ACTIVE, DATA) " +
-                                    "VALUES (${c.getLong(0)},?,${c.getInt(2)},${c.getInt(3)},?)", arrayOf(c.getString(1), c.getString(4)))
+                        db.writableDatabase.execSQL("DELETE FROM GESTURE_DATA")
+                        otherDb.readableDatabase.rawQuery("SELECT TIMESTAMP, WORD, EXPORTED, SOURCE_ACTIVE, DATA FROM GESTURE_DATA", null)
+                            .use { c ->
+                                while (c.moveToNext()) {
+                                    execSQL("INSERT INTO GESTURE_DATA (TIMESTAMP, WORD, EXPORTED, SOURCE_ACTIVE, DATA) " +
+                                        "VALUES (${c.getLong(0)},?,${c.getInt(2)},${c.getInt(3)},?)", arrayOf(c.getString(1), c.getString(4)))
+                                }
                             }
-                        }
+                    }
+                } finally {
+                    // The cache must follow the committed database, including after rollback.
+                    clipDao.reloadAfterRestore()
                 }
             } finally {
                 otherDb.close()

@@ -49,7 +49,8 @@ class ClipboardHistoryManager(
 
     private lateinit var clipboardManager: ClipboardManager
     private var clipboardSuggestionView: View? = null
-    private var clipboardDao: ClipboardDao? = null
+    private val clipboardDao: ClipboardDao? get() = ClipboardDao.getInstance(latinIME)
+    private var historyListener: ClipboardDao.Listener? = null
     private var tempPrimaryClip = false
     private val accessScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -58,7 +59,15 @@ class ClipboardHistoryManager(
     fun onCreate() {
         clipboardManager = latinIME.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboardManager.addPrimaryClipChangedListener(this)
-        clipboardDao = ClipboardDao.getInstance(latinIME)
+        ClipboardDao.getInstance(latinIME)
+        if (BuildConfig.BUILD_TYPE == "preview") accessScope.launch {
+            ClipboardDao.availability.collect { ready ->
+                if (ready != null) {
+                    ready.listener = historyListener
+                    historyListener?.onClipsReset()
+                }
+            }
+        }
         if (BuildConfig.BUILD_TYPE == "preview") accessScope.launch {
             NatiqClipboardLock.changes.collect {
                 if (locked()) {
@@ -105,7 +114,11 @@ class ClipboardHistoryManager(
         if (description.hasMimeType("text/*")) {
             val content = clipItem.coerceToText(latinIME)
             if (TextUtils.isEmpty(content)) return
-            clipboardDao?.addClip(timeStamp, false, content.toString())
+            try {
+                clipboardDao?.addClip(timeStamp, false, content.toString())
+            } catch (_: Exception) {
+                Log.w(TAG, "Clipboard capture unavailable")
+            }
         } else if (maySaveFromUri(clipItem.uri, latinIME)) {
             clipboardDao?.addClipUri(timeStamp, false, clipItem.uri, description, latinIME)
         }
@@ -188,11 +201,12 @@ class ClipboardHistoryManager(
 
     fun getHistorySize() = if (locked()) 0 else clipboardDao?.count() ?: 0
 
-    fun getHistoryEntry(position: Int) = if (locked()) null else clipboardDao?.getAll()?.getOrNull(position)
+    fun getHistoryEntry(position: Int) = if (locked()) null else clipboardDao?.findAt(position)
 
-    fun getHistoryEntryContent(id: Long) = if (locked()) null else clipboardDao?.getAll()?.firstOrNull { it.id == id }
+    fun getHistoryEntryContent(id: Long) = if (locked()) null else clipboardDao?.findById(id)
 
     fun setHistoryChangeListener(listener: ClipboardDao.Listener?) {
+        historyListener = listener
         clipboardDao?.listener = listener
     }
 

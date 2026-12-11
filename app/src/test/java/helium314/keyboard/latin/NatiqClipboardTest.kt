@@ -14,6 +14,8 @@ import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.database.ClipboardTextEdit
+import helium314.keyboard.latin.database.ClipboardTextCrypto
+import helium314.keyboard.latin.database.ClipboardKeyProvider
 import helium314.keyboard.latin.database.Database
 import helium314.keyboard.latin.database.filterClipboardText
 import org.junit.runner.RunWith
@@ -22,6 +24,10 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertContentEquals
+import kotlin.test.assertFailsWith
+import javax.crypto.spec.SecretKeySpec
+import java.security.GeneralSecurityException
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -54,7 +60,7 @@ class NatiqClipboardTest {
         context.prefs().edit { putInt(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME, 1) }
         Settings.getInstance().loadSettings(context)
         assertEquals(1L, Settings.getValues().mClipboardHistoryRetentionTime)
-        val dao = assertNotNull(ClipboardDao.getInstance(context))
+        val dao = ClipboardDao(Database.getInstance(context))
         dao.clear()
         try {
             dao.insertNewEntry(1, false, "old but intentionally kept", null, null, null)
@@ -67,7 +73,7 @@ class NatiqClipboardTest {
     }
 
     @Test fun searchesArabicEnglishAndCanonicalUnicodeWithoutChangingText() {
-        val dao = assertNotNull(ClipboardDao.getInstance(RuntimeEnvironment.getApplication()))
+        val dao = ClipboardDao(Database.getInstance(RuntimeEnvironment.getApplication()))
         dao.clear()
         try {
             val original = "Cafe\u0301 — موعد المدرسة"
@@ -85,7 +91,7 @@ class NatiqClipboardTest {
 
     @Test fun updatesOnlyTheSelectedTextAndPreservesMetadataAndLength() {
         val app = RuntimeEnvironment.getApplication()
-        val dao = assertNotNull(ClipboardDao.getInstance(app))
+        val dao = ClipboardDao(Database.getInstance(app))
         dao.clear()
         try {
             dao.insertNewEntry(100, true, "original", null, null, null)
@@ -130,7 +136,7 @@ class NatiqClipboardTest {
         }
         try {
             Database(context, name).use { upgraded ->
-                assertEquals(4, upgraded.readableDatabase.version)
+                assertEquals(5, upgraded.readableDatabase.version)
                 val dao = ClipboardDao(upgraded)
                 val row = dao.get(7)
                 assertEquals("محفوظ", row.text)
@@ -183,7 +189,7 @@ class NatiqClipboardTest {
     @Test fun backupRestoreRemapsFolderIdsAndPreservesEmptyFolders() {
         val context = RuntimeEnvironment.getApplication()
         val name = "natiq-folders-backup.db"
-        val dao = assertNotNull(ClipboardDao.getInstance(context))
+        val dao = ClipboardDao(Database.getInstance(context))
         dao.clear()
         try {
             val existing = assertNotNull(dao.ensureFolder("same"))
@@ -193,7 +199,7 @@ class NatiqClipboardTest {
                 val folder = assertNotNull(source.ensureFolder("same"))
                 source.insertNewEntry(56, true, "backup saved text", null, null, null, folder.id)
             }
-            Database.copyFromDb(context.getDatabasePath(name), context)
+            Database.copyFromDb(context.getDatabasePath(name), context, dao)
             assertTrue(dao.folders().any { it.name == "empty from backup" })
             assertEquals(existing.id, dao.textHistorySnapshot().single().folderId)
             assertTrue(dao.getAll().single().isPinned)
@@ -201,6 +207,120 @@ class NatiqClipboardTest {
             dao.clear()
             context.deleteDatabase(name)
         }
+    }
+
+    @Test fun previewClipboardTextMigrationAndNewWritesKeepPlaintextOutOfRows() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-text-vault.db"
+        val key = SecretKeySpec(ByteArray(32) { 3 }, "AES")
+        val provider = ClipboardKeyProvider { key }
+        val legacyText = "نص قديم للاختبار"
+        val updated = "مرحبا \n" + "_".repeat(100_000) + " Unicode ✓"
+        var rowId = 0L
+        try {
+            Database(context, name).use { db ->
+                val old = ClipboardDao(db)
+                val folder = assertNotNull(old.ensureFolder("Example"))
+                old.insertNewEntry(24, true, legacyText, null, null, null, folder.id)
+                val vault = ClipboardDao(db, provider)
+                val legacy = vault.textHistorySnapshot().single()
+                rowId = legacy.entry.id
+                assertEquals(legacyText, legacy.text)
+                assertEquals(ClipboardTextEdit.SAVED, vault.editText(legacy, updated))
+                vault.addClip(25, false, "new stored sample")
+                db.readableDatabase.rawQuery("SELECT TEXT,TEXT_CIPHER FROM CLIPBOARD", null).use { rows ->
+                    assertEquals(2, rows.count)
+                    while (rows.moveToNext()) {
+                        assertTrue(rows.isNull(0))
+                        assertTrue(rows.getBlob(1).size > 29)
+                        assertFalse(rows.getBlob(1).decodeToString().contains("new stored sample"))
+                    }
+                }
+            }
+            Database(context, name).use { reopened ->
+                val row = ClipboardDao(reopened, provider).get(rowId)
+                assertEquals(updated, row.text)
+                assertTrue(row.isPinned)
+                assertEquals(24L, row.timeStamp)
+                assertNotNull(row.folderId)
+            }
+        } finally { context.deleteDatabase(name) }
+    }
+
+    @Test fun missingOrWrongKeyCannotReplaceOrPartiallyMigrateOldData() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-text-vault-failure.db"
+        val correct = ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 7 }, "AES") }
+        try {
+            Database(context, name).use { db ->
+                val vault = ClipboardDao(db, correct)
+                vault.insertNewEntry(24, true, "encrypted retained", null, null, null)
+                db.writableDatabase.execSQL("INSERT INTO CLIPBOARD(ID,TIMESTAMP,PINNED,TEXT) VALUES (9,25,0,'legacy retained')")
+                val before = db.readableDatabase.rawQuery("SELECT TEXT_CIPHER FROM CLIPBOARD WHERE ID=1", null).use {
+                    assertTrue(it.moveToFirst())
+                    it.getBlob(0)
+                }
+                assertFailsWith<GeneralSecurityException> {
+                    ClipboardDao(db, ClipboardKeyProvider { mayCreate ->
+                        assertFalse(mayCreate)
+                        throw GeneralSecurityException("fixture key unavailable")
+                    })
+                }
+                assertFailsWith<GeneralSecurityException> {
+                    ClipboardDao(db, ClipboardKeyProvider { mayCreate ->
+                        assertFalse(mayCreate)
+                        SecretKeySpec(ByteArray(32) { 8 }, "AES")
+                    })
+                }
+                db.readableDatabase.rawQuery("SELECT ID,TEXT,TEXT_CIPHER FROM CLIPBOARD ORDER BY ID", null).use {
+                    assertTrue(it.moveToNext())
+                    assertTrue(it.isNull(1))
+                    assertContentEquals(before, it.getBlob(2))
+                    assertTrue(it.moveToNext())
+                    assertEquals("legacy retained", it.getString(1))
+                    assertTrue(it.isNull(2))
+                }
+                assertEquals(setOf("encrypted retained", "legacy retained"),
+                    ClipboardDao(db, correct).textHistorySnapshot().map { it.text }.toSet())
+            }
+        } finally { context.deleteDatabase(name) }
+    }
+
+    @Test fun encryptedRawBackupIsRejectedBeforeClearingTheLiveVault() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-nonportable.db"
+        val file = context.getDatabasePath(name)
+        val local = ClipboardDao(Database.getInstance(context), ClipboardKeyProvider {
+            SecretKeySpec(ByteArray(32) { 2 }, "AES")
+        })
+        local.clear()
+        try {
+            local.insertNewEntry(50, true, "keep local history", null, null, null)
+            Database(context, name).use { db ->
+                val foreign = ClipboardDao(db, ClipboardKeyProvider {
+                    SecretKeySpec(ByteArray(32) { 4 }, "AES")
+                })
+                foreign.insertNewEntry(51, true, "device-bound backup", null, null, null)
+            }
+            assertFailsWith<IllegalStateException> { Database.copyFromDb(file, context, local) }
+            assertEquals("keep local history", local.textHistorySnapshot().single().text)
+            assertTrue(local.getAll().single().isPinned)
+        } finally {
+            local.clear()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun clipboardEnvelopesRejectTamperingOrAnotherRecord() {
+        val codec = ClipboardTextCrypto(SecretKeySpec(ByteArray(32) { 6 }, "AES"))
+        val plain = "قصاصة اختبار"
+        val first = codec.seal(13, plain)
+        val second = codec.seal(13, plain)
+        assertFalse(first.contentEquals(second))
+        assertEquals(plain, codec.open(13, first))
+        assertFailsWith<GeneralSecurityException> { codec.open(14, first) }
+        first[first.lastIndex] = (first.last().toInt() xor 1).toByte()
+        assertFailsWith<GeneralSecurityException> { codec.open(13, first) }
     }
 
     @Test fun clipboardAccessWindowFailsClosedWithoutCredentialsOrAfterExpiry() {
@@ -248,7 +368,7 @@ class NatiqClipboardTest {
     }
 
     @Test fun staleRowsAndBulkClearProtectPinnedRows() {
-        val dao = assertNotNull(ClipboardDao.getInstance(RuntimeEnvironment.getApplication()))
+        val dao = ClipboardDao(Database.getInstance(RuntimeEnvironment.getApplication()))
         dao.clear()
         val changes = mutableListOf<String>()
         try {

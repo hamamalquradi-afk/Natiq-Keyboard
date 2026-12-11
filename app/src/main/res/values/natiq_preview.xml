@@ -49,7 +49,7 @@
     <string name="natiq_clipboard_lock_unlock">Unlock clipboard</string>
     <string name="natiq_clipboard_lock_prompt">Confirm your screen-lock PIN, pattern or password.</string>
     <string name="natiq_clipboard_lock_unavailable">Set up a screen lock in Android settings first.</string>
-    <string name="natiq_clipboard_lock_backup_blocked">Clipboard backups require encryption when the clipboard lock is enabled.</string>
+    <string name="natiq_clipboard_lock_backup_blocked">A raw clipboard backup is unavailable. An encrypted export is required.</string>
     <string name="natiq_clipboard_lock_on">On</string>
     <string name="natiq_clipboard_lock_off">Off</string>
 </resources>
