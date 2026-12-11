@@ -262,6 +262,12 @@
 - Exact local focused JVM XML: 196 passed with no failures, errors or skips. Regression fixture deletes the visible encrypted row, reuses its SQLite ID, proves lookups and pin commands from the old tile are refused, and checks that the current row pins and reopens correctly. No claim of physical touch validation.
 - Next: verify the integration workflows and UI flows on supported Android. Translation remains blocked pending compliant provider evidence. No phase acceptance or release APK.
 
+## F2 scheduled continuation — cross-package clipboard IME instrumentation
+
+- Incoming [focused JVM CI 48778214420](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48778214420) artifact 16519363959 reports 196 passes, zero failures, errors or skips, including stale-tile protection. [Android 12 platform CI 48778214425](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48778214425) artifact 16521210128 confirms source daf311f8b2d20dad62397b473563825b59e0e537, both installs and five clipboard plus two writing cases, API 31 x86_64.
+- CLIP-026: added an integration fixture that selects the installed NATIQ IME on the disposable emulator and uses a native EditText activity exported only in the instrumentation APK. It seeds one synthetic saved entry, sends real emulator touch events to the keyboard toolbar and history tile, checks exact insertion between preserved prefix and suffix in a separate package, and checks return to the main keyboard view. No private clipboard data, new production component, or app dependency.
+- Android instrumentation Kotlin compilation and test manifest merge passed locally. The merged Activity is in com.natiq.keyboard.test, not the keyboard APK. Bash syntax passed. Both existing platform suites remain required, plus the new IME case; emulator runtime is pending. The test does not validate physical touch or third-party commercial apps. Translation remains blocked; no APK delivery or phase acceptance.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

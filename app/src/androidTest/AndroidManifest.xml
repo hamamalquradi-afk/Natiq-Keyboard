@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Installed only in the disposable instrumentation package, never in the keyboard APK. -->
+    <application>
+        <activity
+            android:name="helium314.keyboard.latin.NatiqClipboardTestEditor"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
+    </application>
+</manifest>

@@ -19,3 +19,13 @@ grep -Eq '^OK \(5 tests\)$' "$dir/instrumentation.txt"
 adb shell am instrument -w -r -e class helium314.keyboard.latin.NatiqWritingPlatformTest "$component" | tr -d '\r' | tee "$dir/writing-instrumentation.txt"
 grep -Eq '^OK \(2 tests\)$' "$dir/writing-instrumentation.txt"
 ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$dir/writing-instrumentation.txt"
+ime="$(adb shell ime list -a -s | tr -d '\r' | grep '^com[.]natiq[.]keyboard/')"
+[[ "$ime" != *$'\n'* && -n "$ime" ]]
+adb shell ime enable "$ime" | tee "$dir/ime-selection.txt"
+adb shell ime set "$ime" | tee -a "$dir/ime-selection.txt"
+selected="$(adb shell settings get secure default_input_method | tr -d '\r')"
+[[ "$selected" == "$ime" ]]
+printf 'selected=%s\n' "$selected" | tee -a "$dir/ime-selection.txt"
+adb shell am instrument -w -r -e class helium314.keyboard.latin.NatiqClipboardImeTest "$component" | tr -d '\r' | tee "$dir/ime-instrumentation.txt"
+grep -Eq '^OK \(1 test\)$' "$dir/ime-instrumentation.txt"
+! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$dir/ime-instrumentation.txt"
