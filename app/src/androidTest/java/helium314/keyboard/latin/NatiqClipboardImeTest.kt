@@ -13,8 +13,13 @@ import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
+import helium314.keyboard.keyboard.KeyboardLayoutSet
+import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.SubtypeSettings
+import helium314.keyboard.latin.utils.locale
+import helium314.keyboard.latin.utils.mainLayoutNameOrQwerty
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.addPinnedKey
 import helium314.keyboard.latin.utils.prefs
@@ -181,6 +186,77 @@ class NatiqClipboardImeTest {
         waitFor("shortcut result and caret preserved after returning to Letters") {
             it.packageName == host && it.contentDescription == EDITOR &&
                 it.text?.toString() == "z" && it.textSelectionStart == 1 && it.textSelectionEnd == 1
+        }
+    }
+
+    @Test fun writingUsesChosenNumeralsWithoutLeavingArabic() {
+        prepareClipboard()
+        val host = openHost()
+        val prefs = app.prefs()
+        val original = prefs.all
+        val switcher = KeyboardSwitcher.getInstance()
+        val richImm = RichInputMethodManager.getInstance()
+        val originalSubtype = richImm.currentSubtype.rawSubtype
+
+        fun changeDigits(localized: Boolean) {
+            instrumentation.runOnMainSync {
+                check(prefs.edit().putBoolean(Settings.PREF_LOCALIZED_NUMBER_ROW, localized).commit())
+                // Exercise the same refresh as the Localize number row settings control.
+                KeyboardLayoutSet.onSystemLocaleChanged()
+                switcher.reloadKeyboard()
+            }
+        }
+        fun assertArabicText(inserted: String) {
+            waitFor("literal numeral and caret in the separate app") {
+                it.packageName == host && it.contentDescription == EDITOR &&
+                    it.text?.toString() == PREFIX + inserted + SUFFIX &&
+                    it.textSelectionStart == PREFIX.length + inserted.length &&
+                    it.textSelectionEnd == it.textSelectionStart
+            }
+        }
+        fun tapBoth(digit: String, initial: String) {
+            tapKey(digit)
+            assertArabicText(initial + digit)
+            tapKey(app.getString(R.string.spoken_description_to_symbol))
+            tapKey(digit)
+            assertArabicText(initial + digit + digit)
+            tapKey(app.getString(R.string.spoken_description_to_alpha))
+        }
+
+        try {
+            instrumentation.runOnMainSync {
+                check(prefs.edit().putBoolean(Settings.PREF_SHOW_NUMBER_ROW, true)
+                    .putBoolean(Settings.PREF_SHOW_NUMBER_ROW_IN_SYMBOLS, true).commit())
+                val arabic = SubtypeSettings.getAllAvailableSubtypes().single {
+                    it.locale().toLanguageTag() == "ar" && it.mainLayoutNameOrQwerty() == "arabic"
+                }
+                SubtypeSettings.addEnabledSubtype(prefs, arabic)
+                switcher.switchToSubtype(arabic)
+            }
+            changeDigits(true)
+            assertTrue("Arabic subtype must be active", richImm.currentSubtypeLocale.language == "ar")
+            tapBoth("\u0661", "")
+            changeDigits(false)
+            assertTrue("Numeral preference must not switch language", richImm.currentSubtypeLocale.language == "ar")
+            tapBoth("1", "\u0661\u0661")
+            assertTrue("Returning from Symbols must restore Arabic", richImm.currentSubtypeLocale.language == "ar")
+        } finally {
+            instrumentation.runOnMainSync {
+                switcher.switchToSubtype(originalSubtype)
+                val editor = prefs.edit()
+                for (key in listOf(Settings.PREF_SHOW_NUMBER_ROW, Settings.PREF_SHOW_NUMBER_ROW_IN_SYMBOLS,
+                    Settings.PREF_LOCALIZED_NUMBER_ROW, Settings.PREF_ENABLED_SUBTYPES, Settings.PREF_SELECTED_SUBTYPE)) {
+                    when (val old = original[key]) {
+                        is Boolean -> editor.putBoolean(key, old)
+                        is String -> editor.putString(key, old)
+                        else -> editor.remove(key)
+                    }
+                }
+                check(editor.commit())
+                SubtypeSettings.reloadEnabledSubtypes(app)
+                KeyboardLayoutSet.onSystemLocaleChanged()
+                switcher.reloadKeyboard()
+            }
         }
     }
 
