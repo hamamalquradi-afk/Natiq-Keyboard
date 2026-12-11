@@ -376,6 +376,11 @@
 - [Android CI 48889406844](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48889406844), job 150351720982 / artifact 16576716060 at `53033aa78f4e0a968c3efdde147e3ce8bddd25dd`: all fifteen cases passed on Android 12 x86_64 (five clipboard backend, two writing platform, eight IME touch/platform cases). The separate active fixture acknowledged four actual Android clipboard payloads. The two ordinary copies entered history; the sensitive-marked copy and unmarked synthetic code from the no-personalized-learning editor did not. This is scoped CLIP-023 evidence, not general secret detection or physical-device acceptance. [JVM 48889406832](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48889406832), artifact 16577290267: 196 passed, zero failures, errors or skips.
 - Extend the existing free x86_64 runtime workflow to require the identical battery of clipboard, layout, and touch checks on API 31 and API 35. Each job verifies its actual API and ABI before installation, publishes a separately named evidence archive, and is allowed to finish even if the other fails. Test-only packages stay on their runners; no release APK is uploaded. Android 15 results are pending. Translation-provider and physical-device gates remain open.
 
+## F2 scheduled continuation — retain Android 15 instrumentation failure evidence
+
+- [Android matrix CI 48893452726](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48893452726) at `a6c39153130187dcd0ec83faf267532b0cc56b32`: API 31 x86_64 completed all 15 cases (artifact 16577923983). On API 35 x86_64 both packages installed, but clipboard instrumentation reported `Process crashed.` before emitting a test name (artifact 16580115151). No API 35 case is verified, and the original archive lacks the Android exception or kill reason. The root cause is not yet known.
+- Capture the crash buffer, relevant process events and app exit reasons if either early platform suite fails. Fail closed without changing any test or success count. The follow-up matrix will collect the missing failure evidence; do not infer that it fixes the crash. Translation-provider and physical-device acceptance remain open.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

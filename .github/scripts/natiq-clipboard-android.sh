@@ -23,12 +23,30 @@ adb install "${apps[0]}" | tee "$dir/install.txt"
 adb install "${tests[0]}" | tee -a "$dir/install.txt"
 component="$(adb shell pm list instrumentation | tr -d '\r' | awk '/target=com[.]natiq[.]keyboard[)]/ {sub(/^instrumentation:/,""); print $1}')"
 [[ "$component" == com.natiq.keyboard.test/androidx.test.runner.AndroidJUnitRunner ]]
-adb shell am instrument -w -r -e class helium314.keyboard.latin.NatiqClipboardPlatformTest "$component" | tr -d '\r' | tee "$dir/instrumentation.txt"
-grep -Eq '^OK \(5 tests\)$' "$dir/instrumentation.txt"
-! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$dir/instrumentation.txt"
-adb shell am instrument -w -r -e class helium314.keyboard.latin.NatiqWritingPlatformTest "$component" | tr -d '\r' | tee "$dir/writing-instrumentation.txt"
-grep -Eq '^OK \(2 tests\)$' "$dir/writing-instrumentation.txt"
-! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$dir/writing-instrumentation.txt"
+# The runner quits on the first invalid stage. Collect scoped device diagnostics
+# before returning failure, including if instrumentation crashes before any test.
+capture_platform_failure() {
+    local stage="$1"
+    # These logs come only from the disposable emulator with synthetic fixtures.
+    adb logcat -b crash -d -v threadtime > "$dir/$stage-crash.txt" || true
+    adb logcat -b events -d -v threadtime -s am_crash am_anr am_kill am_proc_died |
+        grep -F 'com.natiq.keyboard' > "$dir/$stage-process-events.txt" || true
+    adb shell dumpsys activity exit-info com.natiq.keyboard > "$dir/$stage-exit-info.txt" || true
+    printf 'Stage %s failed on API %s; inspect its device diagnostics.\n' "$stage" "$actual_api" >&2
+}
+run_platform_suite() {
+    local stage="$1" test_class="$2" count="$3" output="$dir/$1.txt"
+    if adb shell am instrument -w -r -e class "$test_class" "$component" |
+            tr -d '\r' | tee "$output" &&
+        grep -Fxq "OK ($count tests)" "$output" &&
+        ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg=' "$output"; then
+        return 0
+    fi
+    capture_platform_failure "$stage"
+    return 1
+}
+run_platform_suite instrumentation helium314.keyboard.latin.NatiqClipboardPlatformTest 5
+run_platform_suite writing-instrumentation helium314.keyboard.latin.NatiqWritingPlatformTest 2
 ime="$(adb shell ime list -a -s | tr -d '\r' | grep '^com[.]natiq[.]keyboard/')"
 [[ "$ime" != *$'\n'* && -n "$ime" ]]
 adb shell ime enable "$ime" | tee "$dir/ime-selection.txt"
