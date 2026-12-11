@@ -137,6 +137,7 @@ class ShadowInputMethodService {
         var currentActionLabel: CharSequence? = null
         var currentActionId = 0
         val deliveredActions = mutableListOf<Int>()
+        val deliveredKeyDowns = mutableListOf<KeyEvent>()
         var enterKeyDowns = 0
         var editorActionAccepted = true
 
@@ -162,6 +163,7 @@ class ShadowInputMethodService {
             currentActionLabel = null
             currentActionId = 0
             deliveredActions.clear()
+            deliveredKeyDowns.clear()
             enterKeyDowns = 0
             editorActionAccepted = true
         }
@@ -291,6 +293,7 @@ class ShadowInputMethodService {
         }
         override fun sendKeyEvent(p0: KeyEvent): Boolean {
             if (p0.action != KeyEvent.ACTION_DOWN) return true // only change the text on key down, like RichInputConnection does
+            deliveredKeyDowns.add(p0)
             if (p0.keyCode == KeyEvent.KEYCODE_DEL) {
                 if (selectionEnd == 0) return true // nothing to delete
                 if (selectedText.isEmpty()) {

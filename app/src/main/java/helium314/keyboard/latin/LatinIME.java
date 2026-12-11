@@ -917,6 +917,7 @@ public class LatinIME extends InputMethodService implements
 
     private void onStartInputInternal(EditorInfo editorInfo, boolean restarting) {
         super.onStartInput(editorInfo, restarting);
+        if (!restarting) mKeyboardActionListener.resetMetaState();
 
         RichInputMethodSubtype subtypeForApp = editorInfo == null
             ? null :
@@ -1096,6 +1097,7 @@ public class LatinIME extends InputMethodService implements
     public void onWindowHidden() {
         stopNatiqVoice(true);
         super.onWindowHidden();
+        mKeyboardActionListener.resetMetaState();
         Log.i(TAG, "onWindowHidden");
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
         if (mainKeyboardView != null) {

@@ -227,6 +227,13 @@
 - Exact local JVM XML: 191 passed, zero failures, errors or skips. New fixtures verify matching across reopen, preserved timestamp semantics and pin, differing MIME types, tamper fallback, missing-key fallback and v7→v8 retention of existing ciphertext. Platform instrumentation compiled locally; runtime results for the new fingerprint key are not yet available.
 - The scoped Android test now includes a fourth case for real Keystore-backed repeat capture. No stable APK, physical-device uptime result, purchased service or phase acceptance. Translation remains blocked.
 
+## F2 scheduled continuation — computer shortcut modifiers across editors
+
+- Incoming [focused JVM CI 48749905688](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48749905688) succeeded. Artifact 16503142305 contains 191 tests with no failures, errors or skips. [Android 12 platform CI 48749905585](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48749905585) succeeded for the same source; artifact 16503530806 confirms API 31 x86_64, both package installs, and four passed tests including Keystore-backed repeated-image matching.
+- UI-013/UI-037: finishing an editor used to zero the active Android modifier mask without clearing the individual key latches. A modifier left latched could look active and the first tap in a new editor could toggle the old latch off. Reset now clears the mask, per-key state, and any visible lock indicators. Apply it when the view finishes or hides and when a new, non-restarting editor starts. Existing one-shot and held modifier dispatch in the same editor is unchanged.
+- Exact local focused JVM XML: 193 passed, zero failures, errors or skips. The two new regression cases observe real dispatch into a test input connection: Ctrl, Alt and Shift rearm on their first tap after editor exit, expire after one arrow event, and do not leak into the next input after hiding the keyboard. Actual behavior in physical third-party apps and touch layouts remains unverified.
+- Next: verify integration CI, then validate the independent keyboard pages and remaining writing gestures without changing the accepted scope. Online translation remains blocked on a compliant provider. No standalone APK or phase acceptance.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

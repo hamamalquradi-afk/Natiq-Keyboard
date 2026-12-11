@@ -275,6 +275,13 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun resetMetaState() {
         metaState = 0
+        // Clear the key latches as well as the Android bits; otherwise a tap in
+        // the next editor can toggle off a modifier left over from the old one.
+        val view = keyboardSwitcher.mainKeyboardView
+        metaPressStates.forEach { code, state ->
+            if (state != MetaPressState.UNSET) view?.updateLockState(code, false)
+        }
+        metaPressStates.clear()
     }
 
     private fun onLanguageSlide(steps: Int): Boolean {

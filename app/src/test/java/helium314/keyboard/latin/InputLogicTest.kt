@@ -13,6 +13,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.text.InputType
 import android.view.ContextThemeWrapper
+import android.view.KeyEvent
 import android.view.View
 import android.view.View.MeasureSpec
 import android.widget.FrameLayout
@@ -30,6 +31,7 @@ import helium314.keyboard.ShadowInputMethodService.Companion.selectionEnd
 import helium314.keyboard.ShadowInputMethodService.Companion.selectionStart
 import helium314.keyboard.ShadowLocaleManagerCompat
 import helium314.keyboard.event.Event
+import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
@@ -680,6 +682,49 @@ class InputLogicTest {
             keyguard.setKeyguardLocked(false)
             voice.stop(true)
         }
+    }
+
+    @Test fun natiqModifiersClearOnEditorExitAndCanBeRearmedOnFirstTap() {
+        val listener = latinIME.mKeyboardActionListener
+        val combinations = listOf(
+            KeyCode.CTRL to KeyEvent.META_CTRL_ON,
+            KeyCode.ALT to KeyEvent.META_ALT_ON,
+            KeyCode.NATIQ_SHORTCUT_SHIFT to KeyEvent.META_SHIFT_ON,
+        )
+        fun tapModifier(code: Int) {
+            listener.onPressKey(code, 0, 1, HapticEvent.GESTURE_MOVE)
+            latinIME.onCodeInput(code, 0, 0, false)
+            listener.onReleaseKey(code, false)
+        }
+        fun arrowMetaState(): Int {
+            val keys = ShadowInputMethodService.deliveredKeyDowns
+            val before = keys.size
+            latinIME.onCodeInput(KeyCode.ARROW_RIGHT, 0, 0, false)
+            return keys.drop(before).single { it.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT }.metaState
+        }
+
+        for ((code, mask) in combinations) {
+            tapModifier(code)
+            latinIME.onFinishInputViewInternal(false)
+            tapModifier(code)
+            assertEquals(mask, arrowMetaState() and mask)
+            assertEquals(0, arrowMetaState() and mask)
+        }
+    }
+
+    @Test fun natiqHiddenKeyboardDoesNotCarryShortcutModifiersIntoTheNextKey() {
+        val code = KeyCode.CTRL
+        val listener = latinIME.mKeyboardActionListener
+        listener.onPressKey(code, 0, 1, HapticEvent.GESTURE_MOVE)
+        latinIME.onCodeInput(code, 0, 0, false)
+        listener.onReleaseKey(code, false)
+        latinIME.onWindowHidden()
+
+        val keys = ShadowInputMethodService.deliveredKeyDowns
+        val before = keys.size
+        latinIME.onCodeInput(KeyCode.ARROW_RIGHT, 0, 0, false)
+        val arrow = keys.drop(before).single { it.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT }
+        assertEquals(0, arrow.metaState and KeyEvent.META_CTRL_ON)
     }
 
     @Test fun natiqLiteralInputPreservesSpacingAndExistingEditorText() {
