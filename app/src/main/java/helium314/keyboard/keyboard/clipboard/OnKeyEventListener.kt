@@ -2,10 +2,12 @@
 
 package helium314.keyboard.keyboard.clipboard
 
+import helium314.keyboard.latin.ClipboardHistoryEntry
+
 interface OnKeyEventListener {
 
-    fun onKeyDown(clipId: Long)
+    fun onKeyDown()
 
-    fun onKeyUp(clipId: Long)
+    fun onKeyUp(entry: ClipboardHistoryEntry)
 
 }

@@ -24,6 +24,7 @@ import helium314.keyboard.keyboard.PointerTracker
 import helium314.keyboard.keyboard.internal.KeyDrawParams
 import helium314.keyboard.keyboard.internal.KeyVisualAttributes
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.ClipboardHistoryEntry
 import helium314.keyboard.latin.ClipboardHistoryManager
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
@@ -230,18 +231,18 @@ class ClipboardHistoryView @JvmOverloads constructor(
         return false
     }
 
-    override fun onKeyDown(clipId: Long) {
+    override fun onKeyDown() {
         keyboardActionListener.onPressKey(KeyCode.NOT_SPECIFIED, 0, 1, HapticEvent.KEY_PRESS)
     }
 
-    override fun onKeyUp(clipId: Long) {
-        val clipContent = clipboardHistoryManager.getHistoryEntryContent(clipId)
+    override fun onKeyUp(entry: ClipboardHistoryEntry) {
+        val clipContent = clipboardHistoryManager.getHistoryEntryContent(entry)
         if (clipContent?.filename != null) clipContent.getContentInfo(context)?.let(keyboardActionListener::onContent)
         else if (clipContent != null && !clipboardHistoryManager.insertPreviewSavedText(clipContent)) {
             keyboardActionListener.onTextInput(clipContent.text)
         }
         keyboardActionListener.onReleaseKey(KeyCode.NOT_SPECIFIED, false)
-        if (Settings.getValues().mAlphaAfterClipHistoryEntry)
+        if (clipContent != null && Settings.getValues().mAlphaAfterClipHistoryEntry)
             keyboardActionListener.onCodeInput(KeyCode.ALPHA, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
     }
 

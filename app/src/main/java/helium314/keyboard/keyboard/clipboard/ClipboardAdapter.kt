@@ -133,16 +133,20 @@ class ClipboardAdapter(
         fun setContent(historyEntry: ClipboardHistoryEntry?) {
             clearProtectedThumbnail()
             val isProtected = parseProtectedClipboardFilename(historyEntry?.filename) != null
-            boundEntry = historyEntry?.takeUnless {
+            val next = historyEntry?.takeUnless {
                 isProtected && clipboardHistoryManager?.canShowProtectedThumbnail(it) != true
             }
+            if (next !== boundEntry) {
+                // Discard a queued click or long press if this view was rebound.
+                itemView.cancelPendingInputEvents()
+                itemView.isPressed = false
+            }
+            boundEntry = next
             if (boundEntry == null || historyEntry == null) {
-                itemView.tag = null
                 contentTextView.text = null
                 contentImageView.setImageDrawable(null)
                 return
             }
-            itemView.tag = historyEntry.id
             if (historyEntry.filename != null) {
                 historyEntry.setImageAndDescription(contentImageView, contentTextView)
             } else {
@@ -201,17 +205,17 @@ class ClipboardAdapter(
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouch(view: View, event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                (view.tag as? Long)?.let(keyEventListener::onKeyDown)
+                if (boundEntry != null) keyEventListener.onKeyDown()
             }
             return false
         }
 
         override fun onClick(view: View) {
-            (view.tag as? Long)?.let(keyEventListener::onKeyUp)
+            boundEntry?.let(keyEventListener::onKeyUp)
         }
 
         override fun onLongClick(view: View): Boolean {
-            (view.tag as? Long)?.let { clipboardHistoryManager?.toggleClipPinned(it) }
+            boundEntry?.let { clipboardHistoryManager?.toggleClipPinned(it) }
             return true
         }
     }

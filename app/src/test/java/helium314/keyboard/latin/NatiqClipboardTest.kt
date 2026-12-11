@@ -67,6 +67,7 @@ import java.io.InputStream
 import java.io.RandomAccessFile
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -461,7 +462,7 @@ class NatiqClipboardTest {
                     val reopenedDao = ClipboardDao(reopened, key, context)
                     assertEquals(pinned.id, reopenedDao.protectedMediaInfo(token)?.id)
                     assertContentEquals(payload, reopenedDao.readProtectedMedia(token) { true })
-                    reopenedDao.togglePinned(pinned.id)
+                    assertTrue(reopenedDao.togglePinned(assertNotNull(reopenedDao.findById(pinned.id))))
                     assertTrue(reopenedDao.deleteUnpinnedEntry(assertNotNull(reopenedDao.findById(pinned.id))))
                 }
                 assertTrue(encrypted.list().orEmpty().isEmpty())
@@ -531,7 +532,7 @@ class NatiqClipboardTest {
                     payload.inputStream(), context.prefs()) { true }
                 rowId = first.id
                 firstName = checkNotNull(first.filename)
-                dao.togglePinned(rowId)
+                assertTrue(dao.togglePinned(first))
                 assertEquals(1, encrypted.list().orEmpty().size)
                 val rawHash = ChecksumCalculator.checksum(payload.inputStream())
                 db.readableDatabase.rawQuery("SELECT MEDIA_FINGERPRINT FROM CLIPBOARD", null).use {
@@ -692,7 +693,7 @@ class NatiqClipboardTest {
             dao.insertNewEntry(timestamp, false, "synthetic", null, null, null)
             val snapshot = dao.textHistorySnapshot().single()
             val id = snapshot.entry.id
-            dao.togglePinned(id)
+            assertTrue(dao.togglePinned(snapshot.entry))
             dao.reloadAfterRestore()
             assertTrue(dao.get(id).isPinned)
             assertEquals(timestamp, dao.textHistorySnapshot().single().copiedAt)
@@ -1254,6 +1255,34 @@ class NatiqClipboardTest {
             NatiqClipboardLock.authenticated(app, NatiqClipboardLock.ACTION_DISABLE)
         }
         assertFalse(NatiqClipboardLock.enabled(app))
+    }
+
+    @Test fun clipboardTileCannotPasteOrPinAReplacementThatReusesItsId() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-stale-tile.db"
+        try {
+            Database(context, name).use { db ->
+                val dao = ClipboardDao(db, ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 13 }, "AES") })
+                dao.addClip(1, false, "first visible tile")
+                val displayed = dao.getAll().single()
+                assertTrue(dao.findCurrentEntry(displayed) === displayed)
+                assertTrue(dao.deleteUnpinnedEntry(displayed))
+                assertNull(dao.findCurrentEntry(displayed))
+                assertFalse(dao.togglePinned(displayed))
+
+                dao.addClip(2, false, "different clipboard content")
+                val replacement = dao.getAll().single()
+                assertEquals(displayed.id, replacement.id)
+                assertNull(dao.findCurrentEntry(displayed))
+                assertFalse(dao.togglePinned(displayed))
+                assertFalse(replacement.isPinned)
+                assertTrue(dao.findCurrentEntry(replacement) === replacement)
+                assertTrue(dao.togglePinned(replacement))
+                dao.reloadAfterRestore()
+                assertTrue(dao.get(replacement.id).isPinned)
+                assertNull(dao.findCurrentEntry(replacement))
+            }
+        } finally { context.deleteDatabase(name) }
     }
 
     @Test fun staleRowsAndBulkClearProtectPinnedRows() {

@@ -255,6 +255,13 @@
 - CLIP-008/009/010: added a disposable Android platform fixture saving exactly 100,000 Unicode code points of synthetic Arabic, English, code, emoji, whitespace and line breaks through the clipboard store. It checks that SQLite holds an authenticated ciphertext record and no plaintext text-column value, then closes and reopens the database using the real Android Keystore provider and compares the entire value, pin and timestamp. Existing JVM fixtures for long text remain unchanged.
 - Android instrumentation compiled locally; actual runtime evidence pending. This fixture does not exercise a system clipboard IPC transaction or a third-party app. No new release APK, provider integration or F2 acceptance.
 
+## F2 scheduled continuation — stale clipboard tile interactions
+
+- [Android 12 CI 48773257288](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48773257288) artifact 16517737533 shows exact source c7a380ed300d77507de4f23fbb2263c400d476e6, successful installs, five clipboard and two writing cases on API 31 x86_64. The 100,000-code-point clipboard sample was encrypted with Android Keystore and restored unchanged after SQLite reopen, including its pin and copy time. This is not a system clipboard copy/transfer or physical device test. [Focused JVM CI 48773257570](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48773257570) artifact 16516754252 confirms 195 passes, zero failures, errors or skips.
+- CLIP-003 / CLIP-026: clipboard tile taps and long presses now carry the bound row object through the existing interaction path, not a numeric SQLite ID that may be reused. Stale tiles cannot paste or pin a replacement row, and a missing row no longer throws from the pin action. Holder rebinding cancels queued input callbacks. A pin is published to the cache and UI only after its database row updates; Preview preserves the original copy time.
+- Exact local focused JVM XML: 196 passed with no failures, errors or skips. Regression fixture deletes the visible encrypted row, reuses its SQLite ID, proves lookups and pin commands from the old tile are refused, and checks that the current row pins and reopens correctly. No claim of physical touch validation.
+- Next: verify the integration workflows and UI flows on supported Android. Translation remains blocked pending compliant provider evidence. No phase acceptance or release APK.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

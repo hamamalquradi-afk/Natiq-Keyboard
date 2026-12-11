@@ -510,6 +510,9 @@ class ClipboardDao internal constructor(
 
     fun findById(id: Long) = synchronized(this) { cache.firstOrNull { it.id == id } }
 
+    fun findCurrentEntry(entry: ClipboardHistoryEntry): ClipboardHistoryEntry? =
+        synchronized(this) { cache.firstOrNull { it === entry } }
+
     fun getAll(): List<ClipboardHistoryEntry> = synchronized(this) { cache.toList() }
 
     // Never expose the backing collection to search/filter work.
@@ -721,22 +724,23 @@ class ClipboardDao internal constructor(
 
     fun sort() = cache.sort()
 
-    fun togglePinned(id: Long) = synchronized(this) {
-        val entry = cache.first { it.id == id }
-        entry.isPinned = !entry.isPinned
-        if (BuildConfig.BUILD_TYPE != "preview") entry.timeStamp = System.currentTimeMillis()
-        if (listener != null) {
-            val oldPos = cache.indexOf(entry)
-            cache.sort()
-            val newPos = cache.indexOf(entry)
-            notifyUi { it.onClipMoved(oldPos, newPos) }
-        } else {
-            cache.sort()
+    fun togglePinned(entry: ClipboardHistoryEntry): Boolean = synchronized(this) {
+        val oldPos = cache.indexOfFirst { it === entry }
+        if (oldPos < 0) return@synchronized false
+        val newPinned = !entry.isPinned
+        val newTime = if (BuildConfig.BUILD_TYPE != "preview") System.currentTimeMillis() else entry.timeStamp
+        val cv = ContentValues(2).apply {
+            put(COLUMN_PINNED, newPinned)
+            if (BuildConfig.BUILD_TYPE != "preview") put(COLUMN_TIMESTAMP, newTime)
         }
-        val cv = ContentValues(2)
-        cv.put(COLUMN_PINNED, entry.isPinned)
-        if (BuildConfig.BUILD_TYPE != "preview") cv.put(COLUMN_TIMESTAMP, entry.timeStamp)
-        db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = ${entry.id}", null)
+        if (db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = ?", arrayOf(entry.id.toString())) != 1)
+            return@synchronized false
+        entry.isPinned = newPinned
+        entry.timeStamp = newTime
+        cache.sort()
+        val newPos = cache.indexOf(entry)
+        notifyUi { it.onClipMoved(oldPos, newPos) }
+        true
     }
 
     fun deleteUnpinnedEntry(entry: ClipboardHistoryEntry): Boolean = synchronized(this) {

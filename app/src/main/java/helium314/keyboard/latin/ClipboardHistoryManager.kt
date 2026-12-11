@@ -234,8 +234,8 @@ class ClipboardHistoryManager(
         }
     }
 
-    fun toggleClipPinned(id: Long) {
-        if (!locked()) clipboardDao?.togglePinned(id)
+    fun toggleClipPinned(entry: ClipboardHistoryEntry) {
+        if (!locked()) clipboardDao?.togglePinned(entry)
     }
 
     fun clearHistory() {
@@ -284,11 +284,13 @@ class ClipboardHistoryManager(
 
     fun getHistoryEntry(position: Int) = if (locked()) null else clipboardDao?.findAt(position)
 
-    fun getHistoryEntryContent(id: Long) = if (locked()) null else clipboardDao?.findById(id)
+    fun getHistoryEntryContent(entry: ClipboardHistoryEntry) =
+        if (locked()) null else clipboardDao?.findCurrentEntry(entry)
 
     internal fun insertPreviewSavedText(entry: ClipboardHistoryEntry): Boolean {
         if (BuildConfig.BUILD_TYPE != "preview") return false
-        if (locked() || latinIME.currentInputConnection == null || entry.filename != null) return true
+        if (latinIME.currentInputConnection == null || entry.filename != null ||
+            getHistoryEntryContent(entry) == null) return true
         val text = entry.text ?: return true
         recordTextHistorySelection(entry)
         if (!locked()) latinIME.onNatiqClipboardText(text)
