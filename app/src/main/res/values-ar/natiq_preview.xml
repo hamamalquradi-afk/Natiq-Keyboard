@@ -72,4 +72,5 @@
     <string name="natiq_clipboard_phrase_new">عبارة جديدة</string>
     <string name="natiq_clipboard_phrase_body">اكتب عبارة لإعادة استخدامها</string>
     <string name="natiq_clipboard_phrase_saved">حُفظت العبارة وثُبّتت في سجل لوحة المفاتيح.</string>
+    <string name="natiq_layout_diacritics">التشكيل العربي</string>
 </resources>

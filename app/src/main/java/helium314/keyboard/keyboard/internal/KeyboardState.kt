@@ -183,6 +183,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
             Utility.NATIQ_COMPUTER -> switchActions.setNatiqKeyboard(KeyboardElement.NATIQ_COMPUTER)
             Utility.NATIQ_PROGRAMMING -> switchActions.setNatiqKeyboard(KeyboardElement.NATIQ_PROGRAMMING)
             Utility.NATIQ_MATH -> switchActions.setNatiqKeyboard(KeyboardElement.NATIQ_MATH)
+            Utility.NATIQ_DIACRITICS -> switchActions.setNatiqKeyboard(KeyboardElement.NATIQ_DIACRITICS)
         }
         mode = layout.mode()
         if (layout is Alphabet) shiftMode = layout.shiftMode
@@ -524,6 +525,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
         NATIQ_COMPUTER,
         NATIQ_PROGRAMMING,
         NATIQ_MATH,
+        NATIQ_DIACRITICS,
     ;
         fun directive(shiftMode: ShiftMode, autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?): LayoutDirective {
             return when (this) {
@@ -537,6 +539,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
                 NATIQ_COMPUTER -> Utility.NATIQ_COMPUTER
                 NATIQ_PROGRAMMING -> Utility.NATIQ_PROGRAMMING
                 NATIQ_MATH -> Utility.NATIQ_MATH
+                NATIQ_DIACRITICS -> Utility.NATIQ_DIACRITICS
             }
         }
     }

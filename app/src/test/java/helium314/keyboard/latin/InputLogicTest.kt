@@ -978,6 +978,22 @@ class InputLogicTest {
         assertEquals("{\"label\": \"c", text)
     }
 
+    @Test fun natiqLiteralDiacriticsPreserveArabicLettersAndFollowingText() {
+        val marks = listOf(0x64e, 0x64f, 0x64b)
+        for (mark in marks) {
+            setText("كتب!")
+            setCursorPosition("كتب".length)
+            spaceStateReader.set(inputLogic, SpaceState.PHANTOM)
+            inputLogic.commitNatiqLiteral(mark)
+            handleMessages()
+            assertEquals("كتب" + mark.toChar(), textBeforeCursor)
+            assertEquals("!", textAfterCursor)
+            assertEquals("كتب" + mark.toChar() + "!", getTextFromConnection())
+            assertEquals(SpaceState.NONE, spaceState)
+            checkConnectionConsistency()
+        }
+    }
+
     @Test fun natiqSavedClipboardInsertionKeepsPunctuationWhitespaceAndSuffix() {
         val phrase = ".مرحبا\n  Test ✅ "
         setText("prefix.tail")

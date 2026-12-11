@@ -1510,7 +1510,8 @@ public class LatinIME extends InputMethodService implements
                 && event.getMetaState() == 0 && event.getCodePoint() >= 32
                 && Character.isValidCodePoint(event.getCodePoint())
                 && !Character.isISOControl(event.getCodePoint())
-                && mKeyboardSwitcher.isShowingKeyboardId(KeyboardElement.NATIQ_PROGRAMMING, KeyboardElement.NATIQ_MATH)) {
+                && mKeyboardSwitcher.isShowingKeyboardId(KeyboardElement.NATIQ_PROGRAMMING, KeyboardElement.NATIQ_MATH,
+                        KeyboardElement.NATIQ_DIACRITICS)) {
             stopNatiqVoice(true);
             mInputLogic.commitNatiqLiteral(event.getCodePoint());
             mHandler.cancelUpdateSuggestionStrip();

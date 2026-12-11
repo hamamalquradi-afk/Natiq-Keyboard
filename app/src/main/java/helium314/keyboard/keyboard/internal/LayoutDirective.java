@@ -39,6 +39,7 @@ public sealed interface LayoutDirective {
         NATIQ_COMPUTER(KeyboardState.Mode.NATIQ_COMPUTER),
         NATIQ_PROGRAMMING(KeyboardState.Mode.NATIQ_PROGRAMMING),
         NATIQ_MATH(KeyboardState.Mode.NATIQ_MATH),
+        NATIQ_DIACRITICS(KeyboardState.Mode.NATIQ_DIACRITICS),
     ;
         private final KeyboardState.Mode mMode;
 

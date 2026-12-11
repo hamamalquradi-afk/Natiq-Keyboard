@@ -122,6 +122,7 @@ enum class KeyboardElement(val descriptionResId: Int) {
     NATIQ_COMPUTER(R.string.natiq_layout_computer),
     NATIQ_PROGRAMMING(R.string.natiq_layout_programming),
     NATIQ_MATH(R.string.natiq_layout_math),
+    NATIQ_DIACRITICS(R.string.natiq_layout_diacritics),
     ;
 
     val isAlphabet get() = this < SYMBOLS

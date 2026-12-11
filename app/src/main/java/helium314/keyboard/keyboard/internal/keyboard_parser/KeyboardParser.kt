@@ -62,6 +62,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             KeyboardElement.NATIQ_COMPUTER -> LayoutType.NATIQ_COMPUTER
             KeyboardElement.NATIQ_PROGRAMMING -> LayoutType.NATIQ_PROGRAMMING
             KeyboardElement.NATIQ_MATH -> LayoutType.NATIQ_MATH
+            KeyboardElement.NATIQ_DIACRITICS -> LayoutType.NATIQ_DIACRITICS
             KeyboardElement.EMOJI_BOTTOM_ROW -> LayoutType.EMOJI_BOTTOM
             KeyboardElement.CLIPBOARD_BOTTOM_ROW -> LayoutType.CLIPBOARD_BOTTOM
             else -> LayoutType.MAIN

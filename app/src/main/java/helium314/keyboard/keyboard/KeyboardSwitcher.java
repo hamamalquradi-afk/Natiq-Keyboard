@@ -460,6 +460,7 @@ public final class KeyboardSwitcher {
         popup.getMenu().add(0, 3, 2, R.string.natiq_layout_computer);
         popup.getMenu().add(0, 4, 3, R.string.natiq_layout_programming);
         popup.getMenu().add(0, 5, 4, R.string.natiq_layout_math);
+        popup.getMenu().add(0, 6, 5, R.string.natiq_layout_diacritics);
         popup.setOnMenuItemClickListener(item -> {
             final LayoutDirective.Utility layout = switch (item.getItemId()) {
                 case 1 -> null;
@@ -467,6 +468,7 @@ public final class KeyboardSwitcher {
                 case 3 -> LayoutDirective.Utility.NATIQ_COMPUTER;
                 case 4 -> LayoutDirective.Utility.NATIQ_PROGRAMMING;
                 case 5 -> LayoutDirective.Utility.NATIQ_MATH;
+                case 6 -> LayoutDirective.Utility.NATIQ_DIACRITICS;
                 default -> throw new IllegalArgumentException("Unknown NATIQ layout");
             };
             mState.chooseNatiqLayout(layout, caps, recapitalize);

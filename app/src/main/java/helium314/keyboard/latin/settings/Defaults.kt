@@ -44,6 +44,7 @@ object Defaults {
         LayoutType.NATIQ_COMPUTER -> "natiq_computer"
         LayoutType.NATIQ_PROGRAMMING -> "natiq_programming"
         LayoutType.NATIQ_MATH -> "natiq_math"
+        LayoutType.NATIQ_DIACRITICS -> "natiq_diacritics"
     }
 
     private const val DEFAULT_SIZE_SCALE = 1.0f // 100%

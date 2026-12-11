@@ -165,6 +165,13 @@
 - Focused local JVM XML: 177 passed, zero failures, errors or skips. Three new fixtures check encrypted persistence, exact Unicode, deduplication without relocation, locked/missing-key refusal, and preserved punctuation, spacing and suffix in the synthetic editor.
 - Physical phone acceptance, activated media encryption, and provider validation remain open; no intermediate APK or phase acceptance is claimed.
 
+## F2 scheduled continuation — Arabic diacritics page
+
+- Incoming [reusable phrase CI 48717219738](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48717219738) succeeded; artifact 16488664949 XML confirms 177 passes with no failures, errors or skips.
+- UI-021 source implementation: the Preview layout chooser now offers **Arabic diacritics**. The page exposes the ordinary vowel marks, all three tanween forms, shadda, sukun, superscript alef, maddah, or hamza marks without changing the active language. The dotted circle shown on a key is a label, not inserted content. Keys send the combining code point through the existing literal commit path, avoiding automatic spaces and corrections; the alphabet key returns to the active language. No automatic vocalization or change to existing Arabic long-press keys.
+- Focused local JVM XML: 179 passed, zero failures, errors or skips. New fixtures verify the actual Arabic and English key maps render the dotted-circle labels but emit only combining marks, and preserve letters and following text in a synthetic editor when inserting fatha, damma or tanween. The existing mode-switch fixture also now verifies entering and exiting the diacritic page.
+- Existing Arabic-vs-Western digit settings were located and not changed in this batch; their UI-041 device behavior still needs verification. Protected media, compliant translation, and real-device phase evidence remain open. No standalone APK assembled and no phase accepted.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

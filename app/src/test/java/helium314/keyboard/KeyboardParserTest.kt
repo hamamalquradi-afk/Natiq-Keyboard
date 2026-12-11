@@ -528,6 +528,24 @@ f""", // no newline at the end
         assertTrue(arabicKeyboard.sortedKeys.any { it.code == 'ق'.code })
     }
 
+    @Test fun natiqDiacriticsPageSendsOnlyTheMarksOnArabicAndEnglishSubtypes() {
+        val editor = EditorInfo()
+        val arabic = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.forLanguageTag("ar"), "arabic", true)
+        val english = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
+        for (subtype in listOf(arabic, english)) {
+            val (keyboard, rows) = buildKeyboard(editor, subtype, KeyboardElement.NATIQ_DIACRITICS)
+            assertEquals(KeyboardElement.NATIQ_DIACRITICS, keyboard.mId.element)
+            assertEquals(4, rows.size)
+            for (mark in (0x64b..0x656).toList() + 0x670) {
+                val key = keyboard.sortedKeys.single { it.code == mark }
+                assertEquals("◌" + mark.toChar(), key.label?.toString())
+            }
+            assertTrue(keyboard.sortedKeys.none { it.code == 0x25cc })
+            assertTrue(keyboard.sortedKeys.any { it.code == KeyCode.ALPHA })
+            assertTrue(keyboard.sortedKeys.any { it.code == KeyCode.NATIQ_LAYOUTS })
+        }
+    }
+
     @Test fun natiqPickerSwitchesPagesAndReturnsToTypingWithoutRetogglingCurrentPage() {
         val actions = mock(KeyboardState.SwitchActions::class.java)
         val state = KeyboardState(actions)
@@ -535,11 +553,13 @@ f""", // no newline at the end
         state.chooseNatiqLayout(LayoutDirective.Utility.NATIQ_PROGRAMMING, 0, null)
         state.chooseNatiqLayout(LayoutDirective.Utility.NATIQ_MATH, 0, null)
         state.chooseNatiqLayout(LayoutDirective.Utility.NATIQ_MATH, 0, null)
+        state.chooseNatiqLayout(LayoutDirective.Utility.NATIQ_DIACRITICS, 0, null)
         state.chooseNatiqLayout(null, 0, null)
         inOrder(actions).apply {
             verify(actions).setNatiqKeyboard(KeyboardElement.NATIQ_COMPUTER)
             verify(actions).setNatiqKeyboard(KeyboardElement.NATIQ_PROGRAMMING)
             verify(actions).setNatiqKeyboard(KeyboardElement.NATIQ_MATH)
+            verify(actions).setNatiqKeyboard(KeyboardElement.NATIQ_DIACRITICS)
             verify(actions).setAlphabetKeyboard(ShiftMode.UNSHIFT)
             verifyNoMoreInteractions()
         }
