@@ -1495,6 +1495,12 @@ public class LatinIME extends InputMethodService implements
     // This method is public for testability of LatinIME, but also in the future it should
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
+        if (event.getKeyCode() == KeyCode.CLIPBOARD
+                && mSettings.getCurrent().mClipboardHistoryEnabled && NatiqClipboardLock.isLocked(this)) {
+            stopNatiqVoice(true);
+            NatiqClipboardLock.requestUnlock(this);
+            return;
+        }
         if ("preview".equals(BuildConfig.BUILD_TYPE) && event.getKeyCode() == KeyCode.NATIQ_LAYOUTS) {
             stopNatiqVoice(true);
             mKeyboardSwitcher.showNatiqLayoutSelector(getCurrentAutoCapsState(), getCurrentRecapitalizeState());

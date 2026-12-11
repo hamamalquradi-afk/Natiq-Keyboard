@@ -36,6 +36,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
         fun setAlphabetKeyboard(shiftMode: ShiftMode)
         fun setEmojiKeyboard()
         fun setClipboardKeyboard()
+        fun canShowClipboardKeyboard(): Boolean = true
         fun setNumpadKeyboard()
         fun setDpadKeyboard()
         fun setNatiqKeyboard(element: KeyboardElement)
@@ -158,11 +159,16 @@ class KeyboardState(private val switchActions: SwitchActions) {
     }
 
     fun setLayout(layout: LayoutDirective) {
+        if (layout == Utility.CLIPBOARD && !switchActions.canShowClipboardKeyboard()) return
         prevLayouts.push(mode)
         loadLayout(layout)
     }
 
     private fun loadLayout(layout: LayoutDirective) {
+        if (layout == Utility.CLIPBOARD && !switchActions.canShowClipboardKeyboard()) {
+            loadLayout(Alphabet(shiftMode, 0, null))
+            return
+        }
         if (DebugFlags.DEBUG_ENABLED) {
             Log.d(TAG, "loadLayout($layout)")
         }

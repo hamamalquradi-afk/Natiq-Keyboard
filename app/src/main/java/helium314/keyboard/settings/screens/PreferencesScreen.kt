@@ -82,6 +82,7 @@ fun PreferencesScreen(
         Settings.PREF_REMOVE_REDUNDANT_POPUPS,
         R.string.settings_category_clipboard_history,
         NATIQ_MANAGE_CLIPBOARD.takeIf { BuildConfig.BUILD_TYPE == "preview" },
+        NATIQ_CLIPBOARD_LOCK.takeIf { BuildConfig.BUILD_TYPE == "preview" },
         Settings.PREF_ENABLE_CLIPBOARD_HISTORY,
         if (clipboardHistoryEnabled && BuildConfig.BUILD_TYPE != "preview")
             Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME else null,
@@ -232,6 +233,10 @@ fun createPreferencesSettings(context: Context) = listOf(
         )
     },
 ) + if (BuildConfig.BUILD_TYPE == "preview") listOf(
+    Setting(context, NATIQ_CLIPBOARD_LOCK, R.string.natiq_clipboard_lock_option,
+        R.string.natiq_clipboard_lock_description) {
+        NatiqClipboardLockPreference(it)
+    },
     Setting(context, NATIQ_MANAGE_CLIPBOARD, R.string.natiq_clipboard_manage,
         R.string.natiq_clipboard_manage_description) {
         NatiqClipboardPreference(it)

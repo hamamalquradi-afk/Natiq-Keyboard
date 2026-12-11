@@ -18,6 +18,7 @@ import androidx.core.view.inputmethod.InputContentInfoCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import helium314.keyboard.keyboard.KeyboardTypeface
+import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.compat.ClipboardManagerCompat
 import helium314.keyboard.event.Event
 import helium314.keyboard.event.HapticEvent
@@ -35,6 +36,10 @@ import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -46,17 +51,30 @@ class ClipboardHistoryManager(
     private var clipboardSuggestionView: View? = null
     private var clipboardDao: ClipboardDao? = null
     private var tempPrimaryClip = false
+    private val accessScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private fun locked() = NatiqClipboardLock.isLocked(latinIME)
 
     fun onCreate() {
         clipboardManager = latinIME.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboardManager.addPrimaryClipChangedListener(this)
         clipboardDao = ClipboardDao.getInstance(latinIME)
+        if (BuildConfig.BUILD_TYPE == "preview") accessScope.launch {
+            NatiqClipboardLock.changes.collect {
+                if (locked()) {
+                    removeClipboardSuggestion()
+                    val switcher = KeyboardSwitcher.getInstance()
+                    if (switcher.isShowingClipboardHistory) switcher.resetKeyboardStateToAlphabet()
+                }
+            }
+        }
         // In Preview, capture new copy events, not a stale clip after restart or a history clear.
         if (BuildConfig.BUILD_TYPE != "preview" && latinIME.mSettings.current.mClipboardHistoryEnabled)
             fetchPrimaryClip()
     }
 
     fun onDestroy() {
+        accessScope.cancel()
         clipboardManager.removePrimaryClipChangedListener(this)
     }
 
@@ -72,7 +90,7 @@ class ClipboardHistoryManager(
     //  setting whether to store sensitive clip data?
     //  care about other clip items than first?
     private fun fetchPrimaryClip() {
-        if (tempPrimaryClip) return // avoid updating history
+        if (tempPrimaryClip || locked()) return // avoid updating protected history
         if (BuildConfig.BUILD_TYPE == "preview"
             && !canCaptureNatiqClipboard(latinIME.currentInputEditorInfo, latinIME.mSettings.current.mIncognitoModeEnabled,
                 latinIME.mSettings.current.mInputAttributes.mIsPasswordField)) return
@@ -129,7 +147,7 @@ class ClipboardHistoryManager(
                 Log.i(TAG, "could not go back to old primary clip", e)
                 // happens wen the clip was a file
                 // try to find it in out clipboard entries
-                val clip = clipboardDao?.getAll()?.firstOrNull { it.timeStamp == ClipboardManagerCompat.getClipTimestamp(primaryClip) }
+                val clip = if (locked()) null else clipboardDao?.getAll()?.firstOrNull { it.timeStamp == ClipboardManagerCompat.getClipTimestamp(primaryClip) }
                 if (clip?.filename != null)
                     clipboardManager.setPrimaryClip(ClipData(
                         ClipDescription(clip.text, clip.mimeTypes?.toTypedArray()),
@@ -145,19 +163,20 @@ class ClipboardHistoryManager(
     }
 
     fun toggleClipPinned(id: Long) {
-        clipboardDao?.togglePinned(id)
+        if (!locked()) clipboardDao?.togglePinned(id)
     }
 
     fun clearHistory() {
+        if (locked()) return
         clipboardDao?.clearNonPinned()
         // Preview's action clears the app's unpinned history, not Android's independent clipboard.
         if (BuildConfig.BUILD_TYPE != "preview") ClipboardManagerCompat.clearPrimaryClip(clipboardManager)
         removeClipboardSuggestion()
     }
 
-    fun canRemove(entry: ClipboardHistoryEntry) = clipboardDao?.canDeleteEntry(entry) == true
+    fun canRemove(entry: ClipboardHistoryEntry) = !locked() && clipboardDao?.canDeleteEntry(entry) == true
 
-    fun removeEntry(entry: ClipboardHistoryEntry) = clipboardDao?.deleteUnpinnedEntry(entry) == true
+    fun removeEntry(entry: ClipboardHistoryEntry) = !locked() && clipboardDao?.deleteUnpinnedEntry(entry) == true
 
     fun sortHistoryEntries() {
         clipboardDao?.sort()
@@ -167,11 +186,11 @@ class ClipboardHistoryManager(
     // when history is about to be shown
     fun prepareClipboardHistory() = clipboardDao?.clearOldClips(true)
 
-    fun getHistorySize() = clipboardDao?.count() ?: 0
+    fun getHistorySize() = if (locked()) 0 else clipboardDao?.count() ?: 0
 
-    fun getHistoryEntry(position: Int) = clipboardDao?.getAt(position)
+    fun getHistoryEntry(position: Int) = if (locked()) null else clipboardDao?.getAll()?.getOrNull(position)
 
-    fun getHistoryEntryContent(id: Long) = clipboardDao?.get(id)
+    fun getHistoryEntryContent(id: Long) = if (locked()) null else clipboardDao?.getAll()?.firstOrNull { it.id == id }
 
     fun setHistoryChangeListener(listener: ClipboardDao.Listener?) {
         clipboardDao?.listener = listener
@@ -188,7 +207,7 @@ class ClipboardHistoryManager(
         clipboardSuggestionView = null
 
         // get the content, or return null
-        if (!latinIME.mSettings.current.mSuggestClipboardContent) return null
+        if (locked() || !latinIME.mSettings.current.mSuggestClipboardContent) return null
         if (BuildConfig.BUILD_TYPE == "preview" &&
             !canCaptureNatiqClipboard(editorInfo, latinIME.mSettings.current.mIncognitoModeEnabled,
                 latinIME.mSettings.current.mInputAttributes.mIsPasswordField)) return null
@@ -221,6 +240,7 @@ class ClipboardHistoryManager(
             textView.text = (if (isClipSensitive(inputType)) "*".repeat(shortenedContent.length) else shortenedContent)
         }
         val onClickListener = View.OnClickListener {
+            if (locked()) return@OnClickListener
             dontShowCurrentSuggestion = true
             if (hasText) latinIME.onTextInput(content.toString())
             else latinIME.onEvent(Event.createSoftwareKeypressEvent(KeyCode.CLIPBOARD_PASTE, 0,

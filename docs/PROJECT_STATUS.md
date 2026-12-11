@@ -90,6 +90,15 @@
 - Exact local targeted JVM XML: **152 passed, 0 failed, 0 errors, 0 skipped**. GitHub CI and testing on a physical phone are independent.
 - Next: implement the clipboard protection path (authenticated locking, Android Keystore-backed encrypted storage with migration and no silent data loss), then remaining writing tools and compliant translation provider. F1 personal-dictionary encryption acceptance remains open. Do not mark either phase accepted.
 
+## F2 scheduled continuation — clipboard access lock
+
+- Incoming [folders CI 48679044154](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48679044154) succeeded; independent artifact 16471867159 contains 152 passes, zero failures, errors or skips.
+- CLIP-017/SEC-005 source implementation: opt-in from Preview Settings → Preferences → Clipboard history. NATIQ requests confirmation through the [Android screen-lock API](https://developer.android.com/reference/android/app/KeyguardManager), not an app-stored PIN. Enabling and disabling require confirmation; cancel, absent device credentials, unsupported OS, screen-off, process death, and an elapsed 60-second access window do not grant a bypass.
+- Settings history/edit/search, keyboard history, clipboard suggestion and saved file access from newly opened history URIs are gated. The active keyboard history closes on relock. No payload is transferred to a provider. Explicit Android-system text paste remains distinct from NATIQ's saved history.
+- As an interim measure, manual plaintext backup and restore are blocked while lock is enabled, and Preview [Android Auto Backup/device transfer rules](https://developer.android.com/identity/data/autobackup) exclude the clipboard database, journal files and clipboard media. These rules do not delete prior exports. Turning off the lock requires the same Android credential.
+- Exact local focused XML: **154 passed, 0 failed or skipped**, including fail-closed credential/timing predicates and a simulated screen-off, with the Activity verified non-exported in the Preview manifest. The inherited stackless local `DefaultDispatcher` warning recurred without failing tests; independent CI remains separate.
+- This is access control, not at-rest encryption. It does not revoke contents already pasted or read by another app, and real Android credential behavior still needs device acceptance. No APK assembled; no F1/F2 gate accepted. Next: guarded Android Keystore storage and a verified, non-destructive encrypted migration; preserve compatible backup paths, then remaining writing tools and compliant provider.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

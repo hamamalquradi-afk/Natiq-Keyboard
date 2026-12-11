@@ -18,6 +18,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -33,6 +34,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.widget.doAfterTextChanged
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.NatiqClipboardLock
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.database.ClipboardFolder
 import helium314.keyboard.latin.database.ClipboardTextEdit
@@ -44,13 +46,42 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal const val NATIQ_MANAGE_CLIPBOARD = "natiq_manage_saved_clipboard"
+internal const val NATIQ_CLIPBOARD_LOCK = "natiq_clipboard_lock_configuration"
+
+@Composable
+internal fun NatiqClipboardLockPreference(setting: Setting) {
+    val context = LocalContext.current
+    val revision by NatiqClipboardLock.changes.collectAsState()
+    val enabled = remember(revision) { NatiqClipboardLock.enabled(context) }
+    Preference(setting.title, { NatiqClipboardLock.requestToggle(context) },
+        description = setting.description) {
+        Text(stringResource(if (enabled) R.string.natiq_clipboard_lock_on else R.string.natiq_clipboard_lock_off))
+    }
+}
 
 @Composable
 internal fun NatiqClipboardPreference(setting: Setting) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
+    val revision by NatiqClipboardLock.changes.collectAsState()
+    val locked = remember(revision) { NatiqClipboardLock.isLocked(context) }
     Preference(setting.title, onClick = { open = true }, description = setting.description)
     if (open) {
+        if (locked) {
+            AlertDialog(
+                onDismissRequest = { open = false },
+                text = { Text(stringResource(R.string.natiq_clipboard_lock_locked)) },
+                confirmButton = {
+                    TextButton(onClick = { NatiqClipboardLock.requestUnlock(context) }) {
+                        Text(stringResource(R.string.natiq_clipboard_lock_unlock))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) }
+                },
+            )
+            return
+        }
         val dao = remember { ClipboardDao.getInstance(context.applicationContext) }
         if (dao == null) {
             AlertDialog(
@@ -68,6 +99,7 @@ internal fun NatiqClipboardPreference(setting: Setting) {
 
 @Composable
 private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
+    val context = LocalContext.current
     val secureWindow = remember { DialogProperties(securePolicy = SecureFlagPolicy.SecureOn) }
     var rows by remember(dao) { mutableStateOf(dao.textHistorySnapshot()) }
     var query by remember { mutableStateOf("") }
@@ -93,6 +125,7 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = {
+                    if (NatiqClipboardLock.isLocked(context)) return@TextButton
                     val created = runCatching { dao.ensureFolder(name) }.getOrNull()
                     if (created == null) failed = true
                     else {
@@ -142,6 +175,7 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = {
+                    if (NatiqClipboardLock.isLocked(context)) return@TextButton
                     val result = dao.editText(selected, draft, destination)
                     if (result == ClipboardTextEdit.SAVED) {
                         rows = dao.textHistorySnapshot()

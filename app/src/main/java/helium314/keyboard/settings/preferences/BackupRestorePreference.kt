@@ -19,6 +19,7 @@ import helium314.keyboard.dictionarypack.DictionaryPackConstants
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.emoji.SupportedEmojis
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.NatiqClipboardLock
 import helium314.keyboard.latin.common.FileUtils
 import helium314.keyboard.latin.database.Database
 import helium314.keyboard.latin.settings.Settings
@@ -98,6 +99,10 @@ fun BackupRestorePreference(setting: Setting) {
 private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLauncher<Intent, ActivityResult> {
     val ctx = LocalContext.current
     return filePicker { uri ->
+        if (NatiqClipboardLock.enabled(ctx)) {
+            onError("b" + ctx.getString(R.string.natiq_clipboard_lock_backup_blocked))
+            return@filePicker
+        }
         // zip all files matching the backup patterns
         // essentially this is the typed words information, and user-added dictionaries
         val filesDir = ctx.filesDir ?: return@filePicker
@@ -167,6 +172,10 @@ private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLaun
 private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLauncher<Intent, ActivityResult> {
     val ctx = LocalContext.current
     return filePicker { uri ->
+        if (NatiqClipboardLock.enabled(ctx)) {
+            onError("r" + ctx.getString(R.string.natiq_clipboard_lock_backup_blocked))
+            return@filePicker
+        }
         val wait = CountDownLatch(1)
         ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
             val restoredDb = ctx.getDatabasePath(Database.NAME + "_restored")

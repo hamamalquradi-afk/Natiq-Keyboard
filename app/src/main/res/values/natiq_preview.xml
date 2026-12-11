@@ -43,4 +43,13 @@
     <string name="natiq_clipboard_folder_error">Use a non-empty name of up to 80 characters.</string>
     <string name="natiq_clipboard_no_folder">No folder</string>
     <string name="natiq_clipboard_all_folders">All folders</string>
+    <string name="natiq_clipboard_lock_option">Lock clipboard history</string>
+    <string name="natiq_clipboard_lock_description">Use your Android screen lock to protect saved clips.</string>
+    <string name="natiq_clipboard_lock_locked">Clipboard history is locked.</string>
+    <string name="natiq_clipboard_lock_unlock">Unlock clipboard</string>
+    <string name="natiq_clipboard_lock_prompt">Confirm your screen-lock PIN, pattern or password.</string>
+    <string name="natiq_clipboard_lock_unavailable">Set up a screen lock in Android settings first.</string>
+    <string name="natiq_clipboard_lock_backup_blocked">Clipboard backups require encryption when the clipboard lock is enabled.</string>
+    <string name="natiq_clipboard_lock_on">On</string>
+    <string name="natiq_clipboard_lock_off">Off</string>
 </resources>

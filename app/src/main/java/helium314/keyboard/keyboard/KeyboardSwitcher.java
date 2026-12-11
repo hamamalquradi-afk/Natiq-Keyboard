@@ -44,6 +44,7 @@ import helium314.keyboard.latin.CapsMode;
 import helium314.keyboard.latin.InputView;
 import helium314.keyboard.latin.KeyboardWrapperView;
 import helium314.keyboard.latin.LatinIME;
+import helium314.keyboard.latin.NatiqClipboardLock;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.RichInputMethodManager;
 import helium314.keyboard.latin.RichInputMethodSubtype;
@@ -684,6 +685,11 @@ public final class KeyboardSwitcher {
             mEmojiPalettesView.startEmojiPalettes(mKeyboardView.getKeyVisualAttribute(),
                 mLatinIME.getCurrentInputEditorInfo(), mLatinIME.mKeyboardActionListener);
             mEmojiPalettesView.setVisibility(View.VISIBLE);
+        }
+
+        @Override
+        public boolean canShowClipboardKeyboard() {
+            return mLatinIME != null && !NatiqClipboardLock.isLocked(mLatinIME);
         }
 
         @Override

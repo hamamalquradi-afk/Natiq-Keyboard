@@ -1,3 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <application android:fullBackupContent="@xml/natiq_backup_rules"
+                 android:dataExtractionRules="@xml/natiq_data_extraction">
+        <activity android:name="helium314.keyboard.latin.NatiqClipboardUnlockActivity"
+                  android:exported="false"
+                  android:directBootAware="false"
+                  android:excludeFromRecents="true"
+                  android:theme="@style/platformActivityTheme" />
+    </application>
 </manifest>

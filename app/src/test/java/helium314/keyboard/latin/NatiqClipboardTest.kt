@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import android.app.KeyguardManager
+import android.content.ComponentName
+import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
+import android.os.PowerManager
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
@@ -15,6 +19,7 @@ import helium314.keyboard.latin.database.filterClipboardText
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -196,6 +201,50 @@ class NatiqClipboardTest {
             dao.clear()
             context.deleteDatabase(name)
         }
+    }
+
+    @Test fun clipboardAccessWindowFailsClosedWithoutCredentialsOrAfterExpiry() {
+        assertFalse(shouldLock(false, null, 0, interactive = false, deviceUnlocked = false))
+        assertTrue(shouldLock(true, null, 0, interactive = true, deviceUnlocked = true))
+        assertFalse(shouldLock(true, 101, 100, interactive = true, deviceUnlocked = true))
+        assertTrue(shouldLock(true, 101, 101, interactive = true, deviceUnlocked = true))
+        assertTrue(shouldLock(true, 101, 100, interactive = false, deviceUnlocked = true))
+        assertTrue(shouldLock(true, 101, 100, interactive = true, deviceUnlocked = false))
+    }
+
+    @Test fun clipboardLockUsesPrivateActivityAndRevokesAccessOnScreenOff() {
+        val app = RuntimeEnvironment.getApplication()
+        val manager = shadowOf(app.getSystemService(KeyguardManager::class.java))
+        val power = shadowOf(app.getSystemService(PowerManager::class.java))
+        manager.setIsDeviceSecure(true)
+        manager.setKeyguardLocked(false)
+        power.setIsInteractive(true)
+        val component = ComponentName(app, NatiqClipboardUnlockActivity::class.java)
+        val info = app.packageManager.getActivityInfo(component, 0)
+        assertFalse(info.exported)
+        assertFalse(info.directBootAware)
+        try {
+            NatiqClipboardLock.authenticated(app, NatiqClipboardLock.ACTION_ENABLE)
+            assertTrue(NatiqClipboardLock.enabled(app))
+            assertTrue(NatiqClipboardLock.isLocked(app))
+            NatiqClipboardLock.authenticated(app, NatiqClipboardLock.ACTION_UNLOCK)
+            assertFalse(NatiqClipboardLock.isLocked(app))
+            power.setIsInteractive(false)
+            assertTrue(NatiqClipboardLock.isLocked(app))
+            val event = Intent(Intent.ACTION_SCREEN_OFF)
+            shadowOf(app).registeredReceivers.filter { it.intentFilter.hasAction(event.action) }
+                .forEach { it.broadcastReceiver.onReceive(app, event) }
+            power.setIsInteractive(true)
+            assertTrue(NatiqClipboardLock.isLocked(app), "Waking the phone must not revive access")
+            manager.setIsDeviceSecure(false)
+            NatiqClipboardLock.authenticated(app, NatiqClipboardLock.ACTION_DISABLE)
+            assertTrue(NatiqClipboardLock.enabled(app))
+        } finally {
+            manager.setIsDeviceSecure(true)
+            power.setIsInteractive(true)
+            NatiqClipboardLock.authenticated(app, NatiqClipboardLock.ACTION_DISABLE)
+        }
+        assertFalse(NatiqClipboardLock.enabled(app))
     }
 
     @Test fun staleRowsAndBulkClearProtectPinnedRows() {

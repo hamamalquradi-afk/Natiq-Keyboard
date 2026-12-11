@@ -7,11 +7,13 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.SystemClock
+import android.os.ParcelFileDescriptor
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.core.database.getStringOrNull
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.ClipboardHistoryEntry
+import helium314.keyboard.latin.NatiqClipboardLock
 import helium314.keyboard.latin.common.FileUtils
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -386,4 +388,10 @@ class ClipboardDao internal constructor(private val db: Database) {
     }
 }
 
-class ClipboardContentProvider : FileProvider()
+class ClipboardContentProvider : FileProvider() {
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
+        val ctx = context ?: throw java.io.FileNotFoundException()
+        if (NatiqClipboardLock.isLocked(ctx)) throw java.io.FileNotFoundException("Clipboard is locked")
+        return super.openFile(uri, mode)
+    }
+}
