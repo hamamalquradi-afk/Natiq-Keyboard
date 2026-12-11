@@ -21,7 +21,6 @@ internal class ClipboardMediaStore(
 ) {
     private val directory = File(context.noBackupFilesDir, "natiq-clipboard-media-v1")
 
-    @Synchronized
     fun put(input: InputStream, canAccess: () -> Boolean): UUID {
         requireAccess(canAccess)
         val content = readBounded(input, ClipboardMediaCrypto.MAX_CONTENT_BYTES)
@@ -31,6 +30,10 @@ internal class ClipboardMediaStore(
         } finally {
             content.fill(0)
         }
+        return synchronized(this) { persist(id, envelope, canAccess) }
+    }
+
+    private fun persist(id: UUID, envelope: ByteArray, canAccess: () -> Boolean): UUID {
         requireAccess(canAccess)
         if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory)
             throw IOException("Cannot create private clipboard media store")
@@ -76,6 +79,19 @@ internal class ClipboardMediaStore(
     /** Used by the owning clipboard transaction when a row is not saved or is deleted. */
     @Synchronized
     fun delete(id: UUID) = file(id).delete()
+
+    @Synchronized
+    fun length(id: UUID): Long = file(id).baseFile.length()
+
+    @Synchronized
+    fun removeOrphans(retained: Set<UUID>) {
+        if (!directory.isDirectory) return
+        val candidates = directory.listFiles().orEmpty().mapNotNull {
+            parseClipboardMediaUuid(it.name.substringBefore(".ncm"))
+                ?.takeIf { id -> it.name in listOf("$id.ncm", "$id.ncm.new", "$id.ncm.bak") }
+        }.toSet()
+        (candidates - retained).forEach { file(it).delete() }
+    }
 
     private fun file(id: UUID) = AtomicFile(File(directory, "$id.ncm"))
 

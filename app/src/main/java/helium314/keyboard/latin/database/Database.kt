@@ -56,7 +56,7 @@ class Database internal constructor(context: Context, name: String = NAME) : SQL
 
             try {
                 val containsCiphertext = otherDb.readableDatabase.rawQuery(
-                    "SELECT 1 FROM CLIPBOARD WHERE TEXT_CIPHER IS NOT NULL UNION ALL SELECT 1 FROM CLIPBOARD_FOLDER WHERE NAME_CIPHER IS NOT NULL LIMIT 1", null,
+                    "SELECT 1 FROM CLIPBOARD WHERE TEXT_CIPHER IS NOT NULL OR FILE LIKE 'natiq-media:%' UNION ALL SELECT 1 FROM CLIPBOARD_FOLDER WHERE NAME_CIPHER IS NOT NULL LIMIT 1", null,
                 ).use { it.moveToFirst() }
                 check(!containsCiphertext) { "Device-encrypted clipboard data cannot be imported from raw database backups" }
                 try {

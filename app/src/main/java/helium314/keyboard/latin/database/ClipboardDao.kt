@@ -18,13 +18,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.atomic.AtomicBoolean
 import android.os.UserManager
 import androidx.core.database.sqlite.transaction
-import android.os.ParcelFileDescriptor
 import android.webkit.MimeTypeMap
-import androidx.core.content.FileProvider
 import androidx.core.database.getStringOrNull
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.ClipboardHistoryEntry
-import helium314.keyboard.latin.NatiqClipboardLock
 import helium314.keyboard.latin.common.FileUtils
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -32,6 +29,8 @@ import helium314.keyboard.latin.utils.ChecksumCalculator
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.prefs
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.InputStream
 import java.text.Normalizer
 import java.util.Locale
 import java.util.UUID
@@ -39,7 +38,11 @@ import kotlin.collections.joinToString
 
 /** Class providing cached access to the clipboard table */
 // currently we should not need to worry about synchronizing access (though maybe we could addClip in a coroutine, then it might be relevant)
-class ClipboardDao internal constructor(private val db: Database, keyProvider: ClipboardKeyProvider? = null) {
+class ClipboardDao internal constructor(
+    private val db: Database,
+    keyProvider: ClipboardKeyProvider? = null,
+    mediaContext: Context? = null,
+) {
     interface Listener {
         fun onClipInserted(position: Int)
         fun onClipsRemoved(position: Int, count: Int)
@@ -61,11 +64,13 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
 
     private val storageKey = keyProvider?.let { provider ->
         val containsCiphertext = db.writableDatabase.rawQuery(
-            "SELECT 1 FROM $TABLE WHERE $COLUMN_CIPHER IS NOT NULL UNION ALL " +
+            "SELECT 1 FROM $TABLE WHERE $COLUMN_CIPHER IS NOT NULL OR $COLUMN_FILE LIKE 'natiq-media:%' UNION ALL " +
                 "SELECT 1 FROM $FOLDER_TABLE WHERE $COLUMN_FOLDER_CIPHER IS NOT NULL LIMIT 1", null,
         ).use { it.moveToFirst() }
         provider.key(allowCreate = !containsCiphertext)
     }
+    private val media = if (storageKey != null && mediaContext != null)
+        ClipboardMediaStore(mediaContext, ClipboardMediaCrypto(storageKey)) else null
     private val crypto = storageKey?.let { ClipboardTextCrypto(it) }
     private val folderCrypto = storageKey?.let { ClipboardTextCrypto(it, ClipboardTextCrypto.Purpose.FOLDER) }
 
@@ -183,6 +188,8 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
     }
 
     fun addClipUri(timestamp: Long, pinned: Boolean, uri: Uri, description: ClipDescription, context: Context) = synchronized(this) {
+        // Protected Preview images must never fall back to the legacy plaintext path.
+        if (BuildConfig.BUILD_TYPE == "preview") return@synchronized
         clearOldClips()
         val extension = if (description.mimeTypeCount == 0) ""
             else ".${MimeTypeMap.getSingleton().getExtensionFromMimeType(description.getMimeType(0))}"
@@ -215,16 +222,82 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
         }
     }
 
+    internal fun saveProtectedMedia(
+        timestamp: Long, caption: String?, mimeTypes: List<String>, input: InputStream,
+        prefs: SharedPreferences, canAccess: () -> Boolean,
+    ): ClipboardHistoryEntry {
+        val store = media ?: throw FileNotFoundException("Protected clipboard media unavailable")
+        val types = mimeTypes.filter(::isClipboardImageMime).distinct()
+        if (types.isEmpty() || !canAccess()) throw FileNotFoundException("Clipboard media unavailable")
+        val token = store.put(input, canAccess)
+        val filename = CLIPBOARD_MEDIA_PREFIX + token
+        return synchronized(this) {
+            val row = try {
+                db.writableDatabase.transaction {
+                    val values = ContentValues(4).apply {
+                        put(COLUMN_TIMESTAMP, timestamp)
+                        put(COLUMN_PINNED, false)
+                        put(COLUMN_FILE, filename)
+                        put(COLUMN_MIME_TYPE, types.joinToString("§"))
+                    }
+                    val id = insertOrThrow(TABLE, null, values)
+                    if (caption != null) {
+                        val textCrypto = checkNotNull(crypto)
+                        val encrypted = ContentValues(1).apply { put(COLUMN_CIPHER, textCrypto.seal(id, caption)) }
+                        check(update(TABLE, encrypted, "$COLUMN_ID = ?", arrayOf(id.toString())) == 1)
+                    }
+                    if (!canAccess()) throw FileNotFoundException("Clipboard media unavailable")
+                    ClipboardHistoryEntry(id, timestamp, false, caption, filename, types)
+                }
+            } catch (e: Exception) {
+                store.delete(token)
+                throw e
+            }
+            cache.add(row)
+            cache.sort()
+            deleteIfSizeExceeded(prefs)
+            notifyUi { it.onClipsReset() }
+            row
+        }
+    }
+
+    internal fun protectedMediaInfo(id: UUID): ClipboardHistoryEntry? = synchronized(this) {
+        cache.firstOrNull { it.filename == CLIPBOARD_MEDIA_PREFIX + id }
+    }
+
+    internal fun protectedMediaLength(id: UUID): Long? = synchronized(this) {
+        if (protectedMediaInfo(id) == null) return@synchronized null
+        media?.length(id)?.let { if (it > ClipboardMediaCrypto.ENVELOPE_OVERHEAD) it - ClipboardMediaCrypto.ENVELOPE_OVERHEAD else null }
+    }
+
+    internal fun readProtectedMedia(id: UUID, canAccess: () -> Boolean): ByteArray {
+        if (protectedMediaInfo(id) == null) throw FileNotFoundException("Clipboard media unavailable")
+        val bytes = (media ?: throw FileNotFoundException("Clipboard media unavailable")).read(id, canAccess)
+        if (protectedMediaInfo(id) == null) {
+            bytes.fill(0)
+            throw FileNotFoundException("Clipboard media unavailable")
+        }
+        return bytes
+    }
+
+    private fun removeStoredAsset(filename: String?) {
+        if (filename == null) return
+        if (filename.startsWith(CLIPBOARD_MEDIA_PREFIX)) {
+            parseProtectedClipboardFilename(filename)?.let { media?.delete(it) }
+        } else File(clipFilesDir, filename).delete()
+    }
+
     // keep pinned and the first non-pinned, others can be deleted
     private fun deleteIfSizeExceeded(prefs: SharedPreferences) {
-        val sizeLimit = prefs.getInt(Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT, Defaults.PREF_CLIPBOARD_FILES_SIZE_LIMIT) * 1000000
+        val sizeLimit = prefs.getInt(Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT, Defaults.PREF_CLIPBOARD_FILES_SIZE_LIMIT) * 1000000L
         var size = 0L
         var keepMin = 1
         val toRemove = mutableListOf<ClipboardHistoryEntry>()
         cache.forEach {
             if (it.filename == null) return@forEach
-            val file = File(clipFilesDir, it.filename)
-            size += file.length()
+            size += if (it.filename.startsWith(CLIPBOARD_MEDIA_PREFIX))
+                parseProtectedClipboardFilename(it.filename)?.let { id -> media?.length(id) } ?: 0L
+            else File(clipFilesDir, it.filename).length()
             if (it.isPinned)
                 return@forEach
             if (size > sizeLimit) {
@@ -527,7 +600,7 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
         if (entries.isEmpty()) return@synchronized
         db.writableDatabase.delete(TABLE, "$COLUMN_ID IN (${entries.joinToString(",") { it.id.toString() }})", null)
         cache.removeAll(entries)
-        entries.forEach { if (it.filename != null) File(clipFilesDir, it.filename).delete() }
+        entries.forEach { removeStoredAsset(it.filename) }
     }
 
     fun clearOldClips(now: Boolean = false) {
@@ -560,7 +633,8 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
         notifyUi { it.onClipsRemoved(0, previousCount) }
     }
 
-    fun cleanupFiles(prefs: SharedPreferences) {
+    fun cleanupFiles(prefs: SharedPreferences, pruneProtectedOrphans: Boolean = false): Unit = synchronized(this) {
+        if (pruneProtectedOrphans) media?.removeOrphans(cache.mapNotNull { parseProtectedClipboardFilename(it.filename) }.toSet())
         if (!prefs.getBoolean(Settings.PREF_CLIPBOARD_USE_FILES, Defaults.PREF_CLIPBOARD_USE_FILES)) {
             delete(cache.filter { it.filename != null && !it.isPinned })
             return
@@ -568,7 +642,7 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
 
         val files = clipFilesDir.listFiles()?.toMutableList() ?: return
         val fnames = files.mapTo(HashSet()) { it.name }
-        val entries = cache.filter { it.filename != null }
+        val entries = cache.filter { it.filename != null && !it.filename.startsWith(CLIPBOARD_MEDIA_PREFIX) }
         val enames = entries.mapTo(HashSet()) { it.filename }
 
         val filesToRemove = files.filter { it.name !in enames }
@@ -657,10 +731,10 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
             if (SystemClock.elapsedRealtime() < retryNotBefore) return null
             try {
                 val keyProvider = if (BuildConfig.BUILD_TYPE == "preview") AndroidClipboardKeyProvider else null
-                val created = ClipboardDao(Database.getInstance(context), keyProvider)
+                val created = ClipboardDao(Database.getInstance(context), keyProvider, context)
                 clipFilesDir = File(context.filesDir, "clipboard")
                 clipFilesDir.mkdirs()
-                created.cleanupFiles(context.prefs())
+                created.cleanupFiles(context.prefs(), pruneProtectedOrphans = true)
                 instance = created
                 initialized.value = created
             } catch (_: Exception) {
@@ -679,13 +753,5 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
                 types.add("*/*")
             return types
         }
-    }
-}
-
-class ClipboardContentProvider : FileProvider() {
-    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
-        val ctx = context ?: throw java.io.FileNotFoundException()
-        if (NatiqClipboardLock.isLocked(ctx)) throw java.io.FileNotFoundException("Clipboard is locked")
-        return super.openFile(uri, mode)
     }
 }

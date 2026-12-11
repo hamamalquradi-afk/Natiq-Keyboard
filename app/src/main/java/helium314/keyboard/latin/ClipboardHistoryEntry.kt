@@ -15,6 +15,9 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
 import androidx.core.view.inputmethod.InputContentInfoCompat
 import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.database.CLIPBOARD_MEDIA_PREFIX
+import helium314.keyboard.latin.database.parseProtectedClipboardFilename
+import helium314.keyboard.latin.database.protectedClipboardUri
 import java.io.File
 
 class ClipboardHistoryEntry(
@@ -44,20 +47,25 @@ class ClipboardHistoryEntry(
         return result
     }
 
-    fun getContentInfo(context: Context): InputContentInfoCompat =
-        InputContentInfoCompat(getContentUri(context)!!, ClipDescription(text, mimeTypes?.toTypedArray()), null)
+    fun getContentInfo(context: Context): InputContentInfoCompat? =
+        getContentUri(context)?.let { InputContentInfoCompat(it, ClipDescription(text, mimeTypes?.toTypedArray()), null) }
 
-    fun getContentUri(context: Context) = filename?.let { FileProvider.getUriForFile(
-        context,
-        context.packageName + ".clipprovider",
-        File(ClipboardDao.clipFilesDir, it)
-    ) }
+    fun getContentUri(context: Context) = filename?.let {
+        if (it.startsWith(CLIPBOARD_MEDIA_PREFIX)) {
+            parseProtectedClipboardFilename(it)?.let { id -> protectedClipboardUri(context, id) }
+        } else FileProvider.getUriForFile(
+            context,
+            context.packageName + ".clipprovider",
+            File(ClipboardDao.clipFilesDir, it),
+        )
+    }
 
     // todo: if slow we could decode images it in a coroutine, or use cached preview images
     @SuppressLint("SetTextI18n")
     fun setImageAndDescription(imageView: ImageView, textView: TextView) {
         if (mimeTypes == null || filename == null) return // should never happen
-        try {
+        // Protected images use the type icon until off-thread authenticated thumbnails are available.
+        if (!filename.startsWith(CLIPBOARD_MEDIA_PREFIX)) try {
             val path = File(ClipboardDao.clipFilesDir, filename).absolutePath
             val opt = BitmapFactory.Options()
             opt.inJustDecodeBounds = true

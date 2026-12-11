@@ -9,6 +9,8 @@ import android.content.ComponentName
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.os.PowerManager
+import android.system.ErrnoException
+import android.system.OsConstants
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
@@ -31,6 +33,9 @@ import helium314.keyboard.latin.database.ClipboardTextCrypto
 import helium314.keyboard.latin.database.ClipboardKeyProvider
 import helium314.keyboard.latin.database.ClipboardMediaCrypto
 import helium314.keyboard.latin.database.ClipboardMediaStore
+import helium314.keyboard.latin.database.ProtectedClipboardMediaReader
+import helium314.keyboard.latin.database.parseProtectedClipboardFilename
+import helium314.keyboard.latin.database.protectedClipboardUriId
 import helium314.keyboard.latin.database.Database
 import helium314.keyboard.latin.database.clipboardCopyTime
 import helium314.keyboard.latin.database.filterClipboardText
@@ -294,6 +299,82 @@ class NatiqClipboardTest {
         } finally {
             store.delete(keep)
         }
+    }
+
+    @Test fun protectedImageHistoryUsesOnlyEncryptedFilesAndGatedUriAfterReopen() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-media-flow.db"
+        val key = ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 61 }, "AES") }
+        val payload = byteArrayOf(17, 3, 45, 9)
+        val caption = "Synthetic private image"
+        lateinit var token: UUID
+        var rowId = 0L
+        val directory = File(context.noBackupFilesDir, "natiq-clipboard-media-v1")
+        try {
+            Database(context, name).use { db ->
+                val dao = ClipboardDao(db, key, context)
+                val row = dao.saveProtectedMedia(31, caption, listOf("image/png", "text/plain"),
+                    payload.inputStream(), context.prefs()) { true }
+                rowId = row.id
+                token = assertNotNull(parseProtectedClipboardFilename(row.filename))
+                val uri = assertNotNull(row.getContentInfo(context)).contentUri
+                assertEquals(token, protectedClipboardUriId(context, uri))
+                assertEquals(null, protectedClipboardUriId(context, uri.buildUpon().appendQueryParameter("x", "1").build()))
+                assertEquals(null, protectedClipboardUriId(context, uri.buildUpon().appendPath("extra").build()))
+                assertEquals(null, protectedClipboardUriId(context, uri.buildUpon().authority("foreign.clipprovider").build()))
+                assertEquals(null, protectedClipboardUriId(context, uri.buildUpon().fragment("fake").build()))
+                assertEquals(listOf("image/png"), row.mimeTypes)
+                assertEquals(payload.size.toLong(), dao.protectedMediaLength(token))
+                assertEquals(setOf("$token.ncm"), directory.list().orEmpty().toSet())
+                assertFalse(File(directory, "$token.ncm").readBytes().contentEquals(payload))
+                assertFalse(File(context.filesDir, "temp_clip").exists())
+                db.readableDatabase.rawQuery("SELECT TEXT,TEXT_CIPHER,FILE FROM CLIPBOARD", null).use {
+                    assertTrue(it.moveToFirst())
+                    assertTrue(it.isNull(0))
+                    assertTrue(it.getBlob(1).isNotEmpty())
+                    assertEquals(row.filename, it.getString(2))
+                }
+                var reads = 0
+                assertFailsWith<FileNotFoundException> {
+                    dao.saveProtectedMedia(32, null, listOf("image/png"), payload.inputStream(), context.prefs()) { ++reads < 6 }
+                }
+                assertEquals(setOf("$token.ncm"), directory.list().orEmpty().toSet())
+                assertEquals(1, dao.count())
+            }
+            Database(context, name).use { db ->
+                val dao = ClipboardDao(db, key, context)
+                assertEquals(caption, dao.findById(rowId)?.text)
+                assertContentEquals(payload, dao.readProtectedMedia(token) { true })
+                assertFailsWith<FileNotFoundException> { dao.readProtectedMedia(token) { false } }
+                assertTrue(dao.deleteUnpinnedEntry(assertNotNull(dao.findById(rowId))))
+                assertFailsWith<FileNotFoundException> { dao.readProtectedMedia(token) { true } }
+                assertEquals(0, dao.count())
+            }
+            assertTrue(directory.list().orEmpty().isEmpty())
+        } finally {
+            context.deleteDatabase(name)
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun protectedImageReaderSeeksAndRevokesBeforeCopyingMoreBytesOnRelock() {
+        var unlocked = true
+        var releases = 0
+        val bytes = byteArrayOf(1, 2, 3, 4, 5)
+        val destination = ByteArray(4)
+        val reader = ProtectedClipboardMediaReader(bytes, { unlocked }) { releases++ }
+        assertEquals(5L, reader.onGetSize())
+        assertEquals(2, reader.onRead(3, 4, destination))
+        assertContentEquals(byteArrayOf(4, 5, 0, 0), destination)
+        assertEquals(0, reader.onRead(99L, 4, destination))
+        assertEquals(OsConstants.EINVAL, assertFailsWith<ErrnoException> { reader.onRead(-1, 4, destination) }.errno)
+        unlocked = false
+        destination.fill(0)
+        assertEquals(OsConstants.EACCES, assertFailsWith<ErrnoException> { reader.onRead(0, 4, destination) }.errno)
+        assertContentEquals(ByteArray(bytes.size), bytes)
+        assertContentEquals(ByteArray(destination.size), destination)
+        reader.onRelease()
+        assertEquals(1, releases)
     }
 
     @Test fun noCaptureWithoutEditorOrForProtectedFields() {

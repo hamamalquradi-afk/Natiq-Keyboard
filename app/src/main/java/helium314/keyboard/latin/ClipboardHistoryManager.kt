@@ -7,6 +7,7 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import android.text.InputType
 import android.text.TextUtils
@@ -28,6 +29,9 @@ import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.isValidNumber
 import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.database.isClipboardImageMime
+import helium314.keyboard.latin.database.protectedClipboardUriId
+import helium314.keyboard.latin.database.parseProtectedClipboardFilename
 import helium314.keyboard.latin.databinding.ClipboardSuggestionBinding
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -39,6 +43,8 @@ import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -52,6 +58,7 @@ class ClipboardHistoryManager(
     private val clipboardDao: ClipboardDao? get() = ClipboardDao.getInstance(latinIME)
     private var historyListener: ClipboardDao.Listener? = null
     private var tempPrimaryClip = false
+    private var protectedCapture: Job? = null
     private val accessScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private fun locked() = NatiqClipboardLock.isLocked(latinIME)
@@ -119,8 +126,40 @@ class ClipboardHistoryManager(
             } catch (_: Exception) {
                 Log.w(TAG, "Clipboard capture unavailable")
             }
+        } else if (BuildConfig.BUILD_TYPE == "preview") {
+            val uri = clipItem.uri ?: return
+            if (Build.VERSION.SDK_INT >= 26) captureProtectedImage(uri, timeStamp, description)
         } else if (maySaveFromUri(clipItem.uri, latinIME)) {
             clipboardDao?.addClipUri(timeStamp, false, clipItem.uri, description, latinIME)
+        }
+    }
+
+    private fun captureProtectedImage(uri: Uri, timestamp: Long, description: ClipDescription) {
+        if (protectedCapture?.isActive == true || uri.scheme != "content" ||
+            uri.authority == latinIME.packageName + ".clipprovider") return
+        val types = (0 until description.mimeTypeCount).map(description::getMimeType).filter(::isClipboardImageMime)
+        if (types.isEmpty()) return
+        val prefs = latinIME.prefs()
+        if (!prefs.getBoolean(Settings.PREF_CLIPBOARD_USE_FILES, Defaults.PREF_CLIPBOARD_USE_FILES)) return
+        val editor = latinIME.currentInputEditorInfo ?: return
+        val caption = description.label?.take(512)?.toString()
+        protectedCapture = accessScope.launch(Dispatchers.IO) {
+            val canAccess = {
+                isActive && !locked() && latinIME.currentInputEditorInfo === editor &&
+                    canCaptureNatiqClipboard(editor, latinIME.mSettings.current.mIncognitoModeEnabled,
+                        latinIME.mSettings.current.mInputAttributes.mIsPasswordField) &&
+                    prefs.getBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, Defaults.PREF_ENABLE_CLIPBOARD_HISTORY) &&
+                    prefs.getBoolean(Settings.PREF_CLIPBOARD_USE_FILES, Defaults.PREF_CLIPBOARD_USE_FILES)
+            }
+            if (!canAccess()) return@launch
+            try {
+                val dao = clipboardDao ?: return@launch
+                latinIME.contentResolver.openInputStream(uri)?.use {
+                    dao.saveProtectedMedia(timestamp, caption, types, it, prefs, canAccess)
+                }
+            } catch (_: Exception) {
+                Log.w(TAG, "Protected clipboard image unavailable")
+            }
         }
     }
 
@@ -138,6 +177,8 @@ class ClipboardHistoryManager(
     // but KeyEvent.KEYCODE_PASTE for pasting from primary clip works fine
     // (actually we do change the primary clip, but (try to) revert immediately)
     fun pasteWithoutChangingClips(content: InputContentInfoCompat) {
+        // Protected saved images are delivered only to the current editor through its read grant.
+        if (protectedClipboardUriId(latinIME, content.contentUri) != null) return
         Log.d(TAG, "trying fallback pasting with system clipboard")
         val primaryClip = clipboardManager.primaryClip
         val tempClip = ClipData(content.description, ClipData.Item(content.contentUri))
@@ -160,7 +201,8 @@ class ClipboardHistoryManager(
                 Log.i(TAG, "could not go back to old primary clip", e)
                 // happens wen the clip was a file
                 // try to find it in out clipboard entries
-                val clip = if (locked()) null else clipboardDao?.getAll()?.firstOrNull { it.timeStamp == ClipboardManagerCompat.getClipTimestamp(primaryClip) }
+                val clip = if (locked()) null else clipboardDao?.getAll()?.firstOrNull { it.timeStamp == ClipboardManagerCompat.getClipTimestamp(primaryClip) &&
+                    parseProtectedClipboardFilename(it.filename) == null }
                 if (clip?.filename != null)
                     clipboardManager.setPrimaryClip(ClipData(
                         ClipDescription(clip.text, clip.mimeTypes?.toTypedArray()),
