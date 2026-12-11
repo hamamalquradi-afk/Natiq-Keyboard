@@ -35,6 +35,18 @@ public final class NatiqClipboardTestEditor extends Activity {
     private EditText editor;
     private boolean waitingForActiveEditor;
     private int attemptsRemaining;
+    private final Runnable requestImplicitImeIfStillHidden = () -> {
+        if (editor == null || !editor.hasWindowFocus() || !editor.hasFocus()) return;
+        final WindowInsets insets = editor.getRootWindowInsets();
+        if (insets != null && insets.isVisible(WindowInsets.Type.ime())) return;
+        final InputMethodManager imm = getSystemService(InputMethodManager.class);
+        if (!imm.isActive(editor) || !imm.isAcceptingText()) {
+            Log.i(TRACE, "fixture fallback skipped; editor connection no longer active");
+            return;
+        }
+        final boolean requested = imm.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT);
+        Log.i(TRACE, "served editor implicit show requested=" + requested);
+    };
     private final Runnable showWhenEditorIsServed = new Runnable() {
         @Override
         public void run() {
@@ -46,7 +58,7 @@ public final class NatiqClipboardTestEditor extends Activity {
             }
             // Window focus and an active InputConnection are separate Android events.
             final InputMethodManager imm = getSystemService(InputMethodManager.class);
-            if (!imm.isActive(editor)) {
+            if (!imm.isActive(editor) || !imm.isAcceptingText()) {
                 if (--attemptsRemaining > 0) {
                     editor.postDelayed(this, 100);
                 } else {
@@ -59,6 +71,9 @@ public final class NatiqClipboardTestEditor extends Activity {
             final WindowInsetsController controller = editor.getWindowInsetsController();
             if (controller != null) {
                 controller.show(WindowInsets.Type.ime());
+                // An insets show can be lost while control transfers on a cold start.
+                // Make one standard implicit request only if this same editor is still served.
+                editor.postDelayed(requestImplicitImeIfStillHidden, 700);
             } else {
                 imm.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT);
             }
@@ -90,7 +105,7 @@ public final class NatiqClipboardTestEditor extends Activity {
 
     private void installEditor(final boolean imageCase) {
         // Rebind a new native editor without tearing down the Android task/IME window.
-        if (editor != null) editor.removeCallbacks(showWhenEditorIsServed);
+        cancelImeRequests();
         editor = new EditText(this) {
             @Override
             public InputConnection onCreateInputConnection(final EditorInfo info) {
@@ -170,7 +185,7 @@ public final class NatiqClipboardTestEditor extends Activity {
 
     private void awaitServedEditor(final boolean hasFocus) {
         if (editor == null) return;
-        editor.removeCallbacks(showWhenEditorIsServed);
+        cancelImeRequests();
         waitingForActiveEditor = hasFocus;
         if (hasFocus) {
             attemptsRemaining = 25;
@@ -178,10 +193,16 @@ public final class NatiqClipboardTestEditor extends Activity {
         }
     }
 
+    private void cancelImeRequests() {
+        if (editor == null) return;
+        editor.removeCallbacks(showWhenEditorIsServed);
+        editor.removeCallbacks(requestImplicitImeIfStillHidden);
+    }
+
     @Override
     protected void onDestroy() {
         waitingForActiveEditor = false;
-        if (editor != null) editor.removeCallbacks(showWhenEditorIsServed);
+        cancelImeRequests();
         super.onDestroy();
     }
 }
