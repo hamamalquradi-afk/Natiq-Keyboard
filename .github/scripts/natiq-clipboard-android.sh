@@ -12,7 +12,7 @@ tests=(app/build/outputs/apk/androidTest/preview/*.apk)
 adb install "${apps[0]}" | tee "$dir/install.txt"
 adb install "${tests[0]}" | tee -a "$dir/install.txt"
 component="$(adb shell pm list instrumentation | tr -d '\r' | awk '/target=com[.]natiq[.]keyboard[)]/ {sub(/^instrumentation:/,""); print $1}')"
-[[ "$component" == */androidx.test.runner.AndroidJUnitRunner && "$component" != *$'\n'* ]]
+[[ "$component" == com.natiq.keyboard.test/androidx.test.runner.AndroidJUnitRunner ]]
 adb shell am instrument -w -r -e class helium314.keyboard.latin.NatiqClipboardPlatformTest "$component" | tr -d '\r' | tee "$dir/instrumentation.txt"
 grep -Eq '^OK \(5 tests\)$' "$dir/instrumentation.txt"
 ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$dir/instrumentation.txt"
@@ -30,6 +30,9 @@ printf 'selected=%s\n' "$selected" | tee -a "$dir/ime-selection.txt"
 # Render both results before evaluating success so neither failure hides the other.
 ime_failed=0
 for name in clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet protectedImageTileGrantsTheNativeReceiverTheOriginalPng; do
+    # The external fixture runs in the test APK's own process, not the IME process.
+    # Stop only that disposable host so a previous task/window cannot be reused.
+    adb shell am force-stop "${component%%/*}"
     output="$dir/ime-$name.txt"
     if ! adb shell am instrument -w -r -e class "helium314.keyboard.latin.NatiqClipboardImeTest#$name" "$component" | tr -d '\r' | tee "$output"; then
         ime_failed=1
@@ -39,4 +42,8 @@ for name in clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet protected
     fi
 done
 adb logcat -d -s NatiqImeFixture:I > "$dir/ime-receiver-logcat.txt"
+if [[ "$ime_failed" -ne 0 ]]; then
+    # Crash buffer belongs to this clean disposable emulator; both fixtures use only synthetic fixtures.
+    adb logcat -b crash -d > "$dir/ime-fixture-crash.txt"
+fi
 [[ "$ime_failed" -eq 0 ]]

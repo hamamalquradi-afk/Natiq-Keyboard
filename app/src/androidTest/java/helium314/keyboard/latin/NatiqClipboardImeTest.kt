@@ -13,15 +13,11 @@ import android.text.InputType
 import android.util.Log
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
-import android.view.inputmethod.InputConnectionWrapper
-import android.view.inputmethod.InputContentInfo
 import android.view.inputmethod.InputMethodManager
 import android.view.ContentInfo
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.settings.Settings
@@ -39,7 +35,6 @@ private const val CLIP = "NATIQ clipboard sample — مرحبًا"
 private const val SUFFIX = " keep this suffix"
 private const val TRACE = "NatiqImeFixture"
 private const val IMAGE_MODE = "natiq_fixture_image"
-private const val RECEIPT = "NATIQ fixture image checksum"
 
 private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256")
     .digest(bytes).joinToString("") { "%02x".format(it) }
@@ -52,13 +47,8 @@ class NatiqClipboardTestEditor : Activity() {
         val imageCase = intent.getBooleanExtra(IMAGE_MODE, false)
         editor = if (imageCase) object : EditText(this) {
             override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
-                val realConnection = super.onCreateInputConnection(outAttrs) ?: return null
-                Log.i(TRACE, "native editor advertises: " + outAttrs.contentMimeTypes.orEmpty().joinToString())
-                return object : InputConnectionWrapper(realConnection, false) {
-                    override fun commitContent(inputContentInfo: InputContentInfo, flags: Int, opts: Bundle?): Boolean {
-                        Log.i(TRACE, "editor commitContent received; flags=$flags")
-                        return super.commitContent(inputContentInfo, flags, opts)
-                    }
+                return super.onCreateInputConnection(outAttrs).also {
+                    Log.i(TRACE, "native editor advertises: " + outAttrs.contentMimeTypes.orEmpty().joinToString())
                 }
             }
         } else EditText(this)
@@ -68,40 +58,30 @@ class NatiqClipboardTestEditor : Activity() {
             setText(PREFIX + SUFFIX)
             setSelection(PREFIX.length)
         }
-        if (!imageCase) {
-            // Retain the small, previously verified text-only host for the regression case.
-            setContentView(editor)
-            editor.requestFocus()
-            return
-        }
-
-        val receipt = TextView(this).apply {
-            contentDescription = RECEIPT
-            text = "Waiting for synthetic image"
-        }
-        editor.setOnReceiveContentListener(arrayOf("image/png")) { _, payload ->
-            val clip = payload.clip
-            val uri = if (clip.itemCount == 1) clip.getItemAt(0).uri else null
-            Log.i(TRACE, "native receiver called: source=" + payload.source + ", hasUri=" + (uri != null))
-            if (payload.source != ContentInfo.SOURCE_INPUT_METHOD || uri == null) {
-                payload
-            } else {
-                val bytes = try {
-                    contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                } catch (e: Exception) {
-                    Log.w(TRACE, "native receiver read failed: " + e.javaClass.simpleName)
+        if (imageCase) {
+            // Use exactly the same root editor and focus path as the text fixture.
+            editor.stateDescription = "Waiting for synthetic image"
+            editor.setOnReceiveContentListener(arrayOf("image/png")) { _, payload ->
+                val clip = payload.clip
+                val uri = if (clip.itemCount == 1) clip.getItemAt(0).uri else null
+                Log.i(TRACE, "native receiver called: source=" + payload.source + ", hasUri=" + (uri != null))
+                if (payload.source != ContentInfo.SOURCE_INPUT_METHOD || uri == null) {
+                    payload
+                } else {
+                    val bytes = try {
+                        contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    } catch (e: Exception) {
+                        Log.w(TRACE, "native receiver read failed: " + e.javaClass.simpleName)
+                        null
+                    }
+                    editor.stateDescription = if (bytes != null) sha256(bytes) else "No provider data"
+                    Log.i(TRACE, "native receiver byte count=" + (bytes?.size ?: 0))
                     null
                 }
-                receipt.text = if (bytes != null) sha256(bytes) else "No provider data"
-                Log.i(TRACE, "native receiver byte count=" + (bytes?.size ?: 0))
-                null
             }
         }
-        setContentView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(receipt)
-            addView(editor, LinearLayout.LayoutParams(-1, 0, 1f))
-        })
+        setContentView(editor)
+        Log.i(TRACE, "fixture editor attached; image=$imageCase")
         editor.requestFocus()
     }
 
@@ -164,7 +144,7 @@ class NatiqClipboardImeTest {
                 it.packageName == app.packageName && it.contentDescription == imageLabel
             })
             waitFor("identical PNG received through native EditText") {
-                it.packageName == host && it.contentDescription == RECEIPT && it.text?.toString() == expectedDigest
+                it.packageName == host && it.contentDescription == EDITOR && it.stateDescription?.toString() == expectedDigest
             }
             waitFor("host text unchanged after image receipt") {
                 it.packageName == host && it.contentDescription == EDITOR &&
@@ -196,7 +176,10 @@ class NatiqClipboardImeTest {
         val command = automation.executeShellCommand("am start -W -f 0x10008000 -n $target --ez $IMAGE_MODE $imageCase")
         val launch = ParcelFileDescriptor.AutoCloseInputStream(command).bufferedReader().use { it.readText() }
         assertTrue("Fixture launch failed: $launch", launch.lineSequence().any { it.trim() == "Status: ok" })
-        waitFor("host editor") { it.packageName == host && it.contentDescription == EDITOR }
+        waitFor("host editor") {
+            it.packageName == host && it.contentDescription == EDITOR &&
+                (!imageCase || it.stateDescription == "Waiting for synthetic image")
+        }
         return host
     }
 

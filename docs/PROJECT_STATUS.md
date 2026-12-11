@@ -280,6 +280,12 @@
 - Restored the independently passing text-only host shape for the text test, and separated its instrumentation invocation from the rich-image editor. Explicit focus/show uses Android standard APIs. Both cases still require their original exact contents and keyboard-return checks; neither can hide a failure in the other. The image fixture now records advertised MIME types, actual commitContent delivery, native receive source and read result; timeout diagnostics summarize test window nodes without logging payload text or URI grants. No production clipboard permission or provider changes.
 - Kotlin instrumentation recompiled and Bash script passed locally. The new emulator run is pending. The former independent text proof remains valid for its earlier source; image paste, phone and third-party compatibility are not yet verified. No phase acceptance or APK delivery.
 
+## F2 scheduled continuation — recover the image test host
+
+- Incoming [Android 12 CI 48792474722](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48792474722), job 150008894649 and artifact 16527490006: both APK installs, five clipboard backend cases, two writing cases and the separate text-insertion touch case passed. The image attempt failed before checking clipboard behavior: its external fixture editor was not visible after Activity launch. No defect in production image insertion was established by this run. [Focused JVM CI 48792475218](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48792475218), artifact 16526407255, confirms 196 passes and zero failures, errors or skips.
+- The image test now uses the same single native EditText as the passing text fixture, without wrapping its input connection. The editor exposes the synthetic receipt checksum separately from its text. The disposable test host process is reset between cases and crash evidence is captured on failure. Direct changes to the test harness and manifest now trigger the emulator workflow. The test still requires the exact PNG SHA-256, untouched editor text, actual keyboard tile tap and return to the keyboard. No production permission or provider behavior changed.
+- Pending: verify native image receipt on Android 12, then cover remaining real IME navigation and supported host behaviors. Physical-device acceptance and compliant translation remain unresolved. No release APK or F2 acceptance.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint
