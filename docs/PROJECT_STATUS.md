@@ -211,6 +211,14 @@
 - Exact local focused JVM: 188 passed, zero failures, errors or skips. New database/file fixtures validate original digest matching and copy time, pinned state, folders, captions, shared references, reopen, repeat migration, delete of last reference, refusal of unrecognized/corrupt/oversized input, and rollback when the vault relocks during database update.
 - Cross-app Android URI grants, actual on-device Keystore migration and physical performance remain unverified. Translation remains blocked. No standalone APK or phase acceptance.
 
+## F2 scheduled continuation — Android clipboard platform verification
+
+- Incoming [legacy media migration CI 48740984816](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48740984816) succeeded; artifact 16500020327 XML confirms 188 passes with zero failures, errors or skips.
+- Added an integration-branch Android 12 x86_64 test workflow for clipboard-provider changes. It creates disposable test packages on a public standard runner, then uploads evidence logs only. It neither publishes an APK nor changes main or the Preview branch. The normal focused JVM workflow is unchanged.
+- Three instrumentation cases exercise the real Android Keystore-backed save and legacy migration, actual seek/read of a protected descriptor, read-only enforcement, deletion, and [Android URI grant/revocation](https://developer.android.com/reference/android/content/Context#grantUriPermission(java.lang.String,%20android.net.Uri,%20int)) using a separate shell UID on a disposable emulator. The lock case checks the opted-in locked policy and does not bypass device credentials. Synthetic image only; this is not a third-party editor, touchscreen typing, or physical-device acceptance test.
+- Local Kotlin instrumentation compilation succeeded; the runner script passed Bash syntax and the integration-only workflow parsed. GitHub documents [free standard hosted runners for public repositories](https://docs.github.com/en/actions/concepts/billing-and-usage).
+- Emulator execution results are pending until this workflow runs. Translation remains blocked. No phase accepted.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint

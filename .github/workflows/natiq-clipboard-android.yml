@@ -1,0 +1,60 @@
+name: NATIQ clipboard Android platform verification
+on:
+  push:
+    branches: ['integration/natiq-v1.0-simple-first']
+    paths:
+      - '.github/workflows/natiq-clipboard-android.yml'
+      - '.github/scripts/natiq-clipboard-android.sh'
+      - 'app/src/androidTest/**/NatiqClipboardPlatformTest.kt'
+      - 'app/src/main/java/helium314/keyboard/latin/database/Clipboard*'
+      - 'app/src/main/java/helium314/keyboard/latin/ClipboardHistoryEntry.kt'
+      - 'app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt'
+      - 'app/src/main/java/helium314/keyboard/latin/NatiqClipboardLock.kt'
+      - 'app/src/main/AndroidManifest.xml'
+permissions:
+  contents: read
+concurrency:
+  group: natiq-clipboard-android-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  clipboard-android12:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Build test-only Preview packages
+        run: |
+          sdkmanager --install 'platforms;android-37.0' 'ndk;28.0.13004108'
+          test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
+          grep -E '^Pkg.Revision[[:space:]]*=[[:space:]]*28\.0\.13004108$' "$ANDROID_HOME/ndk/28.0.13004108/source.properties"
+          python3 tools/natiq-preview-dictionaries/prepare.py "$RUNNER_TEMP/natiq-dicts"
+          ./gradlew --no-daemon :app:assemblePreview :app:assemblePreviewAndroidTest
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Check protected image URI behavior on Android 12
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 31
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash .github/scripts/natiq-clipboard-android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: natiq-clipboard-android12-evidence
+          path: natiq-clipboard-android-evidence/
+          if-no-files-found: ignore

@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.os.Process
+import android.provider.OpenableColumns
+import androidx.test.platform.app.InstrumentationRegistry
+import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.database.parseProtectedClipboardFilename
+import helium314.keyboard.latin.utils.ChecksumCalculator
+import helium314.keyboard.latin.utils.prefs
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileNotFoundException
+
+/** Runs only against a disposable Preview installation on Android 12 or newer. */
+class NatiqClipboardPlatformTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val app = instrumentation.targetContext
+
+    @Test fun androidKeystoreAndPlatformDescriptorRoundTripSyntheticImage() {
+        val dao = checkNotNull(ClipboardDao.getInstance(app))
+        val payload = image()
+        val entry = dao.saveProtectedMedia(201, "Synthetic preview fixture", listOf("image/png"),
+            payload.inputStream(), app.prefs()) { true }
+        val uri = checkNotNull(entry.getContentUri(app))
+        val id = checkNotNull(parseProtectedClipboardFilename(entry.filename))
+        val bytesOnDisk = File(app.noBackupFilesDir, "natiq-clipboard-media-v1/$id.ncm")
+        try {
+            assertTrue("The encrypted asset was not persisted", bytesOnDisk.isFile)
+            assertFalse("Plaintext image unexpectedly found at rest", bytesOnDisk.readBytes().contentEquals(payload))
+            assertFalse(File(app.filesDir, "temp_clip").exists())
+            assertEquals("image/png", app.contentResolver.getType(uri))
+            checkNotNull(app.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)).use {
+                assertTrue(it.moveToFirst())
+                assertEquals(payload.size.toLong(), it.getLong(0))
+            }
+            ParcelFileDescriptor.AutoCloseInputStream(
+                checkNotNull(app.contentResolver.openFileDescriptor(uri, "r")),
+            ).use {
+                assertEquals(payload.size.toLong(), it.channel.size())
+                it.channel.position(3L)
+                assertArrayEquals(payload.copyOfRange(3, payload.size), it.readBytes())
+                it.channel.position(0L)
+                assertArrayEquals(payload, it.readBytes())
+            }
+            try {
+                app.contentResolver.openFileDescriptor(uri, "w")?.close()
+                fail("The protected provider accepted write mode")
+            } catch (_: FileNotFoundException) {
+                // A protected descriptor must be opened read-only.
+            }
+        } finally {
+            dao.deleteUnpinnedEntry(entry)
+        }
+        assertFalse("Removing the last row did not remove its encrypted asset", bytesOnDisk.exists())
+        try {
+            app.contentResolver.openFileDescriptor(uri, "r")?.close()
+            fail("The provider opened a deleted asset")
+        } catch (_: FileNotFoundException) {
+            // Stale URI must not reveal bytes.
+        }
+    }
+
+    @Test fun separateShellUidNeedsExplicitGrantAndLosesItWhenRevokedOrLocked() {
+        val shellUid = executeShell("id -u").first.toString(Charsets.UTF_8).trim().toInt()
+        assertEquals(2000, shellUid)
+        assertNotEquals("This assertion must use a different process UID", Process.myUid(), shellUid)
+        val prefs = app.prefs()
+        val previous = if (prefs.contains(LOCK_PREF_FIXTURE)) prefs.getBoolean(LOCK_PREF_FIXTURE, false) else null
+        val dao = checkNotNull(ClipboardDao.getInstance(app))
+        val payload = image()
+        val entry = dao.saveProtectedMedia(202, null, listOf("image/png"), payload.inputStream(), prefs) { true }
+        val uri = checkNotNull(entry.getContentUri(app))
+        val readGrant = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        try {
+            assertNoShellImage(uri, payload)
+            app.grantUriPermission("com.android.shell", uri, readGrant)
+            val (output, error) = executeShell("content read --uri $uri")
+            assertTrue("Granted shell read wrote an error: ${error.toString(Charsets.UTF_8)}", error.isEmpty())
+            assertArrayEquals("Granted caller did not read the original synthetic bytes", payload, output)
+
+            // Exercise the production locked state without creating or bypassing a device credential.
+            assertTrue(prefs.edit().putBoolean(LOCK_PREF_FIXTURE, true).commit())
+            assertTrue(NatiqClipboardLock.isLocked(app))
+            assertNoShellImage(uri, payload)
+            assertTrue(prefs.edit().putBoolean(LOCK_PREF_FIXTURE, false).commit())
+            assertArrayEquals(payload, executeShell("content read --uri $uri").first)
+
+            app.revokeUriPermission(uri, readGrant)
+            assertNoShellImage(uri, payload)
+        } finally {
+            app.revokeUriPermission(uri, readGrant)
+            val restore = prefs.edit()
+            if (previous == null) restore.remove(LOCK_PREF_FIXTURE) else restore.putBoolean(LOCK_PREF_FIXTURE, previous)
+            restore.commit()
+            dao.deleteUnpinnedEntry(entry)
+        }
+    }
+
+    @Test fun legacyImageMigratesWithDeviceKeystoreAndRemainsReadableThroughProvider() {
+        val dao = checkNotNull(ClipboardDao.getInstance(app))
+        val payload = image()
+        val filename = checkNotNull(ChecksumCalculator.checksum(payload.inputStream())) + ".png"
+        val legacy = File(ClipboardDao.clipFilesDir, filename)
+        check(!legacy.exists())
+        legacy.writeBytes(payload)
+        dao.insertNewEntry(203, false, "Migration fixture", filename, listOf("image/png"), null)
+        val id = dao.getAll().single { it.filename == filename }.id
+        try {
+            assertEquals(1, dao.migrateLegacyImages(ClipboardDao.clipFilesDir) { true })
+            assertFalse(legacy.exists())
+            val migrated = checkNotNull(dao.findById(id))
+            assertEquals(203L, migrated.timeStamp)
+            assertEquals("Migration fixture", migrated.text)
+            assertNotNull(parseProtectedClipboardFilename(migrated.filename))
+            val uri = checkNotNull(migrated.getContentUri(app))
+            val readBack = checkNotNull(app.contentResolver.openInputStream(uri)).use { it.readBytes() }
+            assertArrayEquals(payload, readBack)
+        } finally {
+            dao.findById(id)?.let(dao::deleteUnpinnedEntry)
+            if (legacy.exists()) legacy.delete()
+        }
+    }
+
+    private fun assertNoShellImage(uri: Uri, expected: ByteArray) {
+        val (bytes, error) = executeShell("content read --uri $uri")
+        assertFalse("A caller without access received the image", expected.contentEquals(bytes))
+        assertTrue("Denial should have an error and no image bytes", error.isNotEmpty() && bytes.isEmpty())
+    }
+
+    private fun executeShell(command: String): Pair<ByteArray, ByteArray> {
+        val pipes = instrumentation.uiAutomation.executeShellCommandRwe(command)
+        pipes[1].close()
+        val output = ParcelFileDescriptor.AutoCloseInputStream(pipes[0]).use { it.readBytes() }
+        val error = ParcelFileDescriptor.AutoCloseInputStream(pipes[2]).use { it.readBytes() }
+        return output to error
+    }
+
+    private fun image(): ByteArray {
+        val bitmap = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+        return try {
+            bitmap.eraseColor(Color.BLUE)
+            ByteArrayOutputStream().use {
+                assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                it.toByteArray()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private companion object {
+        const val LOCK_PREF_FIXTURE = "natiq_clipboard_device_lock"
+    }
+}
