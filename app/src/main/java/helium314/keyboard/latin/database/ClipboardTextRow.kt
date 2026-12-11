@@ -13,6 +13,7 @@ internal class ClipboardTextRow(
     val text: String,
     val folderId: Long?,
     val copiedAt: Long = entry.timeStamp,
+    val lastUsedAt: Long? = entry.lastUsedAt,
 )
 
 internal data class ClipboardFolder(val id: Long, val name: String)
@@ -28,6 +29,16 @@ internal fun filterClipboardText(
         (folderId == null || it.folderId == folderId) && (!linksOnly || isClipboardLink(it.text)) &&
             (needle.isEmpty() || Normalizer.normalize(it.text, Normalizer.Form.NFC).contains(needle, ignoreCase = true))
     }
+}
+
+internal enum class ClipboardTextOrder { COPIED, USED }
+
+internal fun sortedClipboardText(rows: List<ClipboardTextRow>, order: ClipboardTextOrder): List<ClipboardTextRow> {
+    val copied = compareByDescending<ClipboardTextRow> { it.copiedAt }.thenByDescending { it.entry.id }
+    val comparator = if (order == ClipboardTextOrder.USED)
+        compareByDescending<ClipboardTextRow> { it.lastUsedAt ?: Long.MIN_VALUE }.then(copied)
+    else copied
+    return rows.sortedWith(comparator)
 }
 
 // Classify a whole copied web URL without opening it or rewriting the stored text.

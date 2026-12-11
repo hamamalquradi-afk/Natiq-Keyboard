@@ -54,4 +54,6 @@
     <string name="natiq_clipboard_lock_off">متوقّف</string>
     <string name="natiq_clipboard_show_links">عرض الروابط فقط</string>
     <string name="natiq_clipboard_show_all">عرض كل النصوص</string>
+    <string name="natiq_clipboard_sort_copied">الأحدث نسخًا</string>
+    <string name="natiq_clipboard_sort_used">الأحدث اختيارًا من السجل</string>
 </resources>

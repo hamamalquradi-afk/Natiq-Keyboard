@@ -13,6 +13,8 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.database.ClipboardTextOrder
+import helium314.keyboard.latin.database.sortedClipboardText
 import helium314.keyboard.latin.database.ClipboardTextEdit
 import helium314.keyboard.latin.database.ClipboardTextCrypto
 import helium314.keyboard.latin.database.ClipboardKeyProvider
@@ -138,6 +140,42 @@ class NatiqClipboardTest {
         }
     }
 
+    @Test fun copyOrderAndSelectionOrderRemainIndependentAcrossReopening() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-clipboard-sort.db"
+        try {
+            Database(context, name).use { db ->
+                val dao = ClipboardDao(db)
+                dao.addClip(10L, false, "older copied")
+                dao.addClip(20L, true, "newer copied")
+                dao.addClip(30L, false, "never selected")
+                val original = dao.textHistorySnapshot().single { it.text == "older copied" }
+                assertTrue(dao.recordTextSelection(original.entry, 60L))
+                assertFalse(dao.recordTextSelection(original.entry, 40L))
+                assertEquals(null, original.lastUsedAt)
+                val second = dao.textHistorySnapshot().single { it.text == "newer copied" }
+                assertTrue(dao.recordTextSelection(second.entry, 50L))
+                dao.addClip(35L, false, "older copied") // Copies do not advance the use timestamp.
+            }
+            Database(context, name).use { db ->
+                val dao = ClipboardDao(db)
+                val rows = dao.textHistorySnapshot()
+                assertEquals(listOf("older copied", "never selected", "newer copied"),
+                    sortedClipboardText(rows, ClipboardTextOrder.COPIED).map { it.text })
+                assertEquals(listOf("older copied", "newer copied", "never selected"),
+                    sortedClipboardText(rows, ClipboardTextOrder.USED).map { it.text })
+                assertEquals(35L, rows.single { it.text == "older copied" }.copiedAt)
+                val stale = rows.single { it.text == "older copied" }.entry
+                dao.clear()
+                dao.addClip(80L, false, "replacement")
+                assertFalse(dao.recordTextSelection(stale, 90L))
+                assertEquals(null, dao.textHistorySnapshot().single().lastUsedAt)
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun updatesOnlyTheSelectedTextAndPreservesMetadataAndLength() {
         val app = RuntimeEnvironment.getApplication()
         val dao = ClipboardDao(Database.getInstance(app))
@@ -185,7 +223,7 @@ class NatiqClipboardTest {
         }
         try {
             Database(context, name).use { upgraded ->
-                assertEquals(5, upgraded.readableDatabase.version)
+                assertEquals(6, upgraded.readableDatabase.version)
                 val dao = ClipboardDao(upgraded)
                 val row = dao.get(7)
                 assertEquals("محفوظ", row.text)
@@ -195,6 +233,43 @@ class NatiqClipboardTest {
                 assertEquals("test.png", dao.get(8).filename)
                 assertEquals(listOf("image/png"), dao.get(8).mimeTypes)
                 assertTrue(dao.folders().isEmpty())
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun upgradingEncryptedVersionFiveKeepsCiphertextPinnedAndUnselected() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-clipboard-encrypted-v5.db"
+        val file = context.getDatabasePath(name)
+        assertTrue(file.parentFile?.exists() == true || file.parentFile?.mkdirs() == true)
+        val key = SecretKeySpec(ByteArray(32) { 12 }, "AES")
+        val ciphertext = ClipboardTextCrypto(key).seal(7L, "نص تجريبي مشفر")
+        try {
+            SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+                old.execSQL(ClipboardDao.CREATE_TABLE)
+                old.execSQL(ClipboardDao.ADD_FILE_COLUMN)
+                old.execSQL(ClipboardDao.ADD_MIME_TYPE_COLUMN)
+                old.execSQL(ClipboardDao.CREATE_FOLDERS)
+                old.execSQL(ClipboardDao.ADD_FOLDER_COLUMN)
+                old.execSQL(ClipboardDao.ADD_CIPHER_COLUMN)
+                old.execSQL("INSERT INTO CLIPBOARD(ID,TIMESTAMP,PINNED,TEXT_CIPHER) VALUES(7,42,1,?)",
+                    arrayOf(ciphertext))
+                old.version = 5
+            }
+            Database(context, name).use { upgraded ->
+                val dao = ClipboardDao(upgraded, ClipboardKeyProvider { key })
+                val row = dao.textHistorySnapshot().single()
+                assertTrue(row.entry.isPinned)
+                assertEquals("نص تجريبي مشفر", row.text)
+                assertEquals(42L, row.copiedAt)
+                assertEquals(null, row.lastUsedAt)
+                upgraded.readableDatabase.rawQuery("SELECT TEXT, TEXT_CIPHER FROM CLIPBOARD", null).use {
+                    assertTrue(it.moveToFirst())
+                    assertTrue(it.isNull(0))
+                    assertContentEquals(ciphertext, it.getBlob(1))
+                }
             }
         } finally {
             context.deleteDatabase(name)

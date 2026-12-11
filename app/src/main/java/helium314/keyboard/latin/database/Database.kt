@@ -23,6 +23,7 @@ class Database internal constructor(context: Context, name: String = NAME) : SQL
             db.execSQL(ClipboardDao.ADD_FILE_COLUMN)
             db.execSQL(ClipboardDao.ADD_MIME_TYPE_COLUMN)
         }
+        if (oldVersion < 6) db.execSQL(ClipboardDao.ADD_LAST_USED_COLUMN)
         if (oldVersion < 5) db.execSQL(ClipboardDao.ADD_CIPHER_COLUMN)
         if (oldVersion < 4) {
             db.execSQL(ClipboardDao.CREATE_FOLDERS)
@@ -31,7 +32,7 @@ class Database internal constructor(context: Context, name: String = NAME) : SQL
     }
 
     companion object {
-        private const val VERSION = 5
+        private const val VERSION = 6
         const val NAME = "heliboard.db"
         private var instance: Database? = null
         @Synchronized fun getInstance(context: Context): Database {
@@ -69,7 +70,7 @@ class Database internal constructor(context: Context, name: String = NAME) : SQL
                                 }
                             }
                         }
-                        otherDb.readableDatabase.rawQuery("SELECT TIMESTAMP, PINNED, TEXT, FILE, MIME_TYPE, FOLDER_ID FROM CLIPBOARD", null)
+                        otherDb.readableDatabase.rawQuery("SELECT TIMESTAMP, PINNED, TEXT, FILE, MIME_TYPE, FOLDER_ID, LAST_USED FROM CLIPBOARD", null)
                             .use {
                                 clipDao.clear()
                                 while (it.moveToNext()) {
@@ -81,6 +82,7 @@ class Database internal constructor(context: Context, name: String = NAME) : SQL
                                         it.getStringOrNull(4)?.split("§"),
                                         null,
                                         if (it.isNull(5)) null else folderMap[it.getLong(5)],
+                                        if (it.isNull(6)) null else it.getLong(6).takeIf { time -> time > 0 },
                                     )
                                 }
                             }

@@ -25,7 +25,11 @@ class ClipboardHistoryEntry(
     val filename: String?,
     val mimeTypes: List<String>?,
     folderId: Long? = null,
+    lastUsedAt: Long? = null,
 ) : Comparable<ClipboardHistoryEntry> {
+    var lastUsedAt: Long? = lastUsedAt
+        internal set
+
     var folderId: Long? = folderId
         internal set
 

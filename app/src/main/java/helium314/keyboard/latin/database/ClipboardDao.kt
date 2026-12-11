@@ -97,7 +97,7 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
     private fun loadCache() = mutableListOf<ClipboardHistoryEntry>().apply {
         db.readableDatabase.query(
             TABLE,
-            arrayOf(COLUMN_ID, COLUMN_TIMESTAMP, COLUMN_PINNED, COLUMN_TEXT, COLUMN_FILE, COLUMN_MIME_TYPE, COLUMN_FOLDER, COLUMN_CIPHER),
+            arrayOf(COLUMN_ID, COLUMN_TIMESTAMP, COLUMN_PINNED, COLUMN_TEXT, COLUMN_FILE, COLUMN_MIME_TYPE, COLUMN_FOLDER, COLUMN_CIPHER, COLUMN_LAST_USED),
             null,
             null,
             null,
@@ -119,6 +119,7 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
                     it.getStringOrNull(4),
                     it.getStringOrNull(5)?.split('§')?.filter { it.isNotEmpty() },
                     if (it.isNull(6)) null else it.getLong(6),
+                    if (it.isNull(8)) null else it.getLong(8),
                 ))
             }
         }
@@ -193,7 +194,7 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
     /** only public for restoring backups */
     fun insertNewEntry(
         timestamp: Long, pinned: Boolean, text: String?, filename: String?,
-        mimeTypes: List<String>?, context: Context?, folderId: Long? = null,
+        mimeTypes: List<String>?, context: Context?, folderId: Long? = null, lastUsedAt: Long? = null,
     ) {
         val cv = ContentValues(6)
         cv.put(COLUMN_TIMESTAMP, timestamp)
@@ -203,6 +204,7 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
         // § should be a safe separator, not allowed in mime types: https://datatracker.ietf.org/doc/html/rfc6838#section-4.2
         cv.put(COLUMN_MIME_TYPE, mimeTypes?.joinToString("§"))
         cv.put(COLUMN_FOLDER, folderId)
+        cv.put(COLUMN_LAST_USED, lastUsedAt)
         val rowId = if (crypto != null && text != null) {
             db.writableDatabase.transaction {
                 val id = insertOrThrow(TABLE, null, cv)
@@ -212,7 +214,7 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
             }
         } else db.writableDatabase.insertOrThrow(TABLE, null, cv)
 
-        val entry = ClipboardHistoryEntry(rowId, timestamp, pinned, text, filename, mimeTypes, folderId)
+        val entry = ClipboardHistoryEntry(rowId, timestamp, pinned, text, filename, mimeTypes, folderId, lastUsedAt)
         if (filename != null && context != null)
             deleteIfSizeExceeded(context.prefs())
         cache.add(entry)
@@ -248,6 +250,18 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
             val text = entry.text ?: return@mapNotNull null
             if (entry.filename != null) null else ClipboardTextRow(entry, text, entry.folderId)
         }
+    }
+
+    // Records an explicit selection, not a guarantee that an external editor accepted the paste.
+    // A delayed action must not mark a different clip if SQLite reuses an ID.
+    internal fun recordTextSelection(entry: ClipboardHistoryEntry, whenSelected: Long): Boolean = synchronized(this) {
+        if (entry.filename != null || entry.text.isNullOrEmpty() || cache.none { it === entry } ||
+            whenSelected <= (entry.lastUsedAt ?: 0L)) return@synchronized false
+        val values = ContentValues(1).apply { put(COLUMN_LAST_USED, whenSelected) }
+        if (db.writableDatabase.update(TABLE, values, "$COLUMN_ID = ?", arrayOf(entry.id.toString())) != 1)
+            return@synchronized false
+        entry.lastUsedAt = whenSelected
+        true
     }
 
     internal fun folders(): List<ClipboardFolder> = synchronized(this) {
@@ -424,6 +438,7 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
         // ID is generated and returned on insert, see https://sqlite.org/rowidtable.html
         private const val COLUMN_ID = "ID"
         private const val COLUMN_TIMESTAMP = "TIMESTAMP"
+        private const val COLUMN_LAST_USED = "LAST_USED"
         private const val COLUMN_PINNED = "PINNED"
         private const val COLUMN_TEXT = "TEXT" // we could enforce unique text, but that's only necessary if we can drop the cache (later)
         private const val COLUMN_FILE = "FILE" // path relative to files dir
@@ -446,6 +461,7 @@ class ClipboardDao internal constructor(private val db: Database, keyProvider: C
                 NAME_KEY TEXT NOT NULL UNIQUE
             )
         """
+        const val ADD_LAST_USED_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_LAST_USED INTEGER"
         const val ADD_CIPHER_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_CIPHER BLOB"
         const val ADD_FOLDER_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_FOLDER INTEGER REFERENCES $FOLDER_TABLE($COLUMN_ID)"
 

@@ -54,4 +54,6 @@
     <string name="natiq_clipboard_lock_off">Off</string>
     <string name="natiq_clipboard_show_links">Show links only</string>
     <string name="natiq_clipboard_show_all">Show all text</string>
+    <string name="natiq_clipboard_sort_copied">Newest copied</string>
+    <string name="natiq_clipboard_sort_used">Recently selected from history</string>
 </resources>

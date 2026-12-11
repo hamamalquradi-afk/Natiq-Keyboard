@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
+import androidx.core.content.edit
 import androidx.core.widget.doAfterTextChanged
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.NatiqClipboardLock
@@ -40,6 +41,9 @@ import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.database.ClipboardFolder
 import helium314.keyboard.latin.database.ClipboardTextEdit
 import helium314.keyboard.latin.database.ClipboardTextRow
+import helium314.keyboard.latin.database.ClipboardTextOrder
+import helium314.keyboard.latin.database.sortedClipboardText
+import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.database.clipboardCopyTime
 import helium314.keyboard.latin.database.filterClipboardText
 import helium314.keyboard.settings.Setting
@@ -110,6 +114,8 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
     var folders by remember(dao) { mutableStateOf(dao.folders()) }
     var filter by remember { mutableStateOf<Long?>(null) }
     var linksOnly by remember { mutableStateOf(false) }
+    val prefs = remember(context) { context.prefs() }
+    var sortByUse by remember(prefs) { mutableStateOf(prefs.getBoolean("natiq_clipboard_sort_by_use", false)) }
     var creatingFolder by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ClipboardTextRow?>(null) }
     if (creatingFolder) {
@@ -198,8 +204,11 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
             },
         )
     } else {
-        val matches by produceState(emptyList<ClipboardTextRow>(), rows, query, filter, linksOnly) {
-            value = withContext(Dispatchers.Default) { filterClipboardText(rows, query, filter, linksOnly) }
+        val matches by produceState(emptyList<ClipboardTextRow>(), rows, query, filter, linksOnly, sortByUse) {
+            value = withContext(Dispatchers.Default) {
+                val order = if (sortByUse) ClipboardTextOrder.USED else ClipboardTextOrder.COPIED
+                sortedClipboardText(filterClipboardText(rows, query, filter, linksOnly), order)
+            }
         }
         AlertDialog(
             properties = secureWindow,
@@ -214,6 +223,10 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                     TextButton(onClick = { linksOnly = !linksOnly }) {
                         Text(stringResource(if (linksOnly) R.string.natiq_clipboard_show_all
                             else R.string.natiq_clipboard_show_links))
+                    }
+                    ClipboardSortMenu(sortByUse) { use ->
+                        sortByUse = use
+                        prefs.edit { putBoolean("natiq_clipboard_sort_by_use", use) }
                     }
                     PrivateClipboardField(query, stringResource(R.string.natiq_clipboard_search), false) {
                         query = it
@@ -244,6 +257,26 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                 TextButton(onClick = close) { Text(stringResource(android.R.string.ok)) }
             },
         )
+    }
+}
+
+@Composable
+private fun ClipboardSortMenu(sortByUse: Boolean, choose: (Boolean) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            Text(stringResource(if (sortByUse) R.string.natiq_clipboard_sort_used else R.string.natiq_clipboard_sort_copied))
+        }
+        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.natiq_clipboard_sort_copied)) }, onClick = {
+                choose(false)
+                expanded = false
+            })
+            DropdownMenuItem(text = { Text(stringResource(R.string.natiq_clipboard_sort_used)) }, onClick = {
+                choose(true)
+                expanded = false
+            })
+        }
     }
 }
 

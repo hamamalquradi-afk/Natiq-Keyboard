@@ -205,6 +205,22 @@ class ClipboardHistoryManager(
 
     fun getHistoryEntryContent(id: Long) = if (locked()) null else clipboardDao?.findById(id)
 
+    internal fun recordTextHistorySelection(entry: ClipboardHistoryEntry) {
+        if (BuildConfig.BUILD_TYPE != "preview" || locked() ||
+            !canCaptureNatiqClipboard(latinIME.currentInputEditorInfo, latinIME.mSettings.current.mIncognitoModeEnabled,
+                latinIME.mSettings.current.mInputAttributes.mIsPasswordField)) return
+        val dao = clipboardDao ?: return
+        val selectedAt = System.currentTimeMillis()
+        accessScope.launch(Dispatchers.IO) {
+            // Only a local timestamp; no source app, editor details or text are logged.
+            if (!locked()) try {
+                dao.recordTextSelection(entry, selectedAt)
+            } catch (_: Exception) {
+                Log.w(TAG, "Clipboard selection time could not be saved")
+            }
+        }
+    }
+
     fun setHistoryChangeListener(listener: ClipboardDao.Listener?) {
         historyListener = listener
         clipboardDao?.listener = listener

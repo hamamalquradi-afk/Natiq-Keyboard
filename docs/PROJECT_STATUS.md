@@ -116,6 +116,15 @@
 - Previous text encryption CI [48686489146](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48686489146) stopped before tests on attempt one due to Maven Central HTTP 429; one bounded retry succeeded without changing dependencies; independent XML in artifact 16476122428 verified 158 passes, zero failures, errors or skips.
 - Next: continue remaining F2 clipboard controls, at-rest protection of media and folder labels, and provider compliance. The translation provider and real-device checks remain outstanding.
 
+## F2 scheduled continuation — sort saved clipboard text
+
+- Incoming [links and copy-time CI 48690763549](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48690763549) succeeded; independent artifact 16477325652 contains 160 passes, zero failures, errors or skips.
+- CLIP-020 implementation for text in Preview Settings → Preferences → Clipboard history → Manage saved clipboard text: newest copied (default) or most recently selected from keyboard history. Unused entries follow used entries in copy-time order. The selected sort persists locally and combines with the folder, link and search filters.
+- A tap on a text entry records only its local selection time off the IME thread in eligible editors, not an app identifier, editor contents or proof that the host accepted insertion. No recording from protected/incognito fields, typing, auto-suggestions, settings views, or system paste. SQLite v5→v6 adds nullable LAST_USED and does not modify copy time, pin, folders or existing ciphertext. Raw Preview export remains blocked; compatible raw backup import retains a valid selection time if present.
+- Local focused JVM XML: 162 passed, zero failures, errors or skips. Tests cover independent ordering on reopen, late selections and stale rows, and migration of version-five ciphertext without alteration. Physical phone verification and media sorting are not claimed. No APK assembled and no phase accepted.
+- Translation remains BLOCKED. [MyMemory API documentation](https://mymemory.translated.net/doc/spec.php) caps queries at 500 UTF-8 bytes; its [anonymous limit](https://mymemory.translated.net/doc/usagelimits.php) is 5,000 characters per day. Current [terms](https://mymemory.translated.net/terms-and-conditions) do not establish suitable retention and downstream handling for NATIQ’s typed query text. No query text was sent and no provider was integrated.
+- Next: complete remaining F2 clipboard tools, encryption for folder labels and real media, and establish a compliant translation provider. F1/P00 and physical acceptance remain open.
+
 ## Historical checkpoint (retained for traceability)
 
 # NATIQ — current execution checkpoint
