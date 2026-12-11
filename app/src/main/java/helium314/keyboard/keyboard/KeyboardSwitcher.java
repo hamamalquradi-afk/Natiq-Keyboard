@@ -7,6 +7,7 @@
 package helium314.keyboard.keyboard;
 
 import android.annotation.SuppressLint;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
@@ -14,11 +15,14 @@ import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.os.IBinder;
 import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.animation.AnimationUtils;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodSubtype;
@@ -26,7 +30,6 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -53,6 +56,7 @@ import helium314.keyboard.latin.settings.SettingsKt;
 import helium314.keyboard.latin.settings.SettingsValues;
 import helium314.keyboard.latin.suggestions.SuggestionStripView;
 import helium314.keyboard.latin.utils.CapsModeUtils;
+import helium314.keyboard.latin.utils.DialogUtilsKt;
 import helium314.keyboard.latin.utils.FloatingKeyboardUtils;
 import helium314.keyboard.latin.utils.FoldableUtils;
 import helium314.keyboard.latin.utils.KtxKt;
@@ -452,29 +456,41 @@ public final class KeyboardSwitcher {
         mState.onEvent(event, currentAutoCapsState, currentRecapitalizeState);
     }
 
-    public void showNatiqLayoutSelector(final int caps, @Nullable final RecapitalizeMode recapitalize) {
-        if (mKeyboardView == null || !mKeyboardView.isShown() || mKeyboardLayoutSet == null) return;
-        final PopupMenu popup = new PopupMenu(mThemeContext, mKeyboardView, Gravity.END);
-        popup.getMenu().add(0, 1, 0, R.string.natiq_layout_typing);
-        popup.getMenu().add(0, 2, 1, R.string.layout_symbols);
-        popup.getMenu().add(0, 3, 2, R.string.natiq_layout_computer);
-        popup.getMenu().add(0, 4, 3, R.string.natiq_layout_programming);
-        popup.getMenu().add(0, 5, 4, R.string.natiq_layout_math);
-        popup.getMenu().add(0, 6, 5, R.string.natiq_layout_diacritics);
-        popup.setOnMenuItemClickListener(item -> {
-            final LayoutDirective.Utility layout = switch (item.getItemId()) {
-                case 1 -> null;
-                case 2 -> LayoutDirective.Utility.SYMBOLS;
-                case 3 -> LayoutDirective.Utility.NATIQ_COMPUTER;
-                case 4 -> LayoutDirective.Utility.NATIQ_PROGRAMMING;
-                case 5 -> LayoutDirective.Utility.NATIQ_MATH;
-                case 6 -> LayoutDirective.Utility.NATIQ_DIACRITICS;
-                default -> throw new IllegalArgumentException("Unknown NATIQ layout");
-            };
-            mState.chooseNatiqLayout(layout, caps, recapitalize);
-            return true;
-        });
-        popup.show();
+    @Nullable
+    public AlertDialog createNatiqLayoutSelector(final int caps, @Nullable final RecapitalizeMode recapitalize) {
+        if (mKeyboardView == null || !mKeyboardView.isShown() || mKeyboardLayoutSet == null) return null;
+        final IBinder token = mKeyboardView.getWindowToken();
+        if (token == null) return null;
+        final int[] labels = {R.string.natiq_layout_typing, R.string.layout_symbols, R.string.natiq_layout_computer,
+                R.string.natiq_layout_programming, R.string.natiq_layout_math, R.string.natiq_layout_diacritics};
+        final CharSequence[] items = new CharSequence[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            items[i] = mThemeContext.getText(labels[i]);
+        }
+        final AlertDialog dialog = new AlertDialog.Builder(DialogUtilsKt.getPlatformDialogThemeContext(mLatinIME))
+                .setTitle(R.string.natiq_layout_menu)
+                .setItems(items, (selection, index) -> {
+                    final LayoutDirective.Utility layout = switch (index) {
+                        case 0 -> null;
+                        case 1 -> LayoutDirective.Utility.SYMBOLS;
+                        case 2 -> LayoutDirective.Utility.NATIQ_COMPUTER;
+                        case 3 -> LayoutDirective.Utility.NATIQ_PROGRAMMING;
+                        case 4 -> LayoutDirective.Utility.NATIQ_MATH;
+                        case 5 -> LayoutDirective.Utility.NATIQ_DIACRITICS;
+                        default -> throw new IllegalArgumentException("Unknown NATIQ layout");
+                    };
+                    mState.chooseNatiqLayout(layout, caps, recapitalize);
+                })
+                .create();
+        final Window window = dialog.getWindow();
+        if (window == null) return null;
+        final WindowManager.LayoutParams attributes = window.getAttributes();
+        attributes.token = token;
+        attributes.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
+        window.setAttributes(attributes);
+        // Like the existing input-method picker, retain the input editor below the chooser.
+        window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
+        return dialog;
     }
 
     public boolean isShowingKeyboardId(@NonNull KeyboardElement... keyboardElements) {

@@ -1505,7 +1505,13 @@ public class LatinIME extends InputMethodService implements
         }
         if ("preview".equals(BuildConfig.BUILD_TYPE) && event.getKeyCode() == KeyCode.NATIQ_LAYOUTS) {
             stopNatiqVoice(true);
-            mKeyboardSwitcher.showNatiqLayoutSelector(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+            if (!isShowingOptionDialog()) {
+                mOptionsDialog = mKeyboardSwitcher.createNatiqLayoutSelector(
+                        getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+                if (mOptionsDialog != null) {
+                    mOptionsDialog.show();
+                }
+            }
             return;
         }
         if ("preview".equals(BuildConfig.BUILD_TYPE) && !event.isFunctionalKeyEvent()
