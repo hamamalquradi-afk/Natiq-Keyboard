@@ -58,7 +58,9 @@ if [[ "$ime_failed" -ne 0 ]]; then
     # only hardcoded synthetic input. Capture a failed selector rather than guessing
     # from the IME window type alone. Never capture a screenshot on a successful run.
     if grep -Fq 'No visible keyboard mode ' "$output"; then
-        adb exec-out screencap -p > "$dir/ime-modes-failure.png" || rm -f "$dir/ime-modes-failure.png"
+        adb pull /data/local/tmp/natiq-modes-failure.png "$dir/ime-modes-failure.png" ||
+            rm -f "$dir/ime-modes-failure.png"
+        adb shell rm -f /data/local/tmp/natiq-modes-failure.png
     fi
     adb logcat -b crash -d > "$dir/ime-fixture-crash.txt"
     # Retain only state booleans, never editor or input text.

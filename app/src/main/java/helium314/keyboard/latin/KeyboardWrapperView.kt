@@ -30,6 +30,16 @@ class KeyboardWrapperView @JvmOverloads constructor(
 
     var keyboardActionListener: KeyboardActionListener? = null
 
+    var natiqLayoutSelector: View? = null
+        set(value) {
+            field?.let(::removeView)
+            field = value
+            if (value != null) {
+                val keyboardHeight = findViewById<View>(R.id.keyboard_view).height
+                addView(value, LayoutParams(LayoutParams.MATCH_PARENT, keyboardHeight))
+            }
+        }
+
     private lateinit var stopOneHandedModeBtn: ImageButton
     private lateinit var switchOneHandedModeBtn: ImageButton
     private lateinit var resizeOneHandedModeBtn: ImageButton
@@ -148,6 +158,9 @@ class KeyboardWrapperView @JvmOverloads constructor(
                 keyboardLeft + keyboardView.measuredWidth,
                 keyboardView.measuredHeight
         )
+
+        // Keep the chooser in the same keyboard window, also in one-handed mode.
+        natiqLayoutSelector?.layout(0, 0, width, keyboardView.measuredHeight)
 
         val scale = Settings.getValues().mKeyboardHeightScale
         // scale one-handed mode button height if keyboard height scale is < 80%

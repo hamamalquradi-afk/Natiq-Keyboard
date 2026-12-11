@@ -98,9 +98,13 @@ class NatiqClipboardImeTest {
     @Test fun typingModesKeepTheEditorTextAndCaret() {
         prepareClipboard()
         val host = openHost()
-        fun tapKey(description: String) = tap(waitFor("keyboard key $description") {
-            it.packageName == app.packageName && it.contentDescription?.toString() == description
-        })
+        fun tapKey(description: String) {
+            val bounds = waitFor("keyboard key $description") {
+                it.packageName == app.packageName && it.contentDescription?.toString() == description
+            }
+            android.util.Log.i("NatiqImeFixture", "touch key=$description bounds=${bounds.toShortString()}")
+            tap(bounds)
+        }
         fun selectMode(label: Int) {
             tapKey(app.getString(R.string.natiq_layout_menu))
             val menuLabel = app.getString(label)
@@ -201,7 +205,15 @@ class NatiqClipboardImeTest {
         for (window in automation.windows) {
             window.root?.let { summarizeFixture(it, visible) }
         }
-        if (diagnoseModes) logModesWindows()
+        if (diagnoseModes) {
+            logModesWindows()
+            // Capture while the synthetic editor and keyboard are still active.
+            runCatching {
+                ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(
+                    "screencap -p /data/local/tmp/natiq-modes-failure.png"
+                )).use { it.readBytes() }
+            }
+        }
         throw AssertionError("No visible $label; windows=" + automation.windows.map { it.type } +
             "; fixture nodes=" + visible.joinToString())
     }

@@ -10,6 +10,7 @@ on:
       - 'app/src/main/java/helium314/keyboard/accessibility/KeyCodeDescriptionMapper.kt'
       - 'app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.java'
       - 'app/src/main/java/helium314/keyboard/latin/LatinIME.java'
+      - 'app/src/main/java/helium314/keyboard/latin/KeyboardWrapperView.kt'
       - 'app/src/androidTest/**/NatiqClipboardImeTest.kt'
       - 'app/src/androidTest/**/NatiqClipboardTestEditor.java'
       - 'app/src/androidTest/AndroidManifest.xml'

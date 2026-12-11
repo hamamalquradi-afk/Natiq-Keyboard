@@ -852,6 +852,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
+        mKeyboardSwitcher.dismissNatiqLayoutSelector();
         stopNatiqVoice(false);
         mHandler.onStartInput(editorInfo, restarting);
     }
@@ -865,6 +866,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInputView(final boolean finishingInput) {
+        mKeyboardSwitcher.dismissNatiqLayoutSelector();
         stopNatiqVoice(true);
         StatsUtils.onFinishInputView();
         mHandler.onFinishInputView(finishingInput);
@@ -1506,11 +1508,7 @@ public class LatinIME extends InputMethodService implements
         if ("preview".equals(BuildConfig.BUILD_TYPE) && event.getKeyCode() == KeyCode.NATIQ_LAYOUTS) {
             stopNatiqVoice(true);
             if (!isShowingOptionDialog()) {
-                mOptionsDialog = mKeyboardSwitcher.createNatiqLayoutSelector(
-                        getCurrentAutoCapsState(), getCurrentRecapitalizeState());
-                if (mOptionsDialog != null) {
-                    mOptionsDialog.show();
-                }
+                mKeyboardSwitcher.showNatiqLayoutSelector(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
             }
             return;
         }
