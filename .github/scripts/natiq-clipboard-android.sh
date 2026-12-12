@@ -24,8 +24,35 @@ tests=(app/build/outputs/apk/androidTest/preview/*.apk)
 [[ "${#apps[@]}" -eq 1 && "${#tests[@]}" -eq 1 ]]
 adb install "${apps[0]}" | tee "$dir/install.txt"
 adb install "${tests[0]}" | tee -a "$dir/install.txt"
-component="$(adb shell pm list instrumentation | tr -d '\r' | awk '/target=com[.]natiq[.]keyboard[)]/ {sub(/^instrumentation:/,""); print $1}')"
-[[ "$component" == com.natiq.keyboard.test/androidx.test.runner.AndroidJUnitRunner ]]
+# Android may publish the test runner and IME asynchronously after adb reports
+# a successful install. Wait for both exact registrations, not for test failures.
+expected_component=com.natiq.keyboard.test/androidx.test.runner.AndroidJUnitRunner
+component=
+ime=
+for ((attempt=1; attempt<=6; attempt++)); do
+    state="$(timeout 4s adb get-state 2>/dev/null || true)"
+    if [[ "$state" == device ]]; then
+        component="$(timeout 4s adb shell pm list instrumentation 2>/dev/null | tr -d '\r' |
+            awk '/target=com[.]natiq[.]keyboard[)]/ {sub(/^instrumentation:/,""); print $1}' || true)"
+        ime="$(timeout 4s adb shell ime list -a -s 2>/dev/null | tr -d '\r' |
+            grep '^com[.]natiq[.]keyboard/' || true)"
+    else
+        component=
+        ime=
+    fi
+    runner_ready=0
+    ime_ready=0
+    [[ "$component" == "$expected_component" ]] && runner_ready=1
+    [[ "$ime" != *$'\n'* && -n "$ime" ]] && ime_ready=1
+    printf 'attempt=%s device=%s runner=%s ime=%s\n' \
+        "$attempt" "${state:-unavailable}" "$runner_ready" "$ime_ready" | tee -a "$dir/install-registration.txt"
+    if [[ "$runner_ready" == 1 && "$ime_ready" == 1 ]]; then break; fi
+    sleep 1
+done
+if [[ "$runner_ready" != 1 || "$ime_ready" != 1 ]]; then
+    printf 'NATIQ instrumented installation did not register correctly on API %s.\n' "$actual_api" >&2
+    exit 1
+fi
 # The runner quits on the first invalid stage. Collect scoped device diagnostics
 # before returning failure, including if instrumentation crashes before any test.
 capture_platform_failure() {
@@ -57,8 +84,6 @@ run_platform_suite() {
     capture_platform_failure "$stage"
     return 1
 }
-ime="$(adb shell ime list -a -s | tr -d '\r' | grep '^com[.]natiq[.]keyboard/')"
-[[ "$ime" != *$'\n'* && -n "$ime" ]]
 adb shell ime enable "$ime" | tee "$dir/ime-selection.txt"
 adb shell ime set "$ime" | tee -a "$dir/ime-selection.txt"
 selected="$(adb shell settings get secure default_input_method | tr -d '\r')"

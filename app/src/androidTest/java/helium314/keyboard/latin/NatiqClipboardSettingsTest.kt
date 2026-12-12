@@ -61,15 +61,22 @@ class NatiqClipboardSettingsTest {
                     isClipboardSearch(it) && it.text?.toString() == query
                 }
             }
+            awaitSettled("both synthetic rows before searching") { visible ->
+                visible.any { label(it, arabic) } && visible.any { label(it, english) }
+            }
             setQuery("الحافظة")
-            awaitNode("Arabic matching row visible") { label(it, arabic) }
-            assertFalse("English nonmatching row remains visible", nodes().any { label(it, english) })
+            awaitSettled("Arabic match only after filtering") { visible ->
+                visible.any { label(it, arabic) } && visible.none { label(it, english) }
+            }
             setQuery("OrChArD")
-            awaitNode("English matching row visible") { label(it, english) }
-            assertFalse("Stale Arabic match remains visible", nodes().any { label(it, arabic) })
+            awaitSettled("English match only after filtering") { visible ->
+                visible.any { label(it, english) } && visible.none { label(it, arabic) }
+            }
             setQuery("unmatched-clipboard-fixture")
-            awaitNode("no-results message visible") { label(it, app.getString(R.string.natiq_clipboard_no_results)) }
-            assertFalse("An old match remains after an empty result", nodes().any { label(it, arabic) || label(it, english) })
+            val noResults = app.getString(R.string.natiq_clipboard_no_results)
+            awaitSettled("confirmed empty result without stale rows") { visible ->
+                visible.any { label(it, noResults) } && visible.none { label(it, arabic) || label(it, english) }
+            }
         } finally {
             instrumentation.runOnMainSync { settings.finish() }
             seeded.forEach { dao.deleteUnpinnedEntry(it) }
@@ -143,6 +150,19 @@ class NatiqClipboardSettingsTest {
         // Diagnostics contain only control classes/counts, not query or history text.
         throw AssertionError("Timed out: $reason; appNodes=${visible.size}; " +
             "editableActions=${visible.count(::canSetText)}; clickable=${visible.count { it.isClickable }}")
+    }
+
+    private fun awaitSettled(reason: String, predicate: (List<AccessibilityNodeInfo>) -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + 12_000
+        var consecutive = 0
+        while (SystemClock.uptimeMillis() < deadline) {
+            // A native field can reflect text before Compose draws the filtered
+            // rows; check both positive and negative evidence from one snapshot.
+            consecutive = if (predicate(nodes())) consecutive + 1 else 0
+            if (consecutive == 3) return
+            SystemClock.sleep(120)
+        }
+        throw AssertionError("Timed out: $reason")
     }
 
     private fun nodes(): List<AccessibilityNodeInfo> = buildList {
