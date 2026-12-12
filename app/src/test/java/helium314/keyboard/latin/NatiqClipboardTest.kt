@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.ComponentName
 import android.content.Intent
+import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -72,6 +73,52 @@ import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class NatiqClipboardTest {
+    @Test fun failedDuplicateTimestampWriteKeepsCachedOrderAndPinnedRowConsistent() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-duplicate-write-fixture.db"
+        val provider = ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 47 }, "AES") }
+        val text = "Pinned duplicate • ناطق"
+        try {
+            val originalId = Database(context, name).use { db ->
+                val vault = ClipboardDao(db, provider)
+                vault.addClip(10, true, text)
+                vault.addClip(20, true, "Other pinned")
+                val original = vault.getAll().single { it.text == text }
+                val connection = db.writableDatabase
+                connection.execSQL("""
+                    CREATE TRIGGER deny_duplicate_timestamp BEFORE UPDATE OF TIMESTAMP ON CLIPBOARD
+                    BEGIN SELECT RAISE(ABORT, 'fixture rejects timestamp write'); END
+                """.trimIndent())
+                assertFailsWith<SQLiteConstraintException> { vault.addClip(30, false, text) }
+                assertEquals(listOf(20L, 10L), vault.getAll().map { it.timeStamp })
+                assertTrue(original.isPinned)
+                connection.rawQuery("SELECT TIMESTAMP FROM CLIPBOARD WHERE ID = ?",
+                    arrayOf(original.id.toString())).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals(10L, cursor.getLong(0))
+                }
+
+                connection.execSQL("DROP TRIGGER deny_duplicate_timestamp")
+                vault.addClip(30, false, text)
+                val updated = vault.getAll()
+                assertEquals(listOf(30L, 20L), updated.map { it.timeStamp })
+                assertEquals(original.id, updated.first().id)
+                assertTrue(updated.first().isPinned)
+                original.id
+            }
+            Database(context, name).use { db ->
+                val restored = ClipboardDao(db, provider).getAll()
+                assertEquals(2, restored.size)
+                assertEquals(originalId, restored.first().id)
+                assertEquals(30L, restored.first().timeStamp)
+                assertEquals(text, restored.first().text)
+                assertTrue(restored.first().isPinned)
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun pinnedPhraseIsEncryptedPreservesInputAndReusesExistingRows() {
         val context = RuntimeEnvironment.getApplication()
         val name = "natiq-phrase-vault.db"

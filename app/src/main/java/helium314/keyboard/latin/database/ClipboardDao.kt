@@ -515,12 +515,12 @@ class ClipboardDao internal constructor(
 
     private fun updateTimestampAt(index: Int, timestamp: Long) {
         val entry = cache[index]
+        val cv = ContentValues(1).apply { put(COLUMN_TIMESTAMP, timestamp) }
+        // A rejected write must not reorder or retimestamp the visible history.
+        check(db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = ?", arrayOf(entry.id.toString())) == 1)
         entry.timeStamp = timestamp
         cache.sort()
         notifyUi { it.onClipMoved(index, cache.indexOf(entry)) }
-        val cv = ContentValues(1)
-        cv.put(COLUMN_TIMESTAMP, timestamp)
-        db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = ${entry.id}", null)
     }
 
     fun canDeleteEntry(entry: ClipboardHistoryEntry) = synchronized(this) { cache.any { it === entry && !it.isPinned } }
