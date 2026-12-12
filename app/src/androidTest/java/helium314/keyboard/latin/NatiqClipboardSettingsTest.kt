@@ -5,6 +5,7 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import helium314.keyboard.latin.database.ClipboardDao
@@ -37,24 +38,17 @@ class NatiqClipboardSettingsTest {
         try {
             click(awaitNode("preferences menu") { label(it, app.getString(R.string.settings_screen_preferences)) })
             val manage = app.getString(R.string.natiq_clipboard_manage)
-            var target: AccessibilityNodeInfo? = null
-            for (step in 0 until 18) {
-                target = nodes().firstOrNull { label(it, manage) }
-                if (target != null) break
-                val scroll = nodes().firstOrNull { node ->
-                    node.isScrollable && node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD }
-                }
-                if (scroll != null) scroll.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-                SystemClock.sleep(220)
-            }
-            click(checkNotNull(target) { "Manage clipboard preference not visible after scrolling" })
+            // Use the shipped Settings search rather than assuming a fixed
+            // scroll height or which Compose node owns the scroll action.
+            click(awaitNode("preferences search button") { label(it, app.getString(R.string.label_search_key)) })
+            enterText(awaitNode("preferences search field") { it.isEditable }, manage)
+            val preference = awaitNode("manage clipboard search result") { label(it, manage) }
+            instrumentation.runOnMainSync { settings.window.insetsController?.hide(WindowInsets.Type.ime()) }
+            click(preference)
             val search = app.getString(R.string.natiq_clipboard_search)
             fun setQuery(query: String) {
                 val field = awaitNode("clipboard search edit field") { it.isEditable && it.contentDescription == search }
-                val input = Bundle().apply {
-                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, query)
-                }
-                assertTrue("Android did not accept editing clipboard search", field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, input))
+                enterText(field, query)
                 awaitNode("search field reflects entered query") {
                     it.isEditable && it.contentDescription == search && it.text?.toString() == query
                 }
@@ -75,7 +69,16 @@ class NatiqClipboardSettingsTest {
     }
 
     private fun label(node: AccessibilityNodeInfo, text: String): Boolean =
-        node.text?.toString()?.lines()?.any { it == text } == true || node.contentDescription?.toString() == text
+        node.text?.toString()?.split('\n', ',')?.any { it.trim() == text } == true ||
+            node.contentDescription?.toString() == text
+
+    private fun enterText(field: AccessibilityNodeInfo, value: String) {
+        val input = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+        }
+        assertTrue("Android did not accept text entry in the app's settings field",
+            field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, input))
+    }
 
     private fun click(node: AccessibilityNodeInfo) {
         var candidate: AccessibilityNodeInfo? = node
@@ -93,7 +96,10 @@ class NatiqClipboardSettingsTest {
             nodes().firstOrNull(predicate)?.let { return it }
             SystemClock.sleep(100)
         }
-        throw AssertionError("Timed out: $reason")
+        val visible = nodes()
+        // Diagnostics contain only control classes/counts, not query or history text.
+        throw AssertionError("Timed out: $reason; appNodes=${visible.size}; " +
+            "editors=${visible.count { it.isEditable }}; clickable=${visible.count { it.isClickable }}")
     }
 
     private fun nodes(): List<AccessibilityNodeInfo> = buildList {
