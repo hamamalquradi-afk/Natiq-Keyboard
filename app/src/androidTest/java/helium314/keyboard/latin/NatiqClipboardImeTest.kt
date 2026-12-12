@@ -394,20 +394,18 @@ class NatiqClipboardImeTest {
         val previous = helium314.keyboard.keyboard.emoji.NatiqEmojiFavorites.load(prefs)
         val emoji = "😂"
         helium314.keyboard.keyboard.emoji.NatiqEmojiFavorites.save(prefs, emptyList())
-        addPinnedKey(prefs, ToolbarKey.EMOJI)
         val host = openHost()
         fun tapLabel(label: Int) = tap(waitFor("emoji search control") {
             it.packageName == app.packageName && it.text?.toString() == app.getString(label)
         })
         fun openSearch() {
-            val emojiKey = app.getString(R.string.spoken_description_emoji)
-            val toolbar = app.getString(R.string.emoji)
-            tap(waitFor("emoji entry in NATIQ input window", windowFilter = {
-                it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
-            }) { it.packageName == app.packageName && it.contentDescription?.toString() in setOf(emojiKey, toolbar) })
-            tapKey(app.getString(R.string.spoken_description_search))
+            selectMode(R.string.emoji_search_title)
             waitFor("emoji search screen") {
                 it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.emoji_search_title)
+                    && it.className?.toString() != "android.widget.ListView"
+            }
+            waitFor("favorites action in emoji search") {
+                it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.natiq_emoji_favorites)
             }
         }
         fun inputQuery(query: String) {
@@ -710,9 +708,27 @@ class NatiqClipboardImeTest {
     private fun selectMode(label: Int) {
         tapKey(app.getString(R.string.natiq_layout_menu))
         val menuLabel = app.getString(label)
-        tap(waitFor("keyboard mode $menuLabel", diagnoseModes = true) {
-            it.packageName == app.packageName && it.text?.toString() == menuLabel
-        })
+        fun mode(node: AccessibilityNodeInfo) =
+            node.packageName == app.packageName && node.text?.toString() == menuLabel
+        fun findModeList(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            if (node.packageName == app.packageName && node.isVisibleToUser &&
+                node.className?.toString() == "android.widget.ListView" && node.isScrollable) return node
+            return (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let(::findModeList) }
+        }
+        var scrolls = 0
+        val deadline = SystemClock.uptimeMillis() + 2_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            visibleImeBounds(::mode)?.let { tap(it); return }
+            if (scrolls < 2) {
+                val list = automation.windows.firstNotNullOfOrNull { window ->
+                    if (window.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) window.root?.let(::findModeList)
+                    else null
+                }
+                if (list?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true) scrolls++
+            }
+            SystemClock.sleep(150)
+        }
+        tap(waitFor("keyboard mode $menuLabel", diagnoseModes = true, matches = ::mode))
     }
 
     private fun prepareClipboard(): ClipboardDao {
@@ -898,7 +914,8 @@ class NatiqClipboardImeTest {
         val titleAndChoices = listOf(
             R.string.natiq_layout_menu, R.string.natiq_layout_typing, R.string.layout_symbols,
             R.string.natiq_layout_computer, R.string.natiq_layout_programming,
-            R.string.natiq_layout_math, R.string.natiq_layout_diacritics, R.string.natiq_decorate_selection
+            R.string.natiq_layout_math, R.string.natiq_layout_diacritics, R.string.natiq_decorate_selection,
+            R.string.emoji_search_title
         )
         // Log text only when it exactly equals a public, shipped mode label. The
         // window tree can also contain the host editor and never emits its text.

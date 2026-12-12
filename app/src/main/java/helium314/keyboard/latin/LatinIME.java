@@ -1521,7 +1521,7 @@ public class LatinIME extends InputMethodService implements
             stopNatiqVoice(true);
             if (!isShowingOptionDialog()) {
                 mKeyboardSwitcher.showNatiqLayoutSelector(getCurrentAutoCapsState(), getCurrentRecapitalizeState(),
-                        canOfferNatiqDecoration(), this::showNatiqDecoration);
+                        canOfferNatiqDecoration(), this::showNatiqDecoration, this::launchEmojiSearch);
             }
             return;
         }
