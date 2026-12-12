@@ -248,16 +248,24 @@ class NatiqClipboardImeTest {
         val host = openHost()
         selectMode(R.string.natiq_layout_computer)
 
+        // The selector closes asynchronously. The first matching "z" may
+        // still belong to the alphabet row, not the new computer keyboard.
+        val undo = app.getString(R.string.undo)
+        val redo = app.getString(R.string.redo)
+        keyBounds(undo)
+        keyBounds(redo)
+
         fun awaitText(label: String, middle: String) = waitFor(label) {
             it.packageName == host && it.contentDescription == EDITOR &&
                 it.text?.toString() == PREFIX + middle + SUFFIX
         }
 
+        awaitText("the original text in the separate editor", "")
         tapKey("z")
         awaitText("an actual edit in the separate app", "z")
-        tapKey(app.getString(R.string.undo))
+        tapKey(undo)
         awaitText("computer Undo restores the original host text", "")
-        tapKey(app.getString(R.string.redo))
+        tapKey(redo)
         awaitText("computer Redo restores the edited host text", "z")
     }
 
