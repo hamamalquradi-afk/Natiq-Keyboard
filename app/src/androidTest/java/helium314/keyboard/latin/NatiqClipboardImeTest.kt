@@ -243,6 +243,24 @@ class NatiqClipboardImeTest {
         }
     }
 
+    @Test fun writingUndoAndRedoButtonsRestoreSupportedHostText() {
+        prepareClipboard()
+        val host = openHost()
+        selectMode(R.string.natiq_layout_computer)
+
+        fun awaitText(label: String, middle: String) = waitFor(label) {
+            it.packageName == host && it.contentDescription == EDITOR &&
+                it.text?.toString() == PREFIX + middle + SUFFIX
+        }
+
+        tapKey("z")
+        awaitText("an actual edit in the separate app", "z")
+        tapKey(app.getString(R.string.undo))
+        awaitText("computer Undo restores the original host text", "")
+        tapKey(app.getString(R.string.redo))
+        awaitText("computer Redo restores the edited host text", "z")
+    }
+
     @Test fun writingUsesChosenNumeralsWithoutLeavingArabic() {
         prepareClipboard()
         val host = openHost()

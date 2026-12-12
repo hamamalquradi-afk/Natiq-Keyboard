@@ -29,6 +29,8 @@ internal class KeyCodeDescriptionMapper private constructor() {
         put(KeyCode.NATIQ_LAYOUTS, R.string.natiq_layout_menu)
         put(KeyCode.NATIQ_FORWARD_DELETE, R.string.natiq_layout_forward_delete)
         put(KeyCode.NATIQ_SHORTCUT_SHIFT, R.string.spoken_description_shift)
+        put(KeyCode.UNDO, R.string.undo)
+        put(KeyCode.REDO, R.string.redo)
         put(Constants.CODE_ENTER, R.string.spoken_description_return)
         put(KeyCode.SETTINGS, R.string.spoken_description_settings)
         put(KeyCode.SHIFT, R.string.spoken_description_shift)
