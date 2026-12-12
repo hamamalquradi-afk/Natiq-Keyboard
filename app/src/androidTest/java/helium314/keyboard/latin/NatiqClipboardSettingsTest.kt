@@ -199,7 +199,15 @@ class NatiqClipboardSettingsTest {
 
     private fun openClipboardSettings() {
         awaitNode("settings home") { label(it, app.getString(R.string.ime_settings)) }
-        tapLabel("Preferences menu", app.getString(R.string.settings_screen_preferences))
+        val preferences = app.getString(R.string.settings_screen_preferences)
+        val preferencesControl = awaitNode("clickable Preferences menu in Settings home") { node ->
+            label(node, preferences) && clickableAncestor(node) != null
+        }
+        // Compose can expose the label before its row is a usable touch target.
+        // Activate the real Preference action, not the label's screen coordinates.
+        val preferencesRow = checkNotNull(clickableAncestor(preferencesControl))
+        assertTrue("Settings Preferences action must be accepted",
+            preferencesRow.performAction(AccessibilityNodeInfo.ACTION_CLICK))
         awaitNode("Preferences input category") { label(it, app.getString(R.string.settings_category_input)) }
         val manage = app.getString(R.string.natiq_clipboard_manage)
         tap(scrollToPreference(manage))
@@ -226,6 +234,17 @@ class NatiqClipboardSettingsTest {
     private fun isClipboardSearch(node: AccessibilityNodeInfo): Boolean =
         canSetText(node) && (node.viewIdResourceName == app.resources.getResourceName(R.id.natiq_clipboard_search_field) ||
             node.hintText?.toString() == app.getString(R.string.natiq_clipboard_search))
+
+    private fun clickableAncestor(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var current: AccessibilityNodeInfo? = node
+        while (current != null && current.packageName == app.packageName && current.isVisibleToUser) {
+            if (current.isEnabled &&
+                AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK in current.actionList
+            ) return current
+            current = current.parent
+        }
+        return null
+    }
 
     private fun tapLabel(reason: String, value: String) = tap(awaitNode(reason) { label(it, value) })
 
