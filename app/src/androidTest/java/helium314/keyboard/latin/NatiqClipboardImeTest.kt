@@ -20,6 +20,7 @@ import helium314.keyboard.keyboard.KeyboardActionListener
 import helium314.keyboard.keyboard.KeyboardLayoutSet
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.database.ClipboardTextEdit
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.locale
@@ -45,6 +46,7 @@ import helium314.keyboard.latin.NatiqClipboardTestEditor.PLAIN
 import helium314.keyboard.latin.NatiqClipboardTestEditor.PREFIX
 import helium314.keyboard.latin.NatiqClipboardTestEditor.SUFFIX
 import helium314.keyboard.latin.NatiqClipboardTestEditor.WAITING
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.FixMethodOrder
@@ -80,6 +82,39 @@ class NatiqClipboardImeTest {
             assertMainKeyboard()
         } finally {
             dao.deleteUnpinnedEntry(seeded)
+        }
+    }
+
+    @Test fun editedClipboardTilePastesTheNewMultilingualTextWithoutOldContent() {
+        val dao = prepareClipboard()
+        val original = "Old clip fixture • نص سابق"
+        val updated = "سطر مُعدّل ✓\n    val answer = 42"
+        dao.addClip(System.currentTimeMillis(), false, original)
+        val initial = dao.textHistorySnapshot().single { it.text == original }
+
+        try {
+            // Use the same encrypted implementation invoked by the settings editor.
+            // The paste below is an actual touch on NATIQ, into a separate app.
+            assertEquals(ClipboardTextEdit.SAVED, dao.editText(initial, updated))
+            val row = dao.textHistorySnapshot().single { it.entry.id == initial.entry.id }
+            assertEquals(updated, row.text)
+            assertEquals(initial.copiedAt, row.copiedAt)
+            assertTrue(dao.textHistorySnapshot().none { it.text == original })
+
+            val host = openHost()
+            openClipboard()
+            tap(waitFor("updated clipboard tile") {
+                it.packageName == app.packageName && it.text?.toString() == updated
+            })
+            waitFor("exact updated multiline content and caret in the separate app") {
+                it.packageName == host && it.contentDescription == EDITOR &&
+                    it.text?.toString() == PREFIX + updated + SUFFIX &&
+                    it.textSelectionStart == PREFIX.length + updated.length &&
+                    it.textSelectionEnd == it.textSelectionStart
+            }
+            assertMainKeyboard()
+        } finally {
+            dao.deleteUnpinnedEntry(initial.entry)
         }
     }
 

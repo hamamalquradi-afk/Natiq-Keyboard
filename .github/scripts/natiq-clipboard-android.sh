@@ -46,10 +46,11 @@ capture_platform_failure() {
     printf 'Stage %s failed on API %s; inspect its device diagnostics.\n' "$stage" "$actual_api" >&2
 }
 run_platform_suite() {
-    local stage="$1" test_class="$2" count="$3" output="$dir/$1.txt"
+    local stage="$1" test_class="$2" count="$3" output="$dir/$1.txt" noun=tests
+    if [[ "$count" -eq 1 ]]; then noun=test; fi
     if adb shell am instrument -w -r -e class "$test_class" "$component" |
             tr -d '\r' | tee "$output" &&
-        grep -Fxq "OK ($count tests)" "$output" &&
+        grep -Fxq "OK ($count $noun)" "$output" &&
         ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg=' "$output"; then
         return 0
     fi
@@ -80,16 +81,16 @@ adb shell svc power stayon true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 
-# Keep one instrumentation session for all eight tests so the selected IME process is not
+# Keep one instrumentation session for all nine tests so the selected IME process is not
 # restarted between the text and image editors. JUnit still reports each case separately.
 output="$dir/ime-instrumentation.txt"
 ime_failed=0
 if ! adb shell am instrument -w -r -e class helium314.keyboard.latin.NatiqClipboardImeTest "$component" | tr -d '\r' | tee "$output"; then
     ime_failed=1
 fi
-grep -Eq '^OK \(8 tests\)$' "$output" || ime_failed=1
+grep -Fxq 'OK (9 tests)' "$output" || ime_failed=1
 ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$output" || ime_failed=1
-for name in clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet protectedImageTileGrantsTheNativeReceiverTheOriginalPng typingModesKeepTheEditorTextAndCaret writingDiacriticsInsertCombiningMarksWithoutTheDisplayCircle writingShortcutsSelectAllInTheHostWithoutLeakingCtrl writingUsesChosenNumeralsWithoutLeavingArabic writingUsesSingleGraphemeStepsDuringTouchSwipes writingWithPrivateInputKeepsMarkedAndProtectedCopiesOutOfHistory; do
+for name in clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet editedClipboardTilePastesTheNewMultilingualTextWithoutOldContent protectedImageTileGrantsTheNativeReceiverTheOriginalPng typingModesKeepTheEditorTextAndCaret writingDiacriticsInsertCombiningMarksWithoutTheDisplayCircle writingShortcutsSelectAllInTheHostWithoutLeakingCtrl writingUsesChosenNumeralsWithoutLeavingArabic writingUsesSingleGraphemeStepsDuringTouchSwipes writingWithPrivateInputKeepsMarkedAndProtectedCopiesOutOfHistory; do
     # Require a successful status for each individually named case, not just the summary.
     awk -v test="$name" '
         $0 == "INSTRUMENTATION_STATUS: test=" test { matching=1 }
@@ -127,5 +128,13 @@ adb shell locksettings set-pin 735190 >/dev/null
 credential_failed=0
 run_platform_suite credential-instrumentation helium314.keyboard.latin.NatiqClipboardCredentialTest 1 ||
     credential_failed=1
+awk '
+    $0 == "INSTRUMENTATION_STATUS: test=systemCredentialCancelsRejectsAndUnlocksClipboard" { matching=1 }
+    /^INSTRUMENTATION_STATUS_CODE:/ {
+        if (matching && $2 == 0) passed=1
+        matching=0
+    }
+    END { exit !passed }
+' "$dir/credential-instrumentation.txt" || credential_failed=1
 adb logcat -d -s NatiqCredentialFixture:I > "$dir/credential-input-logcat.txt"
 [[ "$ime_failed" -eq 0 && "$credential_failed" -eq 0 ]]
