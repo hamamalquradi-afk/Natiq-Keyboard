@@ -6,6 +6,9 @@ import android.app.KeyguardManager
 import android.content.Intent
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import helium314.keyboard.settings.SettingsActivity
@@ -104,14 +107,47 @@ class NatiqClipboardCredentialTest {
 
     private fun submit(syntheticPin: String) {
         val entry = checkNotNull(field())
-        if (!entry.isFocused) {
-            assertTrue(entry.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            await("PIN entry receives focus") { field()?.isFocused == true }
+        if (!hasInputFocus(entry)) {
+            entry.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         }
-        shell("input text $syntheticPin")
+        await("system PIN entry and its window receive input focus") {
+            field()?.let(::hasInputFocus) == true
+        }
+
+        // These are disposable emulator digits. Send ordinary keyboard events,
+        // not text replacement or a direct call to Android's credential verifier.
+        val before = field()?.textSelectionEnd ?: -1
+        for (digit in syntheticPin) {
+            await("focused system PIN field before key input") {
+                field()?.let(::hasInputFocus) == true
+            }
+            sendKey(KeyEvent.KEYCODE_0 + digit.digitToInt())
+        }
+        // The password node may redact selection information. Report only
+        // booleans and counts, never the entered content or system error text.
+        val after = field()?.textSelectionEnd ?: -1
+        android.util.Log.i("NatiqCredentialFixture",
+            "system PIN keystrokes accepted for dispatch; selectionTracked=${before >= 0 && after >= 0}" +
+                "; selectionAdvanced=${before >= 0 && after - before == syntheticPin.length}")
+        await("focused system PIN field before confirmation") {
+            field()?.let(::hasInputFocus) == true
+        }
         val next = credentialNode(SETTINGS, "next_button")
         if (next == null || !next.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-            shell("input keyevent KEYCODE_ENTER")
+            sendKey(KeyEvent.KEYCODE_ENTER)
+        }
+    }
+
+    private fun hasInputFocus(node: AccessibilityNodeInfo): Boolean =
+        node.isFocused && node.isEnabled && automation.windows.any { it.id == node.windowId && it.isFocused }
+
+    private fun sendKey(keyCode: Int) {
+        val down = SystemClock.uptimeMillis()
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            val event = KeyEvent(down, SystemClock.uptimeMillis(), action, keyCode, 0, 0,
+                KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD)
+            assertTrue("Android did not accept a credential fixture key event",
+                automation.injectInputEvent(event, true))
         }
     }
 
@@ -127,7 +163,12 @@ class NatiqClipboardCredentialTest {
         }
         val foreground = automation.rootInActiveWindow?.let { "${it.packageName}/${it.className}" }
         val windowTypes = automation.windows.map { it.type }
-        throw AssertionError("Timed out: $label; foreground=$foreground; windowTypes=$windowTypes")
+        val pin = field()
+        val errorVisible = errorText().isNotBlank()
+        throw AssertionError("Timed out: $label; foreground=$foreground; windowTypes=$windowTypes; " +
+            "pinVisible=${pin != null}; pinHasInputFocus=${pin?.let(::hasInputFocus)}; " +
+            "errorVisible=$errorVisible; vaultEnabled=${NatiqClipboardLock.enabled(app)}; " +
+            "vaultLocked=${NatiqClipboardLock.isLocked(app)}")
     }
 
     private companion object {

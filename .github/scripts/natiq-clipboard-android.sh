@@ -127,4 +127,5 @@ adb shell locksettings set-pin 735190 >/dev/null
 credential_failed=0
 run_platform_suite credential-instrumentation helium314.keyboard.latin.NatiqClipboardCredentialTest 1 ||
     credential_failed=1
+adb logcat -d -s NatiqCredentialFixture:I > "$dir/credential-input-logcat.txt"
 [[ "$ime_failed" -eq 0 && "$credential_failed" -eq 0 ]]
