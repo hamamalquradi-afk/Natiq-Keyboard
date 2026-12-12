@@ -12,6 +12,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.settings.SettingsActivity
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,25 +32,9 @@ class NatiqClipboardSettingsTest {
         dao.addClip(now + 1, false, english)
         val seeded = dao.getAll().filter { it.text == arabic || it.text == english }
         assertTrue(seeded.size == 2)
-        automation.serviceInfo = automation.serviceInfo.apply {
-            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
-                AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-        }
-        val settings = instrumentation.startActivitySync(
-            Intent(app, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        val settings = launchSettings()
         try {
-            val manage = app.getString(R.string.natiq_clipboard_manage)
-            // Both APIs exposed the Compose global search text action without
-            // consistently applying the input. Navigate the real Preferences list
-            // with gestures instead, keeping the native clipboard query assertions.
-            awaitNode("settings home") { label(it, app.getString(R.string.ime_settings)) }
-            val preferences = app.getString(R.string.settings_screen_preferences)
-            tap(awaitNode("Preferences menu") { label(it, preferences) })
-            awaitNode("Preferences input category") {
-                label(it, app.getString(R.string.settings_category_input))
-            }
-            tap(scrollToPreference(manage))
+            openClipboardSettings()
             val searchId = app.resources.getResourceName(R.id.natiq_clipboard_search_field)
             fun isClipboardSearch(node: AccessibilityNodeInfo): Boolean =
                 canSetText(node) && (node.viewIdResourceName == searchId ||
@@ -82,6 +67,88 @@ class NatiqClipboardSettingsTest {
             seeded.forEach { dao.deleteUnpinnedEntry(it) }
         }
     }
+
+    @Test fun settingsCreatesAndKeepsClipboardFolderAssignmentAcrossActivityRestart() {
+        val dao = checkNotNull(ClipboardDao.getInstance(app))
+        val selected = "نص اصطناعي مختار Folder fixture selected"
+        val unrelated = "نص اصطناعي آخر Folder fixture unrelated"
+        val now = System.currentTimeMillis()
+        val folder = "اختبار Folder " + now.toString().takeLast(6)
+        dao.addClip(now, false, selected)
+        dao.addClip(now + 1, false, unrelated)
+        val seeded = dao.getAll().filter { it.text == selected || it.text == unrelated }
+        assertEquals(2, seeded.size)
+        var settings = launchSettings()
+        try {
+            openClipboardSettings()
+            val allFolders = app.getString(R.string.natiq_clipboard_all_folders)
+            val noFolder = app.getString(R.string.natiq_clipboard_no_folder)
+            val folderName = app.getString(R.string.natiq_clipboard_folder_name)
+            val save = app.getString(R.string.natiq_clipboard_save)
+            val emptyResult = app.getString(R.string.natiq_clipboard_no_results)
+            tapLabel("create folder button", app.getString(R.string.natiq_clipboard_new_folder))
+            val field = awaitNode("folder name edit field") {
+                canSetText(it) && (it.hintText?.toString() == folderName || it.contentDescription?.toString() == folderName)
+            }
+            enterText(field, folder)
+            awaitNode("folder name matches typed text") { canSetText(it) && it.text?.toString() == folder }
+            tapLabel("save new folder", save)
+            awaitSettled("new folder is selected and empty") { visible ->
+                visible.any { label(it, folder) } && visible.any { label(it, emptyResult) }
+            }
+
+            tapLabel("open current folder filter", folder)
+            tapLabel("show all saved texts", allFolders)
+            tapLabel("edit the selected saved text", selected)
+            tapLabel("show destination folders", noFolder)
+            tapLabel("assign the new folder", folder)
+            tapLabel("save selected text assignment", save)
+
+            val storedFolder = dao.folders().single { it.name == folder }
+            awaitSettled("only the selected row was assigned to the new folder") {
+                val stored = dao.textHistorySnapshot()
+                stored.any { it.text == selected && it.folderId == storedFolder.id } &&
+                    stored.any { it.text == unrelated && it.folderId == null }
+            }
+            tapLabel("choose folder filter", allFolders)
+            tapLabel("show only the new folder", folder)
+            awaitSettled("filter shows the selected row without the unrelated one") { visible ->
+                visible.any { label(it, selected) } && visible.none { label(it, unrelated) }
+            }
+
+            instrumentation.runOnMainSync { settings.finish() }
+            settings = launchSettings()
+            openClipboardSettings()
+            tapLabel("open folder filter after relaunch", allFolders)
+            tapLabel("show the existing folder after relaunch", folder)
+            awaitSettled("reopened Settings still shows only the assigned text") { visible ->
+                visible.any { label(it, selected) } && visible.none { label(it, unrelated) }
+            }
+        } finally {
+            instrumentation.runOnMainSync { settings.finish() }
+            // This suite runs on a fresh disposable AVD. No user folders or rows are touched.
+            seeded.forEach { dao.deleteUnpinnedEntry(it) }
+        }
+    }
+
+    private fun launchSettings(): SettingsActivity {
+        automation.serviceInfo = automation.serviceInfo.apply {
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+                AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+        }
+        return instrumentation.startActivitySync(
+            Intent(app, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        ) as SettingsActivity
+    }
+
+    private fun openClipboardSettings() {
+        awaitNode("settings home") { label(it, app.getString(R.string.ime_settings)) }
+        tapLabel("Preferences menu", app.getString(R.string.settings_screen_preferences))
+        awaitNode("Preferences input category") { label(it, app.getString(R.string.settings_category_input)) }
+        tap(scrollToPreference(app.getString(R.string.natiq_clipboard_manage)))
+    }
+
+    private fun tapLabel(reason: String, value: String) = tap(awaitNode(reason) { label(it, value) })
 
     private fun label(node: AccessibilityNodeInfo, text: String): Boolean =
         node.text?.toString()?.split('\n', ',')?.any { it.trim() == text } == true ||

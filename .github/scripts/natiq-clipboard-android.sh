@@ -146,7 +146,7 @@ if [[ "$ime_failed" -ne 0 ]]; then
         > "$dir/ime-visibility.txt" || true
 fi
 settings_failed=0
-run_platform_suite settings-instrumentation helium314.keyboard.latin.NatiqClipboardSettingsTest 1 ||
+run_platform_suite settings-instrumentation helium314.keyboard.latin.NatiqClipboardSettingsTest 2 ||
     settings_failed=1
 share_failed=0
 run_platform_suite share-instrumentation helium314.keyboard.latin.NatiqClipboardSharePlatformTest 1 ||
