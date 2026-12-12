@@ -54,9 +54,10 @@ class NatiqClipboardCredentialTest {
             awaitSettings()
             instrumentation.runOnMainSync { NatiqClipboardLock.requestUnlock(settings) }
             await("system credential dialog for cancellation") { field() != null }
-            val cancel = settingsNode("cancel_button")
+            val cancel = credentialNode(SETTINGS, "cancel_button")
             if (cancel == null || !cancel.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                 shell("input keyevent KEYCODE_BACK")
+                SystemClock.sleep(350) // The first Back may dismiss only the soft keyboard.
                 if (field() != null) shell("input keyevent KEYCODE_BACK")
             }
             awaitSettings()
@@ -64,10 +65,10 @@ class NatiqClipboardCredentialTest {
 
             instrumentation.runOnMainSync { NatiqClipboardLock.requestUnlock(settings) }
             await("system credential dialog for wrong PIN") { field() != null }
-            val initialError = settingsNode("errorText")?.text?.toString().orEmpty()
+            val initialError = errorText()
             submit(WRONG_FIXTURE_PIN)
             await("Android rejects one intentionally wrong synthetic PIN") {
-                val error = settingsNode("errorText")?.text?.toString().orEmpty()
+                val error = errorText()
                 field() != null && error.isNotBlank() && error != initialError
             }
             assertTrue("A rejected credential must leave clipboard locked", NatiqClipboardLock.isLocked(app))
@@ -81,14 +82,25 @@ class NatiqClipboardCredentialTest {
         }
     }
 
-    private fun field(): AccessibilityNodeInfo? = settingsNode("password_entry")?.takeIf {
-        it.isPassword && it.isEditable && it.isVisibleToUser
-    }
+    private fun field(): AccessibilityNodeInfo? =
+        (credentialNode(SYSTEM_UI, "lockPassword") ?: credentialNode(SETTINGS, "password_entry"))
+            ?.takeIf { it.isPassword && it.isEditable }
 
-    private fun settingsNode(id: String): AccessibilityNodeInfo? =
-        automation.rootInActiveWindow?.takeIf { it.packageName == SETTINGS }
-            ?.findAccessibilityNodeInfosByViewId("$SETTINGS:id/$id")
-            ?.firstOrNull { it.isVisibleToUser }
+    private fun errorText(): String =
+        (credentialNode(SYSTEM_UI, "error") ?: credentialNode(SETTINGS, "errorText"))
+            ?.text?.toString().orEmpty()
+
+    // Settings owns the credential Intent, but it can present a SystemUI biometric
+    // credential sheet. The soft keyboard may itself be the active window.
+    private fun credentialNode(owner: String, id: String): AccessibilityNodeInfo? =
+        sequenceOf(automation.rootInActiveWindow)
+            .plus(automation.windows.asSequence().map { it.root })
+            .filterNotNull()
+            .filter { it.packageName == owner }
+            .mapNotNull { root ->
+                root.findAccessibilityNodeInfosByViewId("$owner:id/$id")
+                    .firstOrNull { it.isVisibleToUser }
+            }.firstOrNull()
 
     private fun submit(syntheticPin: String) {
         val entry = checkNotNull(field())
@@ -97,7 +109,7 @@ class NatiqClipboardCredentialTest {
             await("PIN entry receives focus") { field()?.isFocused == true }
         }
         shell("input text $syntheticPin")
-        val next = settingsNode("next_button")
+        val next = credentialNode(SETTINGS, "next_button")
         if (next == null || !next.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             shell("input keyevent KEYCODE_ENTER")
         }
@@ -120,6 +132,7 @@ class NatiqClipboardCredentialTest {
 
     private companion object {
         const val SETTINGS = "com.android.settings"
+        const val SYSTEM_UI = "com.android.systemui"
         // Synthetic CI fixtures, never a user's credential.
         const val FIXTURE_PIN = "735190"
         const val WRONG_FIXTURE_PIN = "735191"

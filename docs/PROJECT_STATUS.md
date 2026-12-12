@@ -422,3 +422,8 @@ Updated: 2026-12-10. Policy: NATIQ SIMPLE FIRST. Target V1.0.0.
 
 ## Earlier preparation
 The original preparation checkpoint recorded verified HeliBoard v4.2 sources, pinned whisper.cpp/GGML sources, model verification scripts and a local Gradle network failure. That historic state is superseded by the remote refs and CI result above.
+
+## F2 scheduled continuation — recognize Android SystemUI credential sheet
+
+- [Android CI 48916081374](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48916081374) at `775cc9ba2fb1a94908292cff1d407ccaf1b7e241`: API 31 passed the 15 existing runtime tests (5 clipboard backend, 2 writing and 8 actual IME cases) and launched the real Android Settings credential Activity, but the foreground window timed out in `com.android.systemui` (artifact 16591830075); API 35 stopped before instrumentation after Maven Central HTTP 429. [Focused CI 48916081333](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/48916081333): 196 passed, 0 failures, errors or skips in nine XML suites (artifact 16591132129).
+- Follow the stock [SystemUI PIN entry and error widgets](https://android.googlesource.com/platform/frameworks/base/+/android12-release/packages/SystemUI/res/layout/auth_credential_password_view.xml), while retaining the Settings credential path. Search Android accessibility windows by exact system package/resource even when the IME is foreground. Keep the real authentication and existing denial, cancellation, and success assertions in the disposable emulator fixture; no application code changed. Await fresh runtime evidence on both APIs. Physical-device testing and the compliant translation provider remain pending; F2 is not accepted.
