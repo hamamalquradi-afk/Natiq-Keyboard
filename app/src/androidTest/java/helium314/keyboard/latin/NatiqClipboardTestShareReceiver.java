@@ -34,6 +34,17 @@ public final class NatiqClipboardTestShareReceiver extends Activity {
         setContentView(result);
     }
 
+    /** Second harmless choice so Android cannot auto-launch the only matching receiver. */
+    public static final class Decoy extends Activity {
+        @Override
+        protected void onCreate(final Bundle state) {
+            super.onCreate(state);
+            final TextView result = new TextView(this);
+            result.setText("Unexpected disposable chooser target");
+            setContentView(result);
+        }
+    }
+
     static String digest(final byte[] value) {
         try {
             return NatiqClipboardTestEditor.toHex(MessageDigest.getInstance("SHA-256").digest(value));

@@ -36,6 +36,16 @@ class NatiqClipboardSharePlatformTest {
             })
             assertEquals(ClipboardShareResult.OPENED, openNatiqClipboardShare(dao, row, { false }) {
                 assertEquals(Intent.ACTION_CHOOSER, it.action)
+                @Suppress("DEPRECATION")
+                val outgoing = checkNotNull(it.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
+                assertEquals(Intent.ACTION_SEND, outgoing.action)
+                assertEquals("text/plain", outgoing.type)
+                assertEquals(null, outgoing.component)
+                assertEquals(null, outgoing.`package`)
+                assertEquals(selected, outgoing.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString())
+                // Contain the real chooser dispatch in the disposable package. No change to
+                // production sharing, and no possibility of selecting an installed real app.
+                it.putExtra(Intent.EXTRA_INTENT, Intent(outgoing).setPackage(fixturePackage))
                 app.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 launched = true
             })
