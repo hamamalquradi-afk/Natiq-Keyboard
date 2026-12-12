@@ -3,10 +3,12 @@ package helium314.keyboard.latin
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.KeyguardManager
+import android.content.Intent
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
+import helium314.keyboard.settings.SettingsActivity
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,36 +25,59 @@ class NatiqClipboardCredentialTest {
         assertFalse("Device must start unlocked", keyguard.isKeyguardLocked)
         assertFalse("Fresh vault must start with clipboard locking disabled", NatiqClipboardLock.enabled(app))
         automation.serviceInfo = automation.serviceInfo.apply {
-            flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+            flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
+                AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
 
-        instrumentation.runOnMainSync { NatiqClipboardLock.requestToggle(app) }
-        await("system credential dialog for enabling clipboard lock") { field() != null }
-        submit(FIXTURE_PIN)
-        await("successful enable leaves saved history locked") {
-            field() == null && NatiqClipboardLock.enabled(app) && NatiqClipboardLock.isLocked(app)
+        // Match the settings button's normal foreground Activity context. Starting
+        // from an application context in a background test process is not equivalent.
+        val settings = instrumentation.startActivitySync(
+            Intent(app, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        fun awaitSettings() {
+            await("NATIQ settings return to foreground") {
+                automation.rootInActiveWindow?.packageName == app.packageName &&
+                    automation.windows.any { window ->
+                        window.isFocused && window.root?.packageName == app.packageName
+                    }
+            }
         }
+        try {
+            awaitSettings()
+            instrumentation.runOnMainSync { NatiqClipboardLock.requestToggle(settings) }
+            await("system credential dialog for enabling clipboard lock") { field() != null }
+            submit(FIXTURE_PIN)
+            await("successful enable leaves saved history locked") {
+                field() == null && NatiqClipboardLock.enabled(app) && NatiqClipboardLock.isLocked(app)
+            }
 
-        instrumentation.runOnMainSync { NatiqClipboardLock.requestUnlock(app) }
-        await("system credential dialog for cancellation") { field() != null }
-        shell("input keyevent KEYCODE_BACK")
-        if (field() != null) shell("input keyevent KEYCODE_BACK")
-        await("system credential dialog closes on cancel") { field() == null }
-        assertTrue("Cancelling must leave clipboard locked", NatiqClipboardLock.isLocked(app))
+            awaitSettings()
+            instrumentation.runOnMainSync { NatiqClipboardLock.requestUnlock(settings) }
+            await("system credential dialog for cancellation") { field() != null }
+            val cancel = settingsNode("cancel_button")
+            if (cancel == null || !cancel.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                shell("input keyevent KEYCODE_BACK")
+                if (field() != null) shell("input keyevent KEYCODE_BACK")
+            }
+            awaitSettings()
+            assertTrue("Cancelling must leave clipboard locked", NatiqClipboardLock.isLocked(app))
 
-        instrumentation.runOnMainSync { NatiqClipboardLock.requestUnlock(app) }
-        await("system credential dialog for wrong PIN") { field() != null }
-        val initialError = settingsNode("errorText")?.text?.toString().orEmpty()
-        submit(WRONG_FIXTURE_PIN)
-        await("Android rejects one intentionally wrong synthetic PIN") {
-            val error = settingsNode("errorText")?.text?.toString().orEmpty()
-            field() != null && error.isNotBlank() && error != initialError
-        }
-        assertTrue("A rejected credential must leave clipboard locked", NatiqClipboardLock.isLocked(app))
+            instrumentation.runOnMainSync { NatiqClipboardLock.requestUnlock(settings) }
+            await("system credential dialog for wrong PIN") { field() != null }
+            val initialError = settingsNode("errorText")?.text?.toString().orEmpty()
+            submit(WRONG_FIXTURE_PIN)
+            await("Android rejects one intentionally wrong synthetic PIN") {
+                val error = settingsNode("errorText")?.text?.toString().orEmpty()
+                field() != null && error.isNotBlank() && error != initialError
+            }
+            assertTrue("A rejected credential must leave clipboard locked", NatiqClipboardLock.isLocked(app))
 
-        submit(FIXTURE_PIN)
-        await("correct credential opens a temporary clipboard access window") {
-            field() == null && NatiqClipboardLock.enabled(app) && !NatiqClipboardLock.isLocked(app)
+            submit(FIXTURE_PIN)
+            await("correct credential opens a temporary clipboard access window") {
+                field() == null && NatiqClipboardLock.enabled(app) && !NatiqClipboardLock.isLocked(app)
+            }
+        } finally {
+            instrumentation.runOnMainSync { settings.finish() }
         }
     }
 
@@ -88,7 +113,9 @@ class NatiqClipboardCredentialTest {
             if (condition()) return
             SystemClock.sleep(100)
         }
-        throw AssertionError("Timed out: $label")
+        val foreground = automation.rootInActiveWindow?.let { "${it.packageName}/${it.className}" }
+        val windowTypes = automation.windows.map { it.type }
+        throw AssertionError("Timed out: $label; foreground=$foreground; windowTypes=$windowTypes")
     }
 
     private companion object {

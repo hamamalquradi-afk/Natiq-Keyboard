@@ -40,8 +40,8 @@ capture_platform_failure() {
         awk '/Killing my process: pid=|Sending signal[.] PID:|Boot has been completed|System locale changed|Package has been replaced: com[.]natiq[.]keyboard/' |
         tail -80 > "$dir/$stage-shutdown.txt" || true
     # Preserve package-scoped lifecycle traces and Android's low-memory daemon output.
-    adb logcat -b main -b system -d -v threadtime -s ActivityManager AndroidRuntime Zygote lmkd |
-        awk '/com[.]natiq[.]keyboard|[[:space:]]lmkd[[:space:]]*:/' |
+    adb logcat -b main -b system -d -v threadtime -s ActivityManager ActivityTaskManager AndroidRuntime Zygote lmkd |
+        awk '/com[.]natiq[.]keyboard|ConfirmDeviceCredential|[[:space:]]lmkd[[:space:]]*:/' |
         tail -160 > "$dir/$stage-system.txt" || true
     printf 'Stage %s failed on API %s; inspect its device diagnostics.\n' "$stage" "$actual_api" >&2
 }
