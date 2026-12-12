@@ -35,12 +35,8 @@ class NatiqClipboardSettingsTest {
         val settings = launchSettings()
         try {
             openClipboardSettings()
-            val searchId = app.resources.getResourceName(R.id.natiq_clipboard_search_field)
-            fun isClipboardSearch(node: AccessibilityNodeInfo): Boolean =
-                canSetText(node) && (node.viewIdResourceName == searchId ||
-                    node.hintText?.toString() == app.getString(R.string.natiq_clipboard_search))
             fun setQuery(query: String) {
-                val field = awaitNode("clipboard search edit field") { isClipboardSearch(it) }
+                val field = awaitNode("clipboard search edit field", ::isClipboardSearch)
                 enterText(field, query)
                 awaitNode("search field reflects entered query") {
                     isClipboardSearch(it) && it.text?.toString() == query
@@ -99,7 +95,14 @@ class NatiqClipboardSettingsTest {
 
             tapLabel("open current folder filter", folder)
             tapLabel("show all saved texts", allFolders)
+            awaitSettled("both recorded rows with the all-folders filter active") { visible ->
+                visible.any { label(it, allFolders) } &&
+                    visible.any { label(it, selected) } && visible.any { label(it, unrelated) }
+            }
             tapLabel("edit the selected saved text", selected)
+            awaitNode("edit dialog shows the exact selected text") {
+                canSetText(it) && it.text?.toString() == selected
+            }
             tapLabel("show destination folders", noFolder)
             tapLabel("assign the new folder", folder)
             tapLabel("save selected text assignment", save)
@@ -116,8 +119,11 @@ class NatiqClipboardSettingsTest {
                 visible.any { label(it, selected) } && visible.none { label(it, unrelated) }
             }
 
-            instrumentation.runOnMainSync { settings.finish() }
+            val previous = settings
+            instrumentation.runOnMainSync { previous.finish() }
+            instrumentation.waitForIdleSync()
             settings = launchSettings()
+            assertTrue("Expected a new Settings Activity instance", settings !== previous)
             openClipboardSettings()
             tapLabel("open folder filter after relaunch", allFolders)
             tapLabel("show the existing folder after relaunch", folder)
@@ -137,7 +143,8 @@ class NatiqClipboardSettingsTest {
                 AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
         }
         return instrumentation.startActivitySync(
-            Intent(app, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(app, SettingsActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         ) as SettingsActivity
     }
 
@@ -145,8 +152,31 @@ class NatiqClipboardSettingsTest {
         awaitNode("settings home") { label(it, app.getString(R.string.ime_settings)) }
         tapLabel("Preferences menu", app.getString(R.string.settings_screen_preferences))
         awaitNode("Preferences input category") { label(it, app.getString(R.string.settings_category_input)) }
-        tap(scrollToPreference(app.getString(R.string.natiq_clipboard_manage)))
+        val manage = app.getString(R.string.natiq_clipboard_manage)
+        tap(scrollToPreference(manage))
+        val transition = SystemClock.uptimeMillis() + 1_500
+        while (SystemClock.uptimeMillis() < transition) {
+            if (nodes().any(::isClipboardSearch)) return
+            SystemClock.sleep(120)
+        }
+        // If the touch landed on a clipped row, retry by its real accessibility
+        // click only while the Preferences screen is still the sole UI state.
+        val current = nodes()
+        val newFolder = app.getString(R.string.natiq_clipboard_new_folder)
+        if (current.none { label(it, newFolder) }) {
+            var candidate = current.firstOrNull { label(it, manage) }
+            while (candidate?.packageName == app.packageName) {
+                val node = checkNotNull(candidate)
+                if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) break
+                candidate = node.parent
+            }
+        }
+        awaitNode("clipboard dialog is open and search field is exposed", ::isClipboardSearch)
     }
+
+    private fun isClipboardSearch(node: AccessibilityNodeInfo): Boolean =
+        canSetText(node) && (node.viewIdResourceName == app.resources.getResourceName(R.id.natiq_clipboard_search_field) ||
+            node.hintText?.toString() == app.getString(R.string.natiq_clipboard_search))
 
     private fun tapLabel(reason: String, value: String) = tap(awaitNode(reason) { label(it, value) })
 

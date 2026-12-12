@@ -146,7 +146,12 @@ if [[ "$ime_failed" -ne 0 ]]; then
         > "$dir/ime-visibility.txt" || true
 fi
 settings_failed=0
-run_platform_suite settings-instrumentation helium314.keyboard.latin.NatiqClipboardSettingsTest 2 ||
+settings_test_class=helium314.keyboard.latin.NatiqClipboardSettingsTest
+run_platform_suite settings-instrumentation "$settings_test_class#settingsSearchShowsOnlyMatchingArabicAndEnglishClipboardRows" 1 ||
+    settings_failed=1
+# Use a new instrumentation session so a partially opened folder dialog cannot
+# affect the independently verified bilingual search (or vice versa).
+run_platform_suite folder-instrumentation "$settings_test_class#settingsCreatesAndKeepsClipboardFolderAssignmentAcrossActivityRestart" 1 ||
     settings_failed=1
 share_failed=0
 run_platform_suite share-instrumentation helium314.keyboard.latin.NatiqClipboardSharePlatformTest 1 ||
