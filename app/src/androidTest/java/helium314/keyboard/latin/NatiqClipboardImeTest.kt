@@ -303,46 +303,88 @@ class NatiqClipboardImeTest {
     }
 
     @Test fun decorationPreviewReplacesOnlyTheSelectedTextInTheHost() {
-        prepareClipboard()
-        val host = openHost()
-        val original = PREFIX + SUFFIX
-        val start = 1
-        val end = PREFIX.length
+        val dao = prepareClipboard()
+        val clipboard = checkNotNull(app.getSystemService(ClipboardManager::class.java))
+        val original = ARABIC_PREFIX + SUFFIX
+        val start = PREFIX.length
+        val end = ARABIC_PREFIX.length
         val decorated = "✦ " + original.substring(start, end) + " ✦"
         val result = original.substring(0, start) + decorated + original.substring(end)
-        fun focusedEditor(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-            if (node.packageName == host && node.contentDescription == EDITOR && node.isFocused) return node
-            return (0 until node.childCount).firstNotNullOfOrNull { index ->
-                node.getChild(index)?.let(::focusedEditor)
+
+        fun selectRange(host: String) {
+            fun focusedEditor(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                if (node.packageName == host && node.contentDescription == EDITOR && node.isFocused) return node
+                return (0 until node.childCount).firstNotNullOfOrNull { index ->
+                    node.getChild(index)?.let(::focusedEditor)
+                }
+            }
+            val editor = checkNotNull(automation.windows.firstNotNullOfOrNull { it.root?.let(::focusedEditor) })
+            val selection = Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
+            }
+            assertTrue(editor.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selection))
+            waitFor("unmodified selected Arabic range before decoration") {
+                it.packageName == host && it.contentDescription == EDITOR &&
+                    it.text?.toString() == original && it.textSelectionStart == start && it.textSelectionEnd == end
             }
         }
-        val editor = checkNotNull(automation.windows.firstNotNullOfOrNull { it.root?.let(::focusedEditor) })
-        val selection = Bundle().apply {
-            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
-            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
-        }
-        assertTrue(editor.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selection))
-        waitFor("unmodified selected range before decoration") {
-            it.packageName == host && it.contentDescription == EDITOR &&
-                it.text?.toString() == original &&
-                it.textSelectionStart == start && it.textSelectionEnd == end
-        }
-        selectMode(R.string.natiq_decorate_selection)
+
         fun tapPanel(label: Int) = tap(waitFor("text decoration action") {
             it.packageName == app.packageName && it.text?.toString() == app.getString(label)
         })
-        tapPanel(R.string.natiq_decorate_sparkle)
-        waitFor("exact preview in NATIQ") {
-            it.packageName == app.packageName && it.text?.toString() == decorated
+        fun preview(host: String) {
+            selectMode(R.string.natiq_decorate_selection)
+            tapPanel(R.string.natiq_decorate_sparkle)
+            waitFor("exact Arabic preview in NATIQ") {
+                it.packageName == app.packageName && it.text?.toString() == decorated
+            }
+            waitFor("the host remains unchanged during preview") {
+                it.packageName == host && it.contentDescription == EDITOR && it.text?.toString() == original
+            }
         }
-        waitFor("the host remains unchanged during preview") {
-            it.packageName == host && it.contentDescription == EDITOR && it.text?.toString() == original
-        }
-        tapPanel(R.string.natiq_decorate_replace)
-        waitFor("the chosen decoration and final caret in the separate host") {
-            it.packageName == host && it.contentDescription == EDITOR &&
-                it.text?.toString() == result &&
-                it.textSelectionStart == start + decorated.length && it.textSelectionEnd == start + decorated.length
+
+        try {
+            val host = openHost(marksCase = true)
+            selectRange(host)
+            preview(host)
+            tapPanel(R.string.natiq_decorate_copy)
+            val deadline = SystemClock.uptimeMillis() + 4_000
+            while (SystemClock.uptimeMillis() < deadline &&
+                clipboard.primaryClip?.getItemAt(0)?.text?.toString() != decorated) SystemClock.sleep(75)
+            val copied = checkNotNull(clipboard.primaryClip)
+            assertEquals(decorated, copied.getItemAt(0).text.toString())
+            assertTrue(copied.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true)
+            val captureDeadline = SystemClock.uptimeMillis() + 600
+            do {
+                assertTrue("Explicit decoration copies must not enter NATIQ clipboard history",
+                    dao.getAll().none { it.text == decorated })
+                SystemClock.sleep(50)
+            } while (SystemClock.uptimeMillis() < captureDeadline)
+            waitFor("copy preserves the full text and selection in the host") {
+                it.packageName == host && it.contentDescription == EDITOR && it.text?.toString() == original &&
+                    it.textSelectionStart == start && it.textSelectionEnd == end
+            }
+            preview(host)
+            tapPanel(R.string.natiq_decorate_replace)
+            waitFor("the chosen decoration and final caret in the separate host") {
+                it.packageName == host && it.contentDescription == EDITOR &&
+                    it.text?.toString() == result &&
+                    it.textSelectionStart == start + decorated.length && it.textSelectionEnd == start + decorated.length
+            }
+            val privateHost = openHost(marksCase = true, noLearning = true)
+            selectRange(privateHost)
+            tapKey(app.getString(R.string.natiq_layout_menu))
+            val typing = waitFor("visible mode list for the protected editor") {
+                it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.natiq_layout_typing)
+            }
+            val decoration = app.getString(R.string.natiq_decorate_selection)
+            assertTrue("A no-learning field must not expose the decoration action",
+                visibleImeBounds { it.text?.toString() == decoration } == null)
+            tap(typing)
+        } finally {
+            if (clipboard.primaryClip?.getItemAt(0)?.text?.toString() == decorated) clipboard.clearPrimaryClip()
+            dao.getAll().filter { it.text == decorated }.forEach { dao.deleteUnpinnedEntry(it) }
         }
     }
 
