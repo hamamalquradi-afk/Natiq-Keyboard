@@ -3,8 +3,11 @@ package helium314.keyboard.latin
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
@@ -22,7 +25,7 @@ class NatiqClipboardSettingsTest {
 
     @Test fun settingsSearchShowsOnlyMatchingArabicAndEnglishClipboardRows() {
         val dao = checkNotNull(ClipboardDao.getInstance(app))
-        val arabic = "مشروع الحافظة اختبار"
+        val arabic = "مشروع الحَافِـظَة اختبار"
         val english = "Clipboard verification orchard"
         val now = System.currentTimeMillis()
         dao.addClip(now, false, arabic)
@@ -36,21 +39,23 @@ class NatiqClipboardSettingsTest {
             Intent(app, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
         try {
-            click(awaitNode("preferences menu") { label(it, app.getString(R.string.settings_screen_preferences)) })
             val manage = app.getString(R.string.natiq_clipboard_manage)
-            // Use the shipped Settings search rather than assuming a fixed
-            // scroll height or which Compose node owns the scroll action.
-            click(awaitNode("preferences search button") { label(it, app.getString(R.string.label_search_key)) })
-            enterText(awaitNode("preferences search field") { it.isEditable }, manage)
-            val preference = awaitNode("manage clipboard search result") { label(it, manage) }
+            // Search from the home screen: the same SettingsContainer indexes
+            // every preference. A physical tap works even when Compose exposes
+            // the icon label on a non-clickable semantics child.
+            awaitNode("settings home") { label(it, app.getString(R.string.ime_settings)) }
+            val searchLabel = app.getString(R.string.label_search_key)
+            tap(awaitNode("settings toolbar search icon") { it.contentDescription?.toString() == searchLabel })
+            enterText(awaitNode("settings search field", ::canSetText), manage)
+            awaitNode("manage clipboard search result") { label(it, manage) }
             instrumentation.runOnMainSync { settings.window.insetsController?.hide(WindowInsets.Type.ime()) }
-            click(preference)
+            tap(awaitNode("visible clipboard search result") { label(it, manage) })
             val search = app.getString(R.string.natiq_clipboard_search)
             fun setQuery(query: String) {
-                val field = awaitNode("clipboard search edit field") { it.isEditable && it.contentDescription == search }
+                val field = awaitNode("clipboard search edit field") { canSetText(it) && it.contentDescription == search }
                 enterText(field, query)
                 awaitNode("search field reflects entered query") {
-                    it.isEditable && it.contentDescription == search && it.text?.toString() == query
+                    canSetText(it) && it.contentDescription == search && it.text?.toString() == query
                 }
             }
             setQuery("الحافظة")
@@ -80,14 +85,24 @@ class NatiqClipboardSettingsTest {
             field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, input))
     }
 
-    private fun click(node: AccessibilityNodeInfo) {
-        var candidate: AccessibilityNodeInfo? = node
-        while (candidate?.packageName == app.packageName) {
-            val current = checkNotNull(candidate)
-            if (current.isClickable && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
-            candidate = current.parent
+    private fun canSetText(node: AccessibilityNodeInfo): Boolean =
+        AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_TEXT in node.actionList
+
+    private fun tap(node: AccessibilityNodeInfo) {
+        assertTrue("Only tap controls from NATIQ settings", node.packageName == app.packageName)
+        val bounds = Rect().also(node::getBoundsInScreen)
+        assertFalse("Settings control has empty bounds", bounds.isEmpty)
+        val started = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(
+                started, SystemClock.uptimeMillis(), action, bounds.exactCenterX(), bounds.exactCenterY(), 0,
+            ).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+            try {
+                assertTrue("Settings touch must be delivered", automation.injectInputEvent(event, true))
+            } finally {
+                event.recycle()
+            }
         }
-        throw AssertionError("Could not activate clipboard settings control")
     }
 
     private fun awaitNode(reason: String, predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
@@ -99,7 +114,7 @@ class NatiqClipboardSettingsTest {
         val visible = nodes()
         // Diagnostics contain only control classes/counts, not query or history text.
         throw AssertionError("Timed out: $reason; appNodes=${visible.size}; " +
-            "editors=${visible.count { it.isEditable }}; clickable=${visible.count { it.isClickable }}")
+            "editableActions=${visible.count(::canSetText)}; clickable=${visible.count { it.isClickable }}")
     }
 
     private fun nodes(): List<AccessibilityNodeInfo> = buildList {
