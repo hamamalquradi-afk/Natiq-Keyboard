@@ -128,11 +128,12 @@ class EmojiSearchActivity : ComponentActivity() {
     private var keyHeight by Delegates.notNull<Float>()
     private var firstKey: Key? = null
     private var pressedKey: Key? = null
-    private var pressedFavorite: String? = null
+    private var directEmoji: String? = null
     private var favoritesEnabled = false
     private var favoritesView by mutableStateOf(false)
     private var editFavorites by mutableStateOf(false)
     private var favorites by mutableStateOf(emptyList<String>())
+    private var fallbackEmoji by mutableStateOf(emptyList<String>())
     private var favoriteStatus by mutableStateOf<Int?>(null)
     private var imeVisible = false
     private var imeClosed = false
@@ -226,7 +227,19 @@ class EmojiSearchActivity : ComponentActivity() {
                                     TextButton(onClick = {
                                         if (editFavorites) toggleFavorite(emoji)
                                         else {
-                                            pressedFavorite = emoji
+                                            directEmoji = emoji
+                                            finish()
+                                        }
+                                    }) { Text(emoji, fontSize = 24.sp) }
+                                }
+                            }
+                        } else if (fallbackEmoji.isNotEmpty()) {
+                            LazyRow(modifier = Modifier.fillMaxWidth()) {
+                                items(fallbackEmoji, key = { it }) { emoji ->
+                                    TextButton(onClick = {
+                                        if (editFavorites && favoritesEnabled) toggleFavorite(emoji)
+                                        else {
+                                            directEmoji = emoji
                                             finish()
                                         }
                                     }) { Text(emoji, fontSize = 24.sp) }
@@ -321,7 +334,7 @@ class EmojiSearchActivity : ComponentActivity() {
         Log.d(TAG, "search ending. Selected emoji: ${pressedKey?.let { getEmoji(it) }}. imeClosed: $imeClosed")
         val intent = Intent(EMOJI_SEARCH_DONE_ACTION).setPackage(packageName)
             .putExtra(IME_CLOSED_KEY, imeClosed)
-        (pressedFavorite ?: pressedKey?.let(::getEmoji))?.let { emoji ->
+        (directEmoji ?: pressedKey?.let(::getEmoji))?.let { emoji ->
             intent.putExtra(EMOJI_KEY, emoji)
             RecentEmojis.add(emoji)
         }
@@ -403,7 +416,7 @@ class EmojiSearchActivity : ComponentActivity() {
 
     private fun search(text: String) {
         initDictionaryFacilitator(this)
-        if (dictionaryFacilitator == null && !favoritesEnabled) {
+        if (dictionaryFacilitator == null && BuildConfig.BUILD_TYPE != "preview") {
             cancel()
             return
         }
@@ -421,7 +434,11 @@ class EmojiSearchActivity : ComponentActivity() {
         keyboard.removeAllKeys()
         firstKey = null
         pressedKey = null
-        dictionaryFacilitator?.getSuggestions(text.splitOnWhitespace())?.filter { it.isEmoji }?.forEach {
+        val results = dictionaryFacilitator?.getSuggestions(text.splitOnWhitespace())?.filter { it.isEmoji }.orEmpty()
+        fallbackEmoji = if (BuildConfig.BUILD_TYPE == "preview" && results.isEmpty()) {
+            NatiqEmojiFallback.search(text)
+        } else emptyList()
+        results.forEach {
             val emoji = getEmojiDefaultVersion(it.word)
             val popupSpec = getEmojiPopupSpec(emoji)
             val keyParams = Key.KeyParams(emoji, emoji.getCode(), if (popupSpec != null) EMOJI_HINT_LABEL else null, popupSpec,

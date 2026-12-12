@@ -388,6 +388,81 @@ class NatiqClipboardImeTest {
         }
     }
 
+    @Test fun emojiFavoritesAddReopenInsertAndRemoveThroughSearch() {
+        prepareClipboard()
+        val prefs = app.prefs()
+        val previous = helium314.keyboard.keyboard.emoji.NatiqEmojiFavorites.load(prefs)
+        val emoji = "😂"
+        helium314.keyboard.keyboard.emoji.NatiqEmojiFavorites.save(prefs, emptyList())
+        addPinnedKey(prefs, ToolbarKey.EMOJI)
+        val host = openHost()
+        fun tapLabel(label: Int) = tap(waitFor("emoji search control") {
+            it.packageName == app.packageName && it.text?.toString() == app.getString(label)
+        })
+        fun openSearch() {
+            val emojiKey = app.getString(R.string.spoken_description_emoji)
+            val toolbar = app.getString(R.string.emoji)
+            tap(waitFor("emoji entry in NATIQ input window", windowFilter = {
+                it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+            }) { it.packageName == app.packageName && it.contentDescription?.toString() in setOf(emojiKey, toolbar) })
+            tapKey(app.getString(R.string.spoken_description_search))
+            waitFor("emoji search screen") {
+                it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.emoji_search_title)
+            }
+        }
+        fun inputQuery(query: String) {
+            fun findEditor(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                if (node.packageName == app.packageName && node.isEditable) return node
+                return (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let(::findEditor) }
+            }
+            waitFor("editable local emoji search") { it.packageName == app.packageName && it.isEditable }
+            val field = checkNotNull(automation.windows.firstNotNullOfOrNull { it.root?.let(::findEditor) })
+            val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, query) }
+            assertTrue("Query entered in local emoji search", field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
+        }
+        fun tapEmoji() = tap(waitFor("matching exact emoji") {
+            it.packageName == app.packageName && it.text?.toString() == emoji
+        })
+        fun hostText(expected: String) = waitFor("exact emoji result in the separate host editor") {
+            it.packageName == host && it.contentDescription == EDITOR && it.text?.toString() == expected
+        }
+        try {
+            openSearch()
+            inputQuery("ضَحِك")
+            tapLabel(R.string.natiq_emoji_manage)
+            tapEmoji()
+            waitFor("explicit saved confirmation") {
+                it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.natiq_emoji_added)
+            }
+            assertEquals(listOf(emoji), helium314.keyboard.keyboard.emoji.NatiqEmojiFavorites.load(prefs))
+            tap(waitFor("return from emoji search") {
+                it.packageName == app.packageName &&
+                    it.contentDescription?.toString() == app.getString(R.string.spoken_description_action_previous)
+            })
+            hostText(PREFIX + SUFFIX)
+            // Returning from search leaves the emoji keyboard open.
+            tapKey(app.getString(R.string.spoken_description_search))
+            tapLabel(R.string.natiq_emoji_favorites)
+            tapEmoji()
+            hostText(PREFIX + emoji + SUFFIX)
+            tapKey(app.getString(R.string.spoken_description_search))
+            tapLabel(R.string.natiq_emoji_favorites)
+            tapLabel(R.string.natiq_emoji_manage)
+            tapEmoji()
+            waitFor("empty favorites after removing the exact emoji") {
+                it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.natiq_emoji_empty)
+            }
+            assertTrue(helium314.keyboard.keyboard.emoji.NatiqEmojiFavorites.load(prefs).isEmpty())
+            tap(waitFor("return from emoji search after removal") {
+                it.packageName == app.packageName &&
+                    it.contentDescription?.toString() == app.getString(R.string.spoken_description_action_previous)
+            })
+            hostText(PREFIX + emoji + SUFFIX)
+        } finally {
+            helium314.keyboard.keyboard.emoji.NatiqEmojiFavorites.save(prefs, previous)
+        }
+    }
+
     @Test fun writingUndoAndRedoButtonsRestoreSupportedHostText() {
         prepareClipboard()
         val host = openHost()

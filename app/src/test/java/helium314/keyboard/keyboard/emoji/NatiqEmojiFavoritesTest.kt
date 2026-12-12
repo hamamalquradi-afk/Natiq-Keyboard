@@ -26,6 +26,14 @@ class NatiqEmojiFavoritesTest {
         assertEquals(listOf("👍", "👨‍👩‍👧‍👦"), NatiqEmojiFavorites.load(prefs))
     }
 
+    @Test fun offlineBilingualSearchMatchesCommonAliasesWithoutChangingTheEmoji() {
+        assertEquals(listOf("😂"), NatiqEmojiFallback.search("ضَحِك"))
+        assertEquals(listOf("❤️"), NatiqEmojiFallback.search("أحمر  قلب"))
+        assertEquals(listOf("👨‍👩‍👧‍👦"), NatiqEmojiFallback.search("family"))
+        assertEquals(listOf("☕"), NatiqEmojiFallback.search("COFF"))
+        assertEquals(emptyList<String>(), NatiqEmojiFallback.search("nonexistent-phrase"))
+    }
+
     @Test fun fullListKeepsExistingFavoritesButAllowsRemoval() {
         val favorites = List(128) { "⭐$it" }
         assertEquals(favorites, NatiqEmojiFavorites.toggle(favorites, "🐱"))
