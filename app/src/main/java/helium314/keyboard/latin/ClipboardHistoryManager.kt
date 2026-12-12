@@ -265,6 +265,9 @@ class ClipboardHistoryManager(
 
     fun getHistorySize() = if (locked()) 0 else clipboardDao?.count() ?: 0
 
+    internal fun visibleHistorySnapshot(): List<ClipboardHistoryEntry> =
+        if (locked()) emptyList() else clipboardDao?.getAll().orEmpty()
+
     internal fun canShowProtectedThumbnail(entry: ClipboardHistoryEntry): Boolean =
         !locked() && clipboardDao?.findById(entry.id) === entry
 

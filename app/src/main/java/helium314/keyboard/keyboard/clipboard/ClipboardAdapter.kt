@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.ClipboardHistoryEntry
 import helium314.keyboard.latin.ClipboardHistoryManager
 import helium314.keyboard.latin.R
@@ -47,6 +48,19 @@ class ClipboardAdapter(
     }
 
     var clipboardHistoryManager: ClipboardHistoryManager? = null
+    private var visibleEntries = emptyList<ClipboardHistoryEntry>()
+
+    // Item count and binding must read the same main-thread generation, even
+    // when a background database change has not reached its UI callback yet.
+    @SuppressLint("NotifyDataSetChanged")
+    internal fun refreshPreviewHistory() {
+        visibleEntries = clipboardHistoryManager?.visibleHistorySnapshot().orEmpty()
+        notifyDataSetChanged()
+    }
+
+    internal fun clearPreviewHistory() {
+        visibleEntries = emptyList()
+    }
 
     var pinnedIconResId = 0
     var itemBackgroundId = 0
@@ -89,9 +103,12 @@ class ClipboardAdapter(
         super.onDetachedFromRecyclerView(recyclerView)
     }
 
-    private fun getItem(position: Int) = clipboardHistoryManager?.getHistoryEntry(position)
+    private fun getItem(position: Int) = if (BuildConfig.BUILD_TYPE == "preview") {
+        visibleEntries.getOrNull(position)?.let { clipboardHistoryManager?.getHistoryEntryContent(it) }
+    } else clipboardHistoryManager?.getHistoryEntry(position)
 
-    override fun getItemCount() = clipboardHistoryManager?.getHistorySize() ?: 0
+    override fun getItemCount() = if (BuildConfig.BUILD_TYPE == "preview") visibleEntries.size
+        else clipboardHistoryManager?.getHistorySize() ?: 0
 
     inner class ViewHolder(
             view: View

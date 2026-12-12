@@ -96,10 +96,7 @@ class NatiqClipboardImeTest {
             }
             awaitTile(pinned)
             awaitTile(unpinned)
-            val clear = app.getString(R.string.clear_clipboard)
-            tap(waitFor("clear clipboard history button", windowFilter = {
-                it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
-            }) { it.packageName == app.packageName && it.contentDescription?.toString() == clear })
+            tap(revealClipboardToolbarButton(R.string.clear_clipboard, towardStart = true))
             val end = SystemClock.uptimeMillis() + 5000
             while (SystemClock.uptimeMillis() < end &&
                 (dao.getAll().any { !it.isPinned } || tile(unpinned) != null)) {
@@ -110,9 +107,7 @@ class NatiqClipboardImeTest {
             assertTrue("The unpinned tile must disappear from the visible history", tile(unpinned) == null)
             awaitTile(pinned)
             assertEquals(CAPTURE_CONTROL, systemText())
-            tap(waitFor("close clipboard after clearing") {
-                it.packageName == app.packageName && it.contentDescription?.toString() == app.getString(R.string.close_history)
-            })
+            tap(revealClipboardToolbarButton(R.string.close_history, towardStart = false))
             assertMainKeyboard()
         } finally {
             dao.getAll().filter { it.text in syntheticTexts }.forEach {
@@ -621,6 +616,28 @@ class NatiqClipboardImeTest {
         tap(waitFor("keyboard clipboard toolbar button") {
             it.packageName == app.packageName && it.contentDescription == clipboardLabel
         })
+    }
+
+    private fun revealClipboardToolbarButton(label: Int, towardStart: Boolean): Rect {
+        val description = app.getString(label)
+        val viewport = waitFor("clipboard toolbar viewport", windowFilter = {
+            it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+        }) { it.viewIdResourceName?.endsWith(":id/clipboard_strip_scroll_view") == true }
+        repeat(5) {
+            val visible = visibleImeBounds { it.contentDescription?.toString() == description && it.isClickable }
+                ?.takeIf { it.intersect(viewport) && it.width() >= 24 }
+            if (visible != null) return visible
+            val left = viewport.left + viewport.width() / 6
+            val right = viewport.right - viewport.width() / 6
+            val start = if (towardStart) left else right
+            val end = if (towardStart) right else left
+            val y = viewport.centerY()
+            ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(
+                "input swipe $start $y $end $y 240"
+            )).use { it.readBytes() }
+            SystemClock.sleep(250)
+        }
+        throw AssertionError("Clipboard toolbar did not reveal $description")
     }
 
     private fun visibleImeBounds(matches: (AccessibilityNodeInfo) -> Boolean): Rect? =
