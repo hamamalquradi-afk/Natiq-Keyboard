@@ -119,10 +119,12 @@ if [[ "$ime_failed" -ne 0 ]]; then
     adb shell dumpsys input_method | grep -E '^[[:space:]]*(mShowRequested|mInputShown|mWindowVisible|mShowExplicitlyRequested|mShowForced)=(true|false)([[:space:]]|$)' \
         > "$dir/ime-visibility.txt" || true
 fi
-[[ "$ime_failed" -eq 0 ]]
-
-
 # Authenticate through Android Settings, not by writing NATIQ lock state.
+# Collect the independent credential result even if a touch case failed above;
+# the overall gate still requires both suites.
 # This is deliberately last; the CI-only virtual device and its PIN are discarded.
 adb shell locksettings set-pin 735190 >/dev/null
-run_platform_suite credential-instrumentation helium314.keyboard.latin.NatiqClipboardCredentialTest 1
+credential_failed=0
+run_platform_suite credential-instrumentation helium314.keyboard.latin.NatiqClipboardCredentialTest 1 ||
+    credential_failed=1
+[[ "$ime_failed" -eq 0 && "$credential_failed" -eq 0 ]]

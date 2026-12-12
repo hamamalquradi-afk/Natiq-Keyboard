@@ -102,9 +102,9 @@ class NatiqClipboardImeTest {
             val host = openHost(imageCase = true)
             openClipboard()
             val imageLabel = app.getString(R.string.natiq_saved_clipboard_image)
-            tap(waitFor("accessible saved image tile") {
-                it.packageName == app.packageName && it.contentDescription == imageLabel
-            })
+            // The thumbnail replaces the placeholder asynchronously and can change a
+            // wrap-content tile's height. Touch the settled, visible part of the card.
+            tap(waitForStableImageTile(imageLabel))
             waitFor("identical PNG received through native EditText") {
                 it.packageName == host && it.contentDescription == EDITOR && it.stateDescription?.toString() == expectedDigest
             }
@@ -484,6 +484,13 @@ class NatiqClipboardImeTest {
         waitFor("NATIQ input window", windowFilter = { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }) {
             it.packageName == app.packageName && it.viewIdResourceName?.endsWith(":id/keyboard_view") == true
         }
+        // Start each editor case from the normal keyboard, even if a previous
+        // assertion failed while history was open; do not reset the previous verdict.
+        val closeLabel = app.getString(R.string.close_history)
+        visibleImeBounds { it.contentDescription == closeLabel }?.let {
+            tap(it)
+            assertMainKeyboard()
+        }
         return host
     }
 
@@ -494,11 +501,44 @@ class NatiqClipboardImeTest {
         })
     }
 
-    private fun assertMainKeyboard() {
-        // The history panel uses a separate bottom_row_keyboard view.
-        waitFor("main keyboard view after paste") {
-            it.packageName == app.packageName && it.viewIdResourceName?.endsWith(":id/keyboard_view") == true
+    private fun visibleImeBounds(matches: (AccessibilityNodeInfo) -> Boolean): Rect? =
+        automation.windows.asSequence().filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+            .mapNotNull { window ->
+                window.root?.let { root -> find(root) { it.packageName == app.packageName && matches(it) } }
+            }.firstOrNull()
+
+    private fun waitForStableImageTile(label: String): Rect {
+        val end = SystemClock.uptimeMillis() + 12_000
+        var last: Rect? = null
+        var unchangedSince = 0L
+        while (SystemClock.uptimeMillis() < end) {
+            val now = SystemClock.uptimeMillis()
+            val viewport = visibleImeBounds { it.viewIdResourceName?.endsWith(":id/clipboard_list") == true }
+            val card = visibleImeBounds { it.contentDescription == label && it.isClickable }
+                ?.takeIf { viewport != null && it.intersect(viewport) }
+            if (card != last) {
+                last = card
+                unchangedSince = now
+            }
+            if (card != null && now - unchangedSince >= 300) {
+                android.util.Log.i("NatiqImeFixture", "touch saved image card bounds=${card.toShortString()}")
+                return card
+            }
+            SystemClock.sleep(75)
         }
+        throw AssertionError("Saved image tile never reached stable visible bounds in clipboard history")
+    }
+
+    private fun assertMainKeyboard() {
+        val end = SystemClock.uptimeMillis() + 12_000
+        val closeLabel = app.getString(R.string.close_history)
+        while (SystemClock.uptimeMillis() < end) {
+            val panelOpen = visibleImeBounds { it.contentDescription == closeLabel } != null
+            val keyboard = visibleImeBounds { it.viewIdResourceName?.endsWith(":id/keyboard_view") == true }
+            if (!panelOpen && keyboard != null) return
+            SystemClock.sleep(75)
+        }
+        throw AssertionError("Keyboard did not return from clipboard history")
     }
 
     private fun waitFor(
