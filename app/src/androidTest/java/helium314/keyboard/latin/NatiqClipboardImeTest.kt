@@ -101,21 +101,26 @@ class NatiqClipboardImeTest {
             assertEquals(initial.copiedAt, row.copiedAt)
             assertTrue(dao.textHistorySnapshot().none { it.text == original })
 
-            val host = openHost()
-            openClipboard()
-            tap(waitFor("updated clipboard tile") {
-                it.packageName == app.packageName && it.text?.toString() == updated
-            })
-            waitFor("exact updated multiline content and caret in the separate app") {
-                it.packageName == host && it.contentDescription == EDITOR &&
-                    it.text?.toString() == PREFIX + updated + SUFFIX &&
-                    it.textSelectionStart == PREFIX.length + updated.length &&
-                    it.textSelectionEnd == it.textSelectionStart
-            }
-            assertMainKeyboard()
+            assertEditedTextPastesIntoSeparateEditor(updated)
         } finally {
             dao.deleteUnpinnedEntry(initial.entry)
         }
+    }
+
+    internal fun assertEditedTextPastesIntoSeparateEditor(updated: String) {
+        prepareClipboard()
+        val host = openHost()
+        openClipboard()
+        tap(waitFor("updated clipboard tile") {
+            it.packageName == app.packageName && it.text?.toString() == updated
+        })
+        waitFor("exact updated multiline content and caret in the separate app") {
+            it.packageName == host && it.contentDescription == EDITOR &&
+                it.text?.toString() == PREFIX + updated + SUFFIX &&
+                it.textSelectionStart == PREFIX.length + updated.length &&
+                it.textSelectionEnd == it.textSelectionStart
+        }
+        assertMainKeyboard()
     }
 
     @Test fun protectedImageTileGrantsTheNativeReceiverTheOriginalPng() {
