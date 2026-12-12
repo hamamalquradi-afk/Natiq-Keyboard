@@ -6,6 +6,7 @@ on:
       - '.github/workflows/natiq-clipboard-android.yml'
       - '.github/scripts/natiq-clipboard-android.sh'
       - 'app/src/androidTest/**/NatiqClipboardPlatformTest.kt'
+      - 'app/src/androidTest/**/NatiqClipboardCredentialTest.kt'
       - 'app/src/androidTest/**/NatiqWritingPlatformTest.kt'
       - 'app/src/main/java/helium314/keyboard/accessibility/KeyCodeDescriptionMapper.kt'
       - 'app/src/main/java/helium314/keyboard/accessibility/KeyboardAccessibilityNodeProvider.kt'

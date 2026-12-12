@@ -120,3 +120,9 @@ if [[ "$ime_failed" -ne 0 ]]; then
         > "$dir/ime-visibility.txt" || true
 fi
 [[ "$ime_failed" -eq 0 ]]
+
+
+# Authenticate through Android Settings, not by writing NATIQ lock state.
+# This is deliberately last; the CI-only virtual device and its PIN are discarded.
+adb shell locksettings set-pin 735190 >/dev/null
+run_platform_suite credential-instrumentation helium314.keyboard.latin.NatiqClipboardCredentialTest 1
