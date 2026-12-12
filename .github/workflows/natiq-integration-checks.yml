@@ -47,7 +47,8 @@ jobs:
             --tests '*StringUtilsTest' \
             --tests '*NatiqPersonalDictionaryTest' \
             --tests '*NatiqToolbarPreferencesTest' \
-            --tests '*SuggestTest'
+            --tests '*SuggestTest' \
+            --tests '*NatiqTextDecorationTest'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
