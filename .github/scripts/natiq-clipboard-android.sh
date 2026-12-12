@@ -106,18 +106,18 @@ adb shell svc power stayon true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 
-# Keep one session for ten editor/writing cases; isolate clear-history and its
-# system clipboard copy so a failure cannot strand all later cases in that panel.
+# Keep all eleven editor/writing cases in one instrumented process: Android
+# force-stops the selected IME between invocations. The clear-history method is
+# last by name, so a failure cannot contaminate later touch cases.
 ime_class=helium314.keyboard.latin.NatiqClipboardImeTest
-clear_case="$ime_class#clearingClipboardHistoryKeepsPinnedTextAndAndroidClipboard"
 output="$dir/ime-instrumentation.txt"
 ime_failed=0
-if ! adb shell am instrument -w -r -e class "$ime_class" -e notClass "$clear_case" "$component" | tr -d '\r' | tee "$output"; then
+if ! adb shell am instrument -w -r -e class "$ime_class" "$component" | tr -d '\r' | tee "$output"; then
     ime_failed=1
 fi
-grep -Fxq 'OK (10 tests)' "$output" || ime_failed=1
+grep -Fxq 'OK (11 tests)' "$output" || ime_failed=1
 ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$output" || ime_failed=1
-for name in clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet editedClipboardTilePastesTheNewMultilingualTextWithoutOldContent protectedImageTileGrantsTheNativeReceiverTheOriginalPng typingModesKeepTheEditorTextAndCaret writingDiacriticsInsertCombiningMarksWithoutTheDisplayCircle writingShortcutsSelectAllInTheHostWithoutLeakingCtrl writingUndoAndRedoButtonsRestoreSupportedHostText writingUsesChosenNumeralsWithoutLeavingArabic writingUsesSingleGraphemeStepsDuringTouchSwipes writingWithPrivateInputKeepsMarkedAndProtectedCopiesOutOfHistory; do
+for name in clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet editedClipboardTilePastesTheNewMultilingualTextWithoutOldContent protectedImageTileGrantsTheNativeReceiverTheOriginalPng typingModesKeepTheEditorTextAndCaret writingDiacriticsInsertCombiningMarksWithoutTheDisplayCircle writingShortcutsSelectAllInTheHostWithoutLeakingCtrl writingUndoAndRedoButtonsRestoreSupportedHostText writingUsesChosenNumeralsWithoutLeavingArabic writingUsesSingleGraphemeStepsDuringTouchSwipes writingWithPrivateInputKeepsMarkedAndProtectedCopiesOutOfHistory zzClearingClipboardHistoryKeepsPinnedTextAndAndroidClipboard; do
     # Require a successful status for each individually named case, not just the summary.
     awk -v test="$name" '
         $0 == "INSTRUMENTATION_STATUS: test=" test { matching=1 }
@@ -147,29 +147,6 @@ if [[ "$ime_failed" -ne 0 ]]; then
     adb shell dumpsys input_method | grep -E '^[[:space:]]*(mShowRequested|mInputShown|mWindowVisible|mShowExplicitlyRequested|mShowForced)=(true|false)([[:space:]]|$)' \
         > "$dir/ime-visibility.txt" || true
 fi
-# Android stops the instrumented IME between invocations, but kept the old
-# external fixture activity and its served editor alive on both emulator APIs.
-# Cold-launch that disposable test host again without clearing either database
-# or changing the selected IME. The independent case still needs a real window.
-adb shell am force-stop "${expected_component%%/*}"
-# The cold editor requested show successfully on API 35 but received no IME
-# window after the prior instrumented IME was terminated. Recreate the OS IME
-# binding in this disposable emulator, then require the same NATIQ selection.
-adb shell ime disable "$ime" | tee "$dir/clear-history-ime-selection.txt"
-adb shell ime enable "$ime" | tee -a "$dir/clear-history-ime-selection.txt"
-adb shell ime set "$ime" | tee -a "$dir/clear-history-ime-selection.txt"
-[[ "$(adb shell settings get secure default_input_method | tr -d '\r')" == "$ime" ]]
-run_platform_suite clear-history-instrumentation "$clear_case" 1 || ime_failed=1
-adb logcat -d -s NatiqImeFixture:I > "$dir/clear-history-host-logcat.txt" || true
-awk '
-    $0 == "INSTRUMENTATION_STATUS: test=clearingClipboardHistoryKeepsPinnedTextAndAndroidClipboard" { matching=1 }
-    /^INSTRUMENTATION_STATUS_CODE:/ {
-        if (matching && $2 == 0) passed=1
-        matching=0
-    }
-    END { exit !passed }
-' "$dir/clear-history-instrumentation.txt" || ime_failed=1
-
 settings_failed=0
 settings_test_class=helium314.keyboard.latin.NatiqClipboardSettingsTest
 run_platform_suite settings-instrumentation "$settings_test_class#settingsSearchShowsOnlyMatchingArabicAndEnglishClipboardRows" 1 ||

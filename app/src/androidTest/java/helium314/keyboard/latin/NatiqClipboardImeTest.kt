@@ -67,7 +67,9 @@ class NatiqClipboardImeTest {
     private val app = instrumentation.targetContext
     private val automation = instrumentation.uiAutomation
 
-    @Test fun clearingClipboardHistoryKeepsPinnedTextAndAndroidClipboard() {
+    // Keep this last in NAME_ASCENDING order: an incomplete clear could leave
+    // the keyboard panel open, but must not alter the results of other cases.
+    @Test fun zzClearingClipboardHistoryKeepsPinnedTextAndAndroidClipboard() {
         val dao = prepareClipboard()
         assertTrue("Clear history fixture must start with a fresh disposable vault", dao.getAll().isEmpty())
         val pinned = "NATIQ pinned • مثبت"
