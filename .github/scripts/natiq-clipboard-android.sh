@@ -123,6 +123,9 @@ fi
 settings_failed=0
 run_platform_suite settings-instrumentation helium314.keyboard.latin.NatiqClipboardSettingsTest 1 ||
     settings_failed=1
+share_failed=0
+run_platform_suite share-instrumentation helium314.keyboard.latin.NatiqClipboardSharePlatformTest 1 ||
+    share_failed=1
 
 # Authenticate through Android Settings, not by writing NATIQ lock state.
 # Collect the independent credential result even if a touch case failed above;
@@ -141,4 +144,4 @@ awk '
     END { exit !passed }
 ' "$dir/credential-instrumentation.txt" || credential_failed=1
 adb logcat -d -s NatiqCredentialFixture:I > "$dir/credential-input-logcat.txt"
-[[ "$ime_failed" -eq 0 && "$settings_failed" -eq 0 && "$credential_failed" -eq 0 ]]
+[[ "$ime_failed" -eq 0 && "$settings_failed" -eq 0 && "$share_failed" -eq 0 && "$credential_failed" -eq 0 ]]
