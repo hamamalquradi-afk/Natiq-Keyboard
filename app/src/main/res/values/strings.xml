@@ -1315,4 +1315,16 @@ New dictionary:
     <string name="gesture_data_swipe_o_scope">Tool for visualizing gesture data: &lt;a href=%s&gt;Swipe-O-Scope&lt;/a&gt;</string>
 
     <!-- new strings should go above the section for gesture data gathering -->
+    <string name="natiq_decorate_selection">Decorate selection</string>
+    <string name="natiq_decorate_select_first">Select text to decorate (up to 8,192 characters).</string>
+    <string name="natiq_decorate_original">Original</string>
+    <string name="natiq_decorate_sparkle">Stars</string>
+    <string name="natiq_decorate_ornament">Diamonds</string>
+    <string name="natiq_decorate_bold">Bold Latin</string>
+    <string name="natiq_decorate_mono">Fixed-width Latin</string>
+    <string name="natiq_decorate_copy">Copy decoration</string>
+    <string name="natiq_decorate_replace">Replace selection</string>
+    <string name="natiq_decorate_copied">Decoration copied</string>
+    <string name="natiq_decorate_copy_failed">Could not copy decoration</string>
+    <string name="natiq_decorate_unicode_note">These are Unicode characters, not a font change in the other app.</string>
 </resources>

@@ -301,6 +301,38 @@ class NatiqClipboardImeTest {
         }
     }
 
+    @Test fun decorationPreviewReplacesOnlyTheSelectedTextInTheHost() {
+        prepareClipboard()
+        val host = openHost()
+        selectMode(R.string.natiq_layout_computer)
+        tapKey("Ctrl")
+        tapKey("a")
+        val original = PREFIX + SUFFIX
+        val decorated = "✦ " + original + " ✦"
+        waitFor("unmodified selected text before decoration") {
+            it.packageName == host && it.contentDescription == EDITOR &&
+                it.text?.toString() == original &&
+                it.textSelectionStart == 0 && it.textSelectionEnd == original.length
+        }
+        selectMode(R.string.natiq_decorate_selection)
+        fun tapPanel(label: Int) = tap(waitFor("text decoration action") {
+            it.packageName == app.packageName && it.text?.toString() == app.getString(label)
+        })
+        tapPanel(R.string.natiq_decorate_sparkle)
+        waitFor("exact preview in NATIQ") {
+            it.packageName == app.packageName && it.text?.toString() == decorated
+        }
+        waitFor("the host remains unchanged during preview") {
+            it.packageName == host && it.contentDescription == EDITOR && it.text?.toString() == original
+        }
+        tapPanel(R.string.natiq_decorate_replace)
+        waitFor("the chosen decoration and final caret in the separate host") {
+            it.packageName == host && it.contentDescription == EDITOR &&
+                it.text?.toString() == decorated &&
+                it.textSelectionStart == decorated.length && it.textSelectionEnd == decorated.length
+        }
+    }
+
     @Test fun writingUndoAndRedoButtonsRestoreSupportedHostText() {
         prepareClipboard()
         val host = openHost()

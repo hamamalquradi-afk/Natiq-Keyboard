@@ -559,4 +559,16 @@
     <string name="recent_emojis_cleared">مُحت الرموز التعبيرية الحديثة</string>
     <string name="prefs_enable_hardware_keyboard">دعم لوحات المفاتيح المادية</string>
     <string name="accent_shifted_icon">رمز «shift» مع علامة التشديد</string>
+    <string name="natiq_decorate_selection">زخرفة التحديد</string>
+    <string name="natiq_decorate_select_first">حدّد النص المراد زخرفته (حتى 8192 وحدة نصية).</string>
+    <string name="natiq_decorate_original">الأصل</string>
+    <string name="natiq_decorate_sparkle">نجوم</string>
+    <string name="natiq_decorate_ornament">معيّنات</string>
+    <string name="natiq_decorate_bold">لاتيني عريض</string>
+    <string name="natiq_decorate_mono">لاتيني ثابت العرض</string>
+    <string name="natiq_decorate_copy">نسخ الزخرفة</string>
+    <string name="natiq_decorate_replace">استبدال التحديد</string>
+    <string name="natiq_decorate_copied">نُسخت الزخرفة</string>
+    <string name="natiq_decorate_copy_failed">تعذّر نسخ الزخرفة</string>
+    <string name="natiq_decorate_unicode_note">الزخرفة أحرف Unicode، ولا تغيّر خط التطبيق الآخر.</string>
 </resources>

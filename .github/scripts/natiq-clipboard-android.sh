@@ -115,9 +115,9 @@ ime_failed=0
 if ! adb shell am instrument -w -r -e class "$ime_class" "$component" | tr -d '\r' | tee "$output"; then
     ime_failed=1
 fi
-grep -Fxq 'OK (11 tests)' "$output" || ime_failed=1
+grep -Fxq 'OK (12 tests)' "$output" || ime_failed=1
 ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$output" || ime_failed=1
-for name in clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet editedClipboardTilePastesTheNewMultilingualTextWithoutOldContent protectedImageTileGrantsTheNativeReceiverTheOriginalPng typingModesKeepTheEditorTextAndCaret writingDiacriticsInsertCombiningMarksWithoutTheDisplayCircle writingShortcutsSelectAllInTheHostWithoutLeakingCtrl writingUndoAndRedoButtonsRestoreSupportedHostText writingUsesChosenNumeralsWithoutLeavingArabic writingUsesSingleGraphemeStepsDuringTouchSwipes writingWithPrivateInputKeepsMarkedAndProtectedCopiesOutOfHistory zzClearingClipboardHistoryKeepsPinnedTextAndAndroidClipboard; do
+for name in clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet editedClipboardTilePastesTheNewMultilingualTextWithoutOldContent protectedImageTileGrantsTheNativeReceiverTheOriginalPng typingModesKeepTheEditorTextAndCaret writingDiacriticsInsertCombiningMarksWithoutTheDisplayCircle decorationPreviewReplacesOnlyTheSelectedTextInTheHost writingShortcutsSelectAllInTheHostWithoutLeakingCtrl writingUndoAndRedoButtonsRestoreSupportedHostText writingUsesChosenNumeralsWithoutLeavingArabic writingUsesSingleGraphemeStepsDuringTouchSwipes writingWithPrivateInputKeepsMarkedAndProtectedCopiesOutOfHistory zzClearingClipboardHistoryKeepsPinnedTextAndAndroidClipboard; do
     # Require a successful status for each individually named case, not just the summary.
     awk -v test="$name" '
         $0 == "INSTRUMENTATION_STATUS: test=" test { matching=1 }

@@ -8,6 +8,9 @@ package helium314.keyboard.latin;
 
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
+import android.app.KeyguardManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -21,12 +24,14 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Debug;
 import android.os.Message;
+import android.os.PersistableBundle;
 import android.os.Process;
 import android.util.PrintWriterPrinter;
 import android.util.Printer;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
+import android.widget.Toast;
 import android.view.inputmethod.CompletionInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InlineSuggestion;
@@ -141,6 +146,7 @@ public class LatinIME extends InputMethodService implements
 
     // TODO: Move these {@link View}s to {@link KeyboardSwitcher}.
     private View mInputView;
+    private NatiqDecorationPanel mNatiqDecorationPanel;
     private InsetsOutlineProvider mInsetsUpdater;
     private SuggestionStripView mSuggestionStripView;
     private NatiqVoice mNatiqVoice;
@@ -763,6 +769,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        dismissNatiqDecoration();
         stopNatiqVoice(true);
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
@@ -829,6 +836,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void setInputView(final View view) {
+        dismissNatiqDecoration();
         super.setInputView(view);
         mInputView = view;
         mInsetsUpdater = ViewOutlineProviderUtilsKt.setInsetsOutlineProvider(view);
@@ -852,6 +860,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
+        dismissNatiqDecoration();
         mKeyboardSwitcher.dismissNatiqLayoutSelector();
         stopNatiqVoice(false);
         mHandler.onStartInput(editorInfo, restarting);
@@ -866,6 +875,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInputView(final boolean finishingInput) {
+        dismissNatiqDecoration();
         mKeyboardSwitcher.dismissNatiqLayoutSelector();
         stopNatiqVoice(true);
         StatsUtils.onFinishInputView();
@@ -1097,6 +1107,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onWindowHidden() {
+        dismissNatiqDecoration();
         stopNatiqVoice(true);
         super.onWindowHidden();
         mKeyboardActionListener.resetMetaState();
@@ -1141,6 +1152,7 @@ public class LatinIME extends InputMethodService implements
     public void onUpdateSelection(final int oldSelStart, final int oldSelEnd,
                                   final int newSelStart, final int newSelEnd,
                                   final int composingSpanStart, final int composingSpanEnd) {
+        if (oldSelStart != newSelStart || oldSelEnd != newSelEnd) dismissNatiqDecoration();
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd);
         if (mNatiqVoice != null && mNatiqVoice.selectionChanged(
@@ -1508,7 +1520,8 @@ public class LatinIME extends InputMethodService implements
         if ("preview".equals(BuildConfig.BUILD_TYPE) && event.getKeyCode() == KeyCode.NATIQ_LAYOUTS) {
             stopNatiqVoice(true);
             if (!isShowingOptionDialog()) {
-                mKeyboardSwitcher.showNatiqLayoutSelector(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+                mKeyboardSwitcher.showNatiqLayoutSelector(getCurrentAutoCapsState(), getCurrentRecapitalizeState(),
+                        this::showNatiqDecoration);
             }
             return;
         }
@@ -1540,6 +1553,76 @@ public class LatinIME extends InputMethodService implements
                         mKeyboardSwitcher.getCurrentKeyboardScript(), mHandler);
         updateStateAfterInputTransaction(completeInputTransaction);
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+    }
+
+    private boolean natiqDecorationAllowed() {
+        final var settings = mSettings.getCurrent();
+        final var editor = getCurrentInputEditorInfo();
+        final var keyguard = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        return isInputViewShown() && settings != null
+                && keyguard != null && !keyguard.isKeyguardLocked()
+                && ClipboardHistoryManagerKt.canCaptureNatiqClipboard(editor,
+                        settings.mIncognitoModeEnabled, settings.mInputAttributes.mIsPasswordField);
+    }
+
+    private void dismissNatiqDecoration() {
+        if (mNatiqDecorationPanel == null) return;
+        mNatiqDecorationPanel = null;
+        mKeyboardSwitcher.dismissNatiqLayoutSelector();
+    }
+
+    private void showNatiqDecoration() {
+        if (!natiqDecorationAllowed() || mInputView == null || mNatiqDecorationPanel != null) return;
+        final var editor = getCurrentInputEditorInfo();
+        final var connection = getCurrentInputConnection();
+        if (connection == null) return;
+        final int start = mInputLogic.mConnection.getExpectedSelectionStart();
+        final int end = mInputLogic.mConnection.getExpectedSelectionEnd();
+        if (start < 0 || end < 0 || start == end || Math.abs(end - start) > 8192) {
+            Toast.makeText(this, R.string.natiq_decorate_select_first, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final CharSequence selected = connection.getSelectedText(0);
+        if (selected == null || selected.length() != Math.abs(end - start)) return;
+        final String original = selected.toString();
+        final var panel = new NatiqDecorationPanel(mInputView.getContext(), original,
+                mSettings.getCurrent().mColors.get(ColorType.MAIN_BACKGROUND),
+                mSettings.getCurrent().mColors.get(ColorType.KEY_TEXT), this::dismissNatiqDecoration, (value, insert) -> {
+            final boolean sameEditor = mNatiqDecorationPanel != null && natiqDecorationAllowed()
+                    && getCurrentInputEditorInfo() == editor && getCurrentInputConnection() == connection
+                    && start == mInputLogic.mConnection.getExpectedSelectionStart()
+                    && end == mInputLogic.mConnection.getExpectedSelectionEnd()
+                    && original.contentEquals(java.util.Objects.toString(connection.getSelectedText(0), ""));
+            dismissNatiqDecoration();
+            if (!sameEditor) return;
+            if (insert) {
+                onTextInputInternal(value, true);
+            } else {
+                final var clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (clipboard == null) return;
+                final ClipData clip = ClipData.newPlainText(getText(R.string.natiq_decorate_selection), value);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    final var extras = new PersistableBundle();
+                    extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
+                    clip.getDescription().setExtras(extras);
+                }
+                try {
+                    clipboard.setPrimaryClip(clip);
+                    Toast.makeText(this, R.string.natiq_decorate_copied, Toast.LENGTH_SHORT).show();
+                } catch (RuntimeException ignored) {
+                    Toast.makeText(this, R.string.natiq_decorate_copy_failed, Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        if (mKeyboardSwitcher.showNatiqEditorPanel(panel)) {
+            mNatiqDecorationPanel = panel;
+            panel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View view) {}
+                @Override public void onViewDetachedFromWindow(View view) {
+                    if (mNatiqDecorationPanel == view) mNatiqDecorationPanel = null;
+                }
+            });
+        }
     }
 
     public void clearSuggestionsForNatiqLayout() {
