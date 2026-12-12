@@ -1163,15 +1163,15 @@
     {
       "id": "CLIP-017",
       "requirement": "قفل الحافظة بالبصمة أو رمز المرور",
-      "default": "مفعّل",
+      "default": "اختياري؛ متوقف حتى يفعّله المستخدم",
       "task": "P04-T041",
       "verification_types": "I",
-      "acceptance": "هيئ قفلًا ثم افتح الحافظة؛ يرفض الوصول بلا اعتماد ويقبل بصمة/رمز صالحًا حسب الجهاز.",
+      "acceptance": "اختبار اختياري عند التفعيل؛ لا يُشترط رمز لاعتماد المرحلة. هيئ قفلًا ثم افتح الحافظة؛ يرفض الوصول بلا اعتماد ويقبل بصمة/رمز صالحًا حسب الجهاز.",
       "component": "Clipboard UI / PrivacyGate",
       "architecture_scope": "قفل وتحكم ومشاركة",
       "legacy_task": "P04-T041",
       "release": "V1",
-      "scope_status": "REQUIRED_NOT_ACCEPTED",
+      "scope_status": "OPTIONAL_NOT_ACCEPTED",
       "execution_phase": "F2"
     },
     {
@@ -2542,15 +2542,15 @@
     {
       "id": "SEC-005",
       "requirement": "قفل الحافظة بالبصمة أو رمز المرور",
-      "default": "مفعّل",
+      "default": "اختياري؛ متوقف حتى يفعّله المستخدم",
       "task": "P04-T041",
       "verification_types": "I+D",
-      "acceptance": "بعد تهيئة قفل الحافظة، جرّب اعتمادًا خاطئًا وصحيحًا؛ يمنع الأول ويفتح الثاني.",
+      "acceptance": "اختبار اختياري عند التفعيل؛ لا يُشترط رمز لاعتماد المرحلة. بعد تهيئة قفل الحافظة، جرّب اعتمادًا خاطئًا وصحيحًا؛ يمنع الأول ويفتح الثاني.",
       "component": "PrivacyGate / SecureStore",
       "architecture_scope": "تشفير ومفاتيح وحذف",
       "legacy_task": "P04-T041",
       "release": "V1",
-      "scope_status": "REQUIRED_NOT_ACCEPTED",
+      "scope_status": "OPTIONAL_NOT_ACCEPTED",
       "execution_phase": "F2"
     },
     {
@@ -8367,6 +8367,8 @@
       "new": 19,
       "total": 346,
       "v1": 247,
+      "v1_required": 245,
+      "v1_optional": 2,
       "v2": 99
     },
     "legacy_commit": "bdb2eeaff66d0603c4927c65e159a906c6a1e9b1",

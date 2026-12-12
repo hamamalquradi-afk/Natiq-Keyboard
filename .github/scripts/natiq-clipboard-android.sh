@@ -160,20 +160,27 @@ run_platform_suite share-instrumentation helium314.keyboard.latin.NatiqClipboard
     share_failed=1
 
 # Authenticate through Android Settings, not by writing NATIQ lock state.
-# Collect the independent credential result even if a touch case failed above;
-# the overall gate still requires both suites.
-# This is deliberately last; the CI-only virtual device and its PIN are discarded.
-adb shell locksettings set-pin 735190 >/dev/null
-credential_failed=0
-run_platform_suite credential-instrumentation helium314.keyboard.latin.NatiqClipboardCredentialTest 1 ||
-    credential_failed=1
-awk '
-    $0 == "INSTRUMENTATION_STATUS: test=systemCredentialCancelsRejectsAndUnlocksClipboard" { matching=1 }
-    /^INSTRUMENTATION_STATUS_CODE:/ {
-        if (matching && $2 == 0) passed=1
-        matching=0
-    }
-    END { exit !passed }
-' "$dir/credential-instrumentation.txt" || credential_failed=1
-adb logcat -d -s NatiqCredentialFixture:I > "$dir/credential-input-logcat.txt"
-[[ "$ime_failed" -eq 0 && "$settings_failed" -eq 0 && "$share_failed" -eq 0 && "$credential_failed" -eq 0 ]]
+# Owner decision 2026-12-12: this feature is optional, not a phase gate.
+# Keep the exact test and record failures separately from the required result.
+credential_status=FAIL
+if adb shell locksettings set-pin 735190 >/dev/null 2>&1 &&
+    run_platform_suite credential-instrumentation helium314.keyboard.latin.NatiqClipboardCredentialTest 1 &&
+    awk '
+        $0 == "INSTRUMENTATION_STATUS: test=systemCredentialCancelsRejectsAndUnlocksClipboard" { matching=1 }
+        /^INSTRUMENTATION_STATUS_CODE:/ {
+            if (matching && $2 == 0) passed=1
+            matching=0
+        }
+        END { exit !passed }
+    ' "$dir/credential-instrumentation.txt"; then
+    credential_status=PASS
+fi
+adb logcat -d -s NatiqCredentialFixture:I > "$dir/credential-input-logcat.txt" || :
+printf 'optional_device_credential=%s\n' "$credential_status" | tee "$dir/optional-credential-result.txt"
+if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+    printf '### API %s optional clipboard device credential: %s\n' "$actual_api" "$credential_status" >> "$GITHUB_STEP_SUMMARY"
+fi
+if [[ "$credential_status" == FAIL ]]; then
+    echo '::warning::Optional clipboard device credential verification failed; check its separate evidence.'
+fi
+[[ "$ime_failed" -eq 0 && "$settings_failed" -eq 0 && "$share_failed" -eq 0 ]]
