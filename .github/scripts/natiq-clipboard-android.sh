@@ -147,7 +147,13 @@ if [[ "$ime_failed" -ne 0 ]]; then
     adb shell dumpsys input_method | grep -E '^[[:space:]]*(mShowRequested|mInputShown|mWindowVisible|mShowExplicitlyRequested|mShowForced)=(true|false)([[:space:]]|$)' \
         > "$dir/ime-visibility.txt" || true
 fi
+# Android stops the instrumented IME between invocations, but kept the old
+# external fixture activity and its served editor alive on both emulator APIs.
+# Cold-launch that disposable test host again without clearing either database
+# or changing the selected IME. The independent case still needs a real window.
+adb shell am force-stop "${expected_component%%/*}"
 run_platform_suite clear-history-instrumentation "$clear_case" 1 || ime_failed=1
+adb logcat -d -s NatiqImeFixture:I > "$dir/clear-history-host-logcat.txt" || true
 awk '
     $0 == "INSTRUMENTATION_STATUS: test=clearingClipboardHistoryKeepsPinnedTextAndAndroidClipboard" { matching=1 }
     /^INSTRUMENTATION_STATUS_CODE:/ {
