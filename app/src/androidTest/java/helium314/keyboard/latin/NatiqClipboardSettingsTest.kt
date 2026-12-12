@@ -137,6 +137,50 @@ class NatiqClipboardSettingsTest {
         }
     }
 
+    @Test fun settingsEditsASelectedSavedTextWithoutRetainingAnOldCopy() {
+        val dao = checkNotNull(ClipboardDao.getInstance(app))
+        val old = "النص القديم Edit fixture original"
+        val changed = "النص المحدّث Edit fixture updated"
+        val secondLine = "Second edited line"
+        val exactNew = "$changed\n$secondLine"
+        val other = "نص مستقل Edit fixture untouched"
+        val now = System.currentTimeMillis()
+        dao.addClip(now, false, old)
+        dao.addClip(now + 1, false, other)
+        val initial = dao.textHistorySnapshot()
+        val selected = initial.single { it.text == old }
+        val unrelated = initial.single { it.text == other }
+        val settings = launchSettings()
+        try {
+            openClipboardSettings()
+            tapLabel("open selected saved text", old)
+            val original = awaitNode("edit field contains original selected text") {
+                canSetText(it) && it.text?.toString() == old
+            }
+            enterText(original, exactNew)
+            awaitNode("edit field contains exact multiline draft") {
+                canSetText(it) && it.text?.toString() == exactNew
+            }
+            tapLabel("save the edited clipboard text", app.getString(R.string.natiq_clipboard_save))
+
+            awaitSettled("clipboard shows only the new selected text and the untouched row") { visible ->
+                visible.any { label(it, changed) } && visible.any { label(it, secondLine) } &&
+                    visible.any { label(it, other) } && visible.none { label(it, old) }
+            }
+            val stored = dao.textHistorySnapshot()
+            val updated = stored.single { it.entry.id == selected.entry.id }
+            assertEquals(exactNew, updated.text)
+            assertEquals(selected.copiedAt, updated.copiedAt)
+            assertEquals(selected.folderId, updated.folderId)
+            assertEquals(other, stored.single { it.entry.id == unrelated.entry.id }.text)
+            assertTrue("Original text must not remain as another stored row", stored.none { it.text == old })
+        } finally {
+            instrumentation.runOnMainSync { settings.finish() }
+            dao.deleteUnpinnedEntry(selected.entry)
+            dao.deleteUnpinnedEntry(unrelated.entry)
+        }
+    }
+
     private fun launchSettings(): SettingsActivity {
         automation.serviceInfo = automation.serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or

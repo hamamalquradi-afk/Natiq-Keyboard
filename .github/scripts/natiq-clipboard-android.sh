@@ -153,6 +153,8 @@ run_platform_suite settings-instrumentation "$settings_test_class#settingsSearch
 # affect the independently verified bilingual search (or vice versa).
 run_platform_suite folder-instrumentation "$settings_test_class#settingsCreatesAndKeepsClipboardFolderAssignmentAcrossActivityRestart" 1 ||
     settings_failed=1
+run_platform_suite edit-instrumentation "$settings_test_class#settingsEditsASelectedSavedTextWithoutRetainingAnOldCopy" 1 ||
+    settings_failed=1
 share_failed=0
 run_platform_suite share-instrumentation helium314.keyboard.latin.NatiqClipboardSharePlatformTest 1 ||
     share_failed=1
