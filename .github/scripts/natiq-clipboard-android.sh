@@ -35,6 +35,10 @@ capture_platform_failure() {
     adb logcat -b events -d -v threadtime -s am_crash am_anr am_kill am_proc_died |
         grep -F 'com.natiq.keyboard' > "$dir/$stage-process-events.txt" || true
     adb shell dumpsys activity exit-info com.natiq.keyboard > "$dir/$stage-exit-info.txt" || true
+    # Distinguish a deliberate app process exit from an unexplained OS signal.
+    adb logcat -b main -d -v threadtime -s SystemBroadcastReceiver Process LatinIME |
+        awk '/Killing my process: pid=|Sending signal[.] PID:|Boot has been completed|System locale changed|Package has been replaced: com[.]natiq[.]keyboard/' |
+        tail -80 > "$dir/$stage-shutdown.txt" || true
     # Preserve package-scoped lifecycle traces and Android's low-memory daemon output.
     adb logcat -b main -b system -d -v threadtime -s ActivityManager AndroidRuntime Zygote lmkd |
         awk '/com[.]natiq[.]keyboard|[[:space:]]lmkd[[:space:]]*:/' |
@@ -52,8 +56,6 @@ run_platform_suite() {
     capture_platform_failure "$stage"
     return 1
 }
-run_platform_suite instrumentation helium314.keyboard.latin.NatiqClipboardPlatformTest 5
-run_platform_suite writing-instrumentation helium314.keyboard.latin.NatiqWritingPlatformTest 2
 ime="$(adb shell ime list -a -s | tr -d '\r' | grep '^com[.]natiq[.]keyboard/')"
 [[ "$ime" != *$'\n'* && -n "$ime" ]]
 adb shell ime enable "$ime" | tee "$dir/ime-selection.txt"
@@ -66,6 +68,11 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 show_ime="$(adb shell settings get secure show_ime_with_hard_keyboard | tr -d '\r')"
 [[ "$show_ime" == 1 ]]
 printf 'show_ime_with_hard_keyboard=%s\n' "$show_ime" | tee -a "$dir/ime-selection.txt"
+
+# These tests run with NATIQ configured as the active keyboard, as during normal use.
+# Do not overlap cold-start instrumentation with its inactive-IME shutdown path.
+run_platform_suite instrumentation helium314.keyboard.latin.NatiqClipboardPlatformTest 5
+run_platform_suite writing-instrumentation helium314.keyboard.latin.NatiqWritingPlatformTest 2
 
 # Keep one instrumentation session for all eight tests so the selected IME process is not
 # restarted between the text and image editors. JUnit still reports each case separately.
