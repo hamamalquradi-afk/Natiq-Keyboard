@@ -32,8 +32,54 @@ concurrency:
   group: natiq-clipboard-android-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  build-fixtures:
+    name: Build shared test-only Preview APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Build test-only Preview packages once
+        shell: bash
+        run: |
+          sdkmanager --install 'platforms;android-37.0' 'ndk;28.0.13004108'
+          test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
+          grep -E '^Pkg.Revision[[:space:]]*=[[:space:]]*28\.0\.13004108$' "$ANDROID_HOME/ndk/28.0.13004108/source.properties"
+          python3 tools/natiq-preview-dictionaries/prepare.py "$RUNNER_TEMP/natiq-dicts"
+          bash .github/scripts/natiq-gradle-transient-retry.sh ./gradlew --no-daemon :app:assemblePreview :app:assemblePreviewAndroidTest
+      - name: Stage same-commit fixture APKs and SHA-256 digests
+        shell: bash
+        run: |
+          shopt -s nullglob
+          apps=(app/build/outputs/apk/preview/*.apk)
+          tests=(app/build/outputs/apk/androidTest/preview/*.apk)
+          [[ "${#apps[@]}" -eq 1 && "${#tests[@]}" -eq 1 ]]
+          fixtures="$RUNNER_TEMP/natiq-platform-fixtures"
+          mkdir -p "$fixtures"
+          install -m 0644 "${apps[0]}" "$fixtures/natiq-preview.apk"
+          install -m 0644 "${tests[0]}" "$fixtures/natiq-preview-android-test.apk"
+          printf '%s\n' "$GITHUB_SHA" > "$fixtures/source.txt"
+          cd "$fixtures"
+          sha256sum natiq-preview.apk natiq-preview-android-test.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: natiq-platform-test-only-fixtures
+          path: ${{ runner.temp }}/natiq-platform-fixtures/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
   clipboard-platform:
     name: Clipboard and writing (API ${{ matrix.api }})
+    needs: build-fixtures
     strategy:
       fail-fast: false
       matrix:
@@ -48,17 +94,26 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
         with:
           log-accepted-android-sdk-licenses: 'false'
-      - name: Build test-only Preview packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: natiq-platform-test-only-fixtures
+          path: ${{ runner.temp }}/natiq-platform-fixtures
+      - name: Verify shared fixture identity and digest
+        shell: bash
         run: |
-          sdkmanager --install 'platforms;android-37.0' 'ndk;28.0.13004108'
-          test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
-          grep -E '^Pkg.Revision[[:space:]]*=[[:space:]]*28\.0\.13004108$' "$ANDROID_HOME/ndk/28.0.13004108/source.properties"
-          python3 tools/natiq-preview-dictionaries/prepare.py "$RUNNER_TEMP/natiq-dicts"
-          bash .github/scripts/natiq-gradle-transient-retry.sh ./gradlew --no-daemon :app:assemblePreview :app:assemblePreviewAndroidTest
+          fixtures="$RUNNER_TEMP/natiq-platform-fixtures"
+          [[ "$(cat "$fixtures/source.txt")" == "$GITHUB_SHA" ]]
+          (
+            cd "$fixtures"
+            sha256sum natiq-preview.apk natiq-preview-android-test.apk | cmp - SHA256SUMS
+          )
+          install -D -m 0644 "$fixtures/natiq-preview.apk" app/build/outputs/apk/preview/natiq-preview.apk
+          install -D -m 0644 "$fixtures/natiq-preview-android-test.apk" app/build/outputs/apk/androidTest/preview/natiq-preview-android-test.apk
+          mkdir -p natiq-clipboard-android-evidence
+          cp "$fixtures/SHA256SUMS" natiq-clipboard-android-evidence/test-apk-digests.txt
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
