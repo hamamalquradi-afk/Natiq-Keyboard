@@ -96,18 +96,23 @@ class NatiqClipboardImeTest {
             }
             awaitTile(pinned)
             awaitTile(unpinned)
-            tap(revealClipboardToolbarButton(R.string.clear_clipboard, towardStart = true))
+            val clear = revealClipboardToolbarButton(R.string.clear_clipboard, towardStart = true)
+            assertTrue("The visible Clear history control did not accept its Android click action",
+                clear.first.performAction(AccessibilityNodeInfo.ACTION_CLICK))
             val end = SystemClock.uptimeMillis() + 5000
             while (SystemClock.uptimeMillis() < end &&
                 (dao.getAll().any { !it.isPinned } || tile(unpinned) != null)) {
                 SystemClock.sleep(50)
             }
-            assertTrue("History clear must remove every unpinned fixture record", dao.getAll().none { !it.isPinned })
+            val remainingUnpinned = dao.getAll().filterNot { it.isPinned }
+            assertTrue("History clear must remove every unpinned fixture record; " +
+                "count=${remainingUnpinned.size}; originalStillPresent=${remainingUnpinned.any { it.text == unpinned }}; " +
+                "systemCopyPresent=${remainingUnpinned.any { it.text == CAPTURE_CONTROL }}", remainingUnpinned.isEmpty())
             assertEquals(pinned, dao.getAll().single().text)
             assertTrue("The unpinned tile must disappear from the visible history", tile(unpinned) == null)
             awaitTile(pinned)
             assertEquals(CAPTURE_CONTROL, systemText())
-            tap(revealClipboardToolbarButton(R.string.close_history, towardStart = false))
+            tap(revealClipboardToolbarButton(R.string.close_history, towardStart = false).second)
             assertMainKeyboard()
         } finally {
             dao.getAll().filter { it.text in syntheticTexts }.forEach {
@@ -618,15 +623,28 @@ class NatiqClipboardImeTest {
         })
     }
 
-    private fun revealClipboardToolbarButton(label: Int, towardStart: Boolean): Rect {
+    private fun revealClipboardToolbarButton(
+        label: Int, towardStart: Boolean
+    ): Pair<AccessibilityNodeInfo, Rect> {
         val description = app.getString(label)
         val viewport = waitFor("clipboard toolbar viewport", windowFilter = {
             it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
         }) { it.viewIdResourceName?.endsWith(":id/clipboard_strip_scroll_view") == true }
         repeat(5) {
-            val visible = visibleImeBounds { it.contentDescription?.toString() == description && it.isClickable }
-                ?.takeIf { it.intersect(viewport) && it.width() >= 24 }
-            if (visible != null) return visible
+            val button = automation.windows.asSequence()
+                .filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+                .mapNotNull { it.root }
+                .mapNotNull { root ->
+                    findNode(root) { node ->
+                        node.packageName == app.packageName && node.className == "android.widget.ImageButton" &&
+                            node.contentDescription?.toString() == description && node.isVisibleToUser &&
+                            node.isClickable && node.isEnabled
+                    }
+                }
+                .firstOrNull()
+            val bounds = button?.let { Rect().also(it::getBoundsInScreen) }
+            if (button != null && bounds != null && bounds.intersect(viewport) && bounds.width() >= 24)
+                return button to bounds
             val left = viewport.left + viewport.width() / 6
             val right = viewport.right - viewport.width() / 6
             val start = if (towardStart) left else right
@@ -767,13 +785,16 @@ class NatiqClipboardImeTest {
         }
     }
 
-    private fun find(node: AccessibilityNodeInfo, matches: (AccessibilityNodeInfo) -> Boolean): Rect? {
-        if (node.isVisibleToUser && matches(node)) {
-            return Rect().also(node::getBoundsInScreen).takeUnless { it.isEmpty }
-        }
+    private fun find(node: AccessibilityNodeInfo, matches: (AccessibilityNodeInfo) -> Boolean): Rect? =
+        findNode(node, matches)?.let { Rect().also(it::getBoundsInScreen).takeUnless { rect -> rect.isEmpty } }
+
+    private fun findNode(
+        node: AccessibilityNodeInfo, matches: (AccessibilityNodeInfo) -> Boolean
+    ): AccessibilityNodeInfo? {
+        if (node.isVisibleToUser && matches(node)) return node
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
-            find(child, matches)?.let { return it }
+            findNode(child, matches)?.let { return it }
         }
         return null
     }

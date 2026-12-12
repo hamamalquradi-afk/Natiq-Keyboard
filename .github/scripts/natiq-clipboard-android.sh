@@ -152,6 +152,13 @@ fi
 # Cold-launch that disposable test host again without clearing either database
 # or changing the selected IME. The independent case still needs a real window.
 adb shell am force-stop "${expected_component%%/*}"
+# The cold editor requested show successfully on API 35 but received no IME
+# window after the prior instrumented IME was terminated. Recreate the OS IME
+# binding in this disposable emulator, then require the same NATIQ selection.
+adb shell ime disable "$ime" | tee "$dir/clear-history-ime-selection.txt"
+adb shell ime enable "$ime" | tee -a "$dir/clear-history-ime-selection.txt"
+adb shell ime set "$ime" | tee -a "$dir/clear-history-ime-selection.txt"
+[[ "$(adb shell settings get secure default_input_method | tr -d '\r')" == "$ime" ]]
 run_platform_suite clear-history-instrumentation "$clear_case" 1 || ime_failed=1
 adb logcat -d -s NatiqImeFixture:I > "$dir/clear-history-host-logcat.txt" || true
 awk '
