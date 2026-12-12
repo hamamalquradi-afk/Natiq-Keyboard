@@ -2,6 +2,7 @@
 package helium314.keyboard.latin
 
 import android.content.Intent
+import android.database.sqlite.SQLiteFullException
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
@@ -180,6 +181,81 @@ class NatiqClipboardPlatformTest {
                 assertTrue("Clipboard text changed after SQLite reopen", row.text == text)
                 assertTrue(row.isPinned)
                 assertEquals(206L, row.timeStamp)
+            }
+        } finally {
+            app.deleteDatabase(name)
+        }
+    }
+
+    @Test fun tenThousandAndOneUnpinnedTextRowsSurviveEncryptedReopen() {
+        val name = "natiq-clipboard-capacity-fixture.db"
+        val total = 10_001
+        val firstTimestamp = 1_000_000L
+        fun fixture(number: Int) = "NATIQ capacity $number • ناطق"
+        check(!app.getDatabasePath(name).exists())
+        try {
+            Database(app, name).use { db ->
+                val dao = ClipboardDao(db, AndroidClipboardKeyProvider)
+                for (i in 0 until total) dao.addClip(firstTimestamp + i, false, fixture(i))
+                assertEquals(total, dao.getAll().size)
+                db.readableDatabase.rawQuery(
+                    "SELECT COUNT(*), COUNT(TEXT_CIPHER), COUNT(TEXT), COUNT(DISTINCT ID) FROM CLIPBOARD", null,
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals(total, cursor.getInt(0))
+                    assertEquals(total, cursor.getInt(1))
+                    assertEquals(0, cursor.getInt(2))
+                    assertEquals(total, cursor.getInt(3))
+                }
+            }
+            Database(app, name).use { db ->
+                val rows = ClipboardDao(db, AndroidClipboardKeyProvider).textHistorySnapshot()
+                assertEquals(total, rows.size)
+                rows.forEachIndexed { index, row ->
+                    val expected = total - 1 - index
+                    assertEquals(fixture(expected), row.text)
+                    assertEquals(firstTimestamp + expected, row.entry.timeStamp)
+                    assertFalse(row.entry.isPinned)
+                }
+            }
+        } finally {
+            app.deleteDatabase(name)
+        }
+    }
+
+    @Test fun sqliteFullRollsBackTheEncryptedInsertWithoutLosingHistory() {
+        val name = "natiq-clipboard-full-fixture.db"
+        check(!app.getDatabasePath(name).exists())
+        try {
+            Database(app, name).use { db ->
+                val dao = ClipboardDao(db, AndroidClipboardKeyProvider)
+                dao.addClip(1, true, "Pinned control")
+                dao.addClip(2, false, "Recent control")
+                val sqlite = db.writableDatabase
+                val pages = sqlite.rawQuery("PRAGMA page_count", null).use {
+                    assertTrue(it.moveToFirst())
+                    it.getLong(0)
+                }
+                // Restrict only this scratch database. Do not fill the filesystem.
+                val originalLimit = sqlite.maximumSize
+                assertEquals(pages * sqlite.pageSize, sqlite.setMaximumSize(pages * sqlite.pageSize))
+                try {
+                    assertThrows(SQLiteFullException::class.java) {
+                        dao.addClip(3, false, "Oversize fixture ".repeat(16_384))
+                    }
+                    assertEquals(listOf("Pinned control", "Recent control"),
+                        dao.textHistorySnapshot().map { it.text }.sorted())
+                } finally {
+                    sqlite.setMaximumSize(originalLimit)
+                }
+                dao.addClip(4, false, "Recovered")
+            }
+            Database(app, name).use { db ->
+                val restored = ClipboardDao(db, AndroidClipboardKeyProvider).textHistorySnapshot()
+                assertEquals(listOf("Pinned control", "Recent control", "Recovered"),
+                    restored.map { it.text }.sorted())
+                assertTrue(restored.single { it.text == "Pinned control" }.entry.isPinned)
+                assertFalse(restored.any { it.text.startsWith("Oversize fixture ") })
             }
         } finally {
             app.deleteDatabase(name)

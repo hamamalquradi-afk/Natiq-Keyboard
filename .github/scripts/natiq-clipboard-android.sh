@@ -71,7 +71,7 @@ printf 'show_ime_with_hard_keyboard=%s\n' "$show_ime" | tee -a "$dir/ime-selecti
 
 # These tests run with NATIQ configured as the active keyboard, as during normal use.
 # Do not overlap cold-start instrumentation with its inactive-IME shutdown path.
-run_platform_suite instrumentation helium314.keyboard.latin.NatiqClipboardPlatformTest 5
+run_platform_suite instrumentation helium314.keyboard.latin.NatiqClipboardPlatformTest 7
 run_platform_suite writing-instrumentation helium314.keyboard.latin.NatiqWritingPlatformTest 2
 
 # A fresh disposable emulator has no device credential. Prevent screen timeout

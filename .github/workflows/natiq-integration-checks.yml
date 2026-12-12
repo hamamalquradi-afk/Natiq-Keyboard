@@ -3,6 +3,7 @@ on:
   push:
     branches: ['integration/natiq-v1.0-simple-first']
     paths:
+      - '.github/scripts/natiq-gradle-transient-retry.sh'
       - 'app/**'
       - 'tools/natiq-preview-dictionaries/**'
       - '.github/workflows/natiq-integration-checks.yml'
@@ -33,7 +34,7 @@ jobs:
           python3 tools/natiq-preview-dictionaries/prepare.py "$RUNNER_TEMP/natiq-dicts"
       - name: Run focused integration checks without assembling an APK
         run: |
-          ./gradlew --no-daemon -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :app:testPreviewUnitTest \
+          bash .github/scripts/natiq-gradle-transient-retry.sh ./gradlew --no-daemon -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :app:testPreviewUnitTest \
             --tests '*InputLogicTest' \
             --tests '*NatiqVoiceTextTest' \
             --tests '*NatiqClipboardTest' \
