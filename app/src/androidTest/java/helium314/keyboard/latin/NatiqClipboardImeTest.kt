@@ -3,6 +3,7 @@ package helium314.keyboard.latin
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.KeyguardManager
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -65,6 +66,61 @@ class NatiqClipboardImeTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext
     private val automation = instrumentation.uiAutomation
+
+    @Test fun clearingClipboardHistoryKeepsPinnedTextAndAndroidClipboard() {
+        val dao = prepareClipboard()
+        assertTrue("Clear history fixture must start with a fresh disposable vault", dao.getAll().isEmpty())
+        val pinned = "NATIQ pinned • مثبت"
+        val unpinned = "NATIQ unpinned • غير مثبت"
+        val syntheticTexts = setOf(pinned, unpinned, CAPTURE_CONTROL)
+        val systemClipboard = checkNotNull(app.getSystemService(ClipboardManager::class.java))
+        fun systemText() = systemClipboard.primaryClip?.getItemAt(0)?.text?.toString()
+        try {
+            val host = openHost()
+            val now = System.currentTimeMillis()
+            dao.addClip(now, true, pinned)
+            dao.addClip(now + 1, false, unpinned)
+            startFixture(host, "--es $COPY_CASE ordinary")
+            waitFor("native editor verified its synthetic Android clipboard") {
+                it.packageName == host && it.contentDescription == EDITOR &&
+                    it.stateDescription?.toString() == COPY_OK + "ordinary"
+            }
+            assertEquals(CAPTURE_CONTROL, systemText())
+
+            openClipboard()
+            fun tile(text: String) = visibleImeBounds {
+                it.packageName == app.packageName && it.text?.toString() == text
+            }
+            fun awaitTile(text: String) = waitFor("synthetic clipboard history row") {
+                it.packageName == app.packageName && it.text?.toString() == text
+            }
+            awaitTile(pinned)
+            awaitTile(unpinned)
+            val clear = app.getString(R.string.clear_clipboard)
+            tap(waitFor("clear clipboard history button", windowFilter = {
+                it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+            }) { it.packageName == app.packageName && it.contentDescription?.toString() == clear })
+            val end = SystemClock.uptimeMillis() + 5000
+            while (SystemClock.uptimeMillis() < end &&
+                (dao.getAll().any { !it.isPinned } || tile(unpinned) != null)) {
+                SystemClock.sleep(50)
+            }
+            assertTrue("History clear must remove every unpinned fixture record", dao.getAll().none { !it.isPinned })
+            assertEquals(pinned, dao.getAll().single().text)
+            assertTrue("The unpinned tile must disappear from the visible history", tile(unpinned) == null)
+            awaitTile(pinned)
+            assertEquals(CAPTURE_CONTROL, systemText())
+            tap(waitFor("close clipboard after clearing") {
+                it.packageName == app.packageName && it.contentDescription?.toString() == app.getString(R.string.close_history)
+            })
+            assertMainKeyboard()
+        } finally {
+            dao.getAll().filter { it.text in syntheticTexts }.forEach {
+                if (it.isPinned) dao.togglePinned(it)
+                dao.deleteUnpinnedEntry(it)
+            }
+        }
+    }
 
     @Test fun clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet() {
         val dao = prepareClipboard()
