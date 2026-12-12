@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.util.concurrent.atomic.AtomicBoolean
 import android.os.UserManager
 import androidx.core.database.sqlite.transaction
@@ -56,8 +57,13 @@ class ClipboardDao internal constructor(
 
     @Volatile var listener: Listener? = null
 
+    // Settings can observe successful mutations without replacing the keyboard's listener.
+    private val historyRevision = MutableStateFlow(0L)
+    internal val textHistoryChanges = historyRevision.asStateFlow()
+
     private val callbacks by lazy { Handler(Looper.getMainLooper()) }
     private fun notifyUi(event: (Listener) -> Unit) {
+        historyRevision.update { it + 1 }
         val current = listener ?: return
         if (Looper.myLooper() == Looper.getMainLooper()) event(current)
         else callbacks.post { if (listener === current) current.onClipsReset() }
@@ -648,6 +654,7 @@ class ClipboardDao internal constructor(
         if (db.writableDatabase.update(TABLE, values, "$COLUMN_ID = ?", arrayOf(entry.id.toString())) != 1)
             return@synchronized false
         entry.lastUsedAt = whenSelected
+        historyRevision.update { it + 1 }
         true
     }
 

@@ -118,7 +118,7 @@ internal fun NatiqClipboardPreference(setting: Setting) {
 private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
     val context = LocalContext.current
     val secureWindow = remember { DialogProperties(securePolicy = SecureFlagPolicy.SecureOn) }
-    var rows by remember(dao) { mutableStateOf(dao.textHistorySnapshot()) }
+    val historyRevision by dao.textHistoryChanges.collectAsState()
     var query by remember { mutableStateOf("") }
     var folders by remember(dao) { mutableStateOf(dao.folders()) }
     var filter by remember { mutableStateOf<Long?>(null) }
@@ -153,7 +153,6 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                         val result = withContext(Dispatchers.IO) {
                             dao.deleteTextSelection(chosen) { NatiqClipboardLock.isLocked(context) }
                         }
-                        rows = dao.textHistorySnapshot()
                         if (result == ClipboardBulkResult.DONE || result == ClipboardBulkResult.STALE)
                             clearSelection()
                         bulkMessage = bulkStatus(result, R.string.natiq_clipboard_bulk_deleted)
@@ -200,7 +199,6 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                         saving = false
                         when (result) {
                             ClipboardPhraseResult.SAVED -> {
-                                rows = dao.textHistorySnapshot()
                                 query = ""
                                 filter = null
                                 linksOnly = false
@@ -266,7 +264,6 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
         AlertDialog(
             properties = secureWindow,
             onDismissRequest = {
-                rows = dao.textHistorySnapshot()
                 editing = null
             },
             title = { Text(stringResource(R.string.natiq_clipboard_edit)) },
@@ -311,7 +308,6 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                     if (NatiqClipboardLock.isLocked(context)) return@TextButton
                     val result = dao.editText(selected, draft, destination)
                     if (result == ClipboardTextEdit.SAVED) {
-                        rows = dao.textHistorySnapshot()
                         editing = null
                     } else {
                         error = result
@@ -320,17 +316,17 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
             },
             dismissButton = {
                 TextButton(onClick = {
-                    rows = dao.textHistorySnapshot()
                     editing = null
                 }) { Text(stringResource(android.R.string.cancel)) }
             },
         )
     } else {
-        val criteria = remember(rows, query, filter, linksOnly, sortByUse) { Any() }
+        val criteria = remember(dao, historyRevision, query, filter, linksOnly, sortByUse) { Any() }
         val results by produceState(null as Pair<Any, List<ClipboardTextRow>>?, criteria) {
             value = withContext(Dispatchers.Default) {
                 val order = if (sortByUse) ClipboardTextOrder.USED else ClipboardTextOrder.COPIED
-                criteria to sortedClipboardText(filterClipboardText(rows, query, filter, linksOnly), order)
+                val snapshot = dao.textHistorySnapshot()
+                criteria to sortedClipboardText(filterClipboardText(snapshot, query, filter, linksOnly), order)
             }
         }
         val matches = results?.takeIf { it.first === criteria }?.second
@@ -382,7 +378,6 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                                         NatiqClipboardLock.isLocked(context)
                                     }
                                     if (result == ClipboardBulkResult.STALE) {
-                                        rows = dao.textHistorySnapshot()
                                         clearSelection()
                                     }
                                     bulkMessage = bulkStatus(result, R.string.natiq_clipboard_bulk_copied)

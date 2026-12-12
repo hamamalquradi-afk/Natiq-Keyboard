@@ -1134,6 +1134,43 @@ class NatiqClipboardTest {
         assertFailsWith<GeneralSecurityException> { label.open(8L, seal) }
     }
 
+    @Test fun clipboardSettingsRevisionTracksCommittedChangesWithoutAnImeListener() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-clipboard-revision-fixture.db"
+        try {
+            Database(context, name).use { db ->
+                val dao = ClipboardDao(db)
+                val original = dao.textHistoryChanges.value
+                dao.addClip(31L, false, "Old synthetic text")
+                val inserted = dao.textHistoryChanges.value
+                assertTrue(inserted > original)
+                val selected = dao.textHistorySnapshot().single()
+
+                assertEquals(ClipboardTextEdit.EMPTY, dao.editText(selected, " "))
+                assertEquals(inserted, dao.textHistoryChanges.value)
+                assertEquals(ClipboardTextEdit.SAVED, dao.editText(selected, "New synthetic text"))
+                val edited = dao.textHistoryChanges.value
+                assertTrue(edited > inserted)
+                assertEquals(listOf("New synthetic text"),
+                    filterClipboardText(dao.textHistorySnapshot(), "New").map { it.text })
+                assertTrue(filterClipboardText(dao.textHistorySnapshot(), "Old").isEmpty())
+
+                assertTrue(dao.recordTextSelection(selected.entry, 98L))
+                val used = dao.textHistoryChanges.value
+                assertTrue(used > edited)
+                assertEquals(98L, dao.textHistorySnapshot().single().lastUsedAt)
+                assertFalse(dao.recordTextSelection(selected.entry, 96L))
+                assertEquals(used, dao.textHistoryChanges.value)
+
+                dao.deleteUnpinnedEntry(selected.entry)
+                assertTrue(dao.textHistoryChanges.value > used)
+                assertTrue(dao.textHistorySnapshot().isEmpty())
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun folderAssignmentAndArabicSearchSurviveDatabaseReopening() {
         val context = RuntimeEnvironment.getApplication()
         val name = "natiq-folders-persistence.db"
