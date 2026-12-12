@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -40,6 +42,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -90,6 +93,7 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.getEmojiKeyDimension
 import helium314.keyboard.keyboard.internal.keyboard_parser.getEmojiNeutralVersion
 import helium314.keyboard.keyboard.internal.keyboard_parser.getEmojiPopupSpec
 import helium314.keyboard.keyboard.internal.keyboard_parser.loadEmojiDefaultVersionsAndPopupSpecs
+import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.RichInputMethodSubtype
@@ -124,6 +128,12 @@ class EmojiSearchActivity : ComponentActivity() {
     private var keyHeight by Delegates.notNull<Float>()
     private var firstKey: Key? = null
     private var pressedKey: Key? = null
+    private var pressedFavorite: String? = null
+    private var favoritesEnabled = false
+    private var favoritesView by mutableStateOf(false)
+    private var editFavorites by mutableStateOf(false)
+    private var favorites by mutableStateOf(emptyList<String>())
+    private var favoriteStatus by mutableStateOf<Int?>(null)
     private var imeVisible = false
     private var imeClosed = false
 
@@ -138,6 +148,11 @@ class EmojiSearchActivity : ComponentActivity() {
     @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        favoritesEnabled = BuildConfig.BUILD_TYPE == "preview" &&
+            !Settings.getValues().mIncognitoModeEnabled && !Settings.getValues().mInputAttributes.mIsPasswordField
+        if (favoritesEnabled) {
+            favorites = NatiqEmojiFavorites.load(prefs())
+        }
         init()
         enableEdgeToEdge()
         setContent {
@@ -183,8 +198,44 @@ class EmojiSearchActivity : ComponentActivity() {
                                 color = Color(colors.get(ColorType.EMOJI_KEY_TEXT)),
                                 modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically))
                         }
-                        key(emojiPageKeyboardView) {
-                            AndroidView({ emojiPageKeyboardView }, modifier = Modifier.wrapContentHeight().fillMaxWidth())
+                        if (favoritesEnabled) {
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                TextButton(onClick = {
+                                    favoritesView = !favoritesView
+                                    favoriteStatus = null
+                                }) {
+                                    Text(stringResource(if (favoritesView) R.string.natiq_emoji_search else R.string.natiq_emoji_favorites),
+                                        color = Color(colors.get(ColorType.EMOJI_KEY_TEXT)))
+                                }
+                                TextButton(onClick = { editFavorites = !editFavorites; favoriteStatus = null }) {
+                                    Text(stringResource(if (editFavorites) R.string.natiq_emoji_done else R.string.natiq_emoji_manage),
+                                        color = Color(colors.get(ColorType.EMOJI_KEY_TEXT)))
+                                }
+                            }
+                            val status = favoriteStatus ?: if (editFavorites) {
+                                if (favoritesView) R.string.natiq_emoji_remove_hint else R.string.natiq_emoji_add_hint
+                            } else null
+                            if (status != null) Text(stringResource(status), color = Color(colors.get(ColorType.EMOJI_KEY_TEXT)))
+                        }
+                        if (favoritesView) {
+                            if (favorites.isEmpty()) {
+                                Text(stringResource(R.string.natiq_emoji_empty), color = Color(colors.get(ColorType.EMOJI_KEY_TEXT)))
+                            }
+                            LazyRow(modifier = Modifier.fillMaxWidth()) {
+                                items(favorites, key = { it }) { emoji ->
+                                    TextButton(onClick = {
+                                        if (editFavorites) toggleFavorite(emoji)
+                                        else {
+                                            pressedFavorite = emoji
+                                            finish()
+                                        }
+                                    }) { Text(emoji, fontSize = 24.sp) }
+                                }
+                            }
+                        } else {
+                            key(emojiPageKeyboardView) {
+                                AndroidView({ emojiPageKeyboardView }, modifier = Modifier.wrapContentHeight().fillMaxWidth())
+                            }
                         }
                         val focusRequester = remember { FocusRequester() }
                         var text by remember { mutableStateOf(TextFieldValue(searchText, selection = TextRange(searchText.length))) }
@@ -213,7 +264,7 @@ class EmojiSearchActivity : ComponentActivity() {
                                     hintLocales = hintLocales,
                                     platformImeOptions = PlatformImeOptions(encodePrivateImeOptions(PrivateImeOptions(heightPx)))),
                                 keyboardActions = KeyboardActions(onDone = {
-                                    if (Settings.getValues().mAutoCorrectEnabled) pressedKey = firstKey
+                                    if (!favoritesView && !editFavorites && Settings.getValues().mAutoCorrectEnabled) pressedKey = firstKey
                                     finish()
                                 }),
                                 singleLine = true,
@@ -270,8 +321,7 @@ class EmojiSearchActivity : ComponentActivity() {
         Log.d(TAG, "search ending. Selected emoji: ${pressedKey?.let { getEmoji(it) }}. imeClosed: $imeClosed")
         val intent = Intent(EMOJI_SEARCH_DONE_ACTION).setPackage(packageName)
             .putExtra(IME_CLOSED_KEY, imeClosed)
-        pressedKey?.let {
-            val emoji = getEmoji(it) ?: return@let
+        (pressedFavorite ?: pressedKey?.let(::getEmoji))?.let { emoji ->
             intent.putExtra(EMOJI_KEY, emoji)
             RecentEmojis.add(emoji)
         }
@@ -316,8 +366,12 @@ class EmojiSearchActivity : ComponentActivity() {
             }
 
             override fun onReleaseKey(key: Key) {
-                pressedKey = key
-                finish()
+                if (editFavorites && favoritesEnabled) {
+                    getEmoji(key)?.let(::toggleFavorite)
+                } else {
+                    pressedKey = key
+                    finish()
+                }
             }
 
             override fun getDescription(emoji: String): String? = if (Settings.getValues().mShowEmojiDescriptions)
@@ -334,9 +388,22 @@ class EmojiSearchActivity : ComponentActivity() {
     private fun isAlphaKeyboard() = KeyboardSwitcher.getInstance().keyboardSwitchState !in
         setOf(KeyboardSwitcher.KeyboardSwitchState.EMOJI, KeyboardSwitcher.KeyboardSwitchState.CLIPBOARD)
 
+    private fun toggleFavorite(emoji: String) {
+        val next = NatiqEmojiFavorites.toggle(favorites, emoji)
+        favoriteStatus = when {
+            next == favorites -> R.string.natiq_emoji_limit
+            emoji in next -> R.string.natiq_emoji_added
+            else -> R.string.natiq_emoji_removed
+        }
+        if (next != favorites) {
+            NatiqEmojiFavorites.save(prefs(), next)
+            favorites = next
+        }
+    }
+
     private fun search(text: String) {
         initDictionaryFacilitator(this)
-        if (dictionaryFacilitator == null) {
+        if (dictionaryFacilitator == null && !favoritesEnabled) {
             cancel()
             return
         }
@@ -354,7 +421,7 @@ class EmojiSearchActivity : ComponentActivity() {
         keyboard.removeAllKeys()
         firstKey = null
         pressedKey = null
-        dictionaryFacilitator!!.getSuggestions(text.splitOnWhitespace()).filter { it.isEmoji }.forEach {
+        dictionaryFacilitator?.getSuggestions(text.splitOnWhitespace())?.filter { it.isEmoji }?.forEach {
             val emoji = getEmojiDefaultVersion(it.word)
             val popupSpec = getEmojiPopupSpec(emoji)
             val keyParams = Key.KeyParams(emoji, emoji.getCode(), if (popupSpec != null) EMOJI_HINT_LABEL else null, popupSpec,

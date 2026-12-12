@@ -571,4 +571,14 @@
     <string name="natiq_decorate_copied">نُسخت الزخرفة</string>
     <string name="natiq_decorate_copy_failed">تعذّر نسخ الزخرفة</string>
     <string name="natiq_decorate_unicode_note">الزخرفة أحرف Unicode، ولا تغيّر خط التطبيق الآخر.</string>
+    <string name="natiq_emoji_search">بحث</string>
+    <string name="natiq_emoji_favorites">المفضّلة</string>
+    <string name="natiq_emoji_manage">إدارة المفضّلة</string>
+    <string name="natiq_emoji_done">تم</string>
+    <string name="natiq_emoji_remove_hint">المس رمزًا مفضّلًا لإزالته.</string>
+    <string name="natiq_emoji_add_hint">المس نتيجة بحث لإضافتها أو إزالتها.</string>
+    <string name="natiq_emoji_empty">لا توجد رموز مفضّلة بعد.</string>
+    <string name="natiq_emoji_limit">المفضّلة ممتلئة. أزل رمزًا قبل إضافة آخر.</string>
+    <string name="natiq_emoji_added">أُضيف إلى المفضّلة.</string>
+    <string name="natiq_emoji_removed">أُزيل من المفضّلة.</string>
 </resources>
