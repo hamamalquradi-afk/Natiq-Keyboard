@@ -31,6 +31,7 @@
     <string name="natiq_clipboard_manage">إدارة نصوص الحافظة</string>
     <string name="natiq_clipboard_manage_description">ابحث في النصوص المحفوظة في الحافظة أو عدّلها.</string>
     <string name="natiq_clipboard_search">ابحث في النصوص المحفوظة</string>
+    <string name="natiq_clipboard_search_loading">جارٍ البحث في النصوص المحفوظة…</string>
     <string name="natiq_clipboard_no_results">لا توجد نصوص محفوظة مطابقة.</string>
     <string name="natiq_clipboard_edit">تعديل النص المحفوظ</string>
     <string name="natiq_clipboard_save">حفظ</string>

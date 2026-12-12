@@ -5,6 +5,7 @@ import android.text.InputType
 import android.text.format.DateFormat
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import androidx.annotation.IdRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
@@ -332,7 +333,7 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                 criteria to sortedClipboardText(filterClipboardText(rows, query, filter, linksOnly), order)
             }
         }
-        val matches = results?.takeIf { it.first === criteria }?.second.orEmpty()
+        val matches = results?.takeIf { it.first === criteria }?.second
         AlertDialog(
             properties = secureWindow,
             onDismissRequest = close,
@@ -357,7 +358,8 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                         clearSelection()
                         prefs.edit { putBoolean("natiq_clipboard_sort_by_use", use) }
                     }
-                    PrivateClipboardField(query, stringResource(R.string.natiq_clipboard_search), false) {
+                    PrivateClipboardField(query, stringResource(R.string.natiq_clipboard_search), false,
+                        fieldId = R.id.natiq_clipboard_search_field) {
                         query = it
                         clearSelection()
                     }
@@ -390,7 +392,8 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                         }
                     }
                     bulkMessage?.let { Text(stringResource(it)) }
-                    if (matches.isEmpty()) Text(stringResource(R.string.natiq_clipboard_no_results))
+                    if (matches == null) Text(stringResource(R.string.natiq_clipboard_search_loading))
+                    else if (matches.isEmpty()) Text(stringResource(R.string.natiq_clipboard_no_results))
                     else LazyColumn(Modifier.heightIn(max = 280.dp)) {
                         items(matches, key = { it.entry.id }) { row ->
                             val isMarked = marked.containsKey(row.entry.id)
@@ -481,9 +484,16 @@ private fun ClipboardFolderMenu(
 }
 
 @Composable
-private fun PrivateClipboardField(value: String, fieldLabel: String, multiline: Boolean, onChange: (String) -> Unit) {
+private fun PrivateClipboardField(
+    value: String,
+    fieldLabel: String,
+    multiline: Boolean,
+    @IdRes fieldId: Int = android.view.View.NO_ID,
+    onChange: (String) -> Unit,
+) {
     AndroidView(modifier = Modifier.fillMaxWidth(), factory = { context ->
         EditText(context).apply {
+            id = fieldId
             hint = fieldLabel
             contentDescription = fieldLabel
             isSaveEnabled = false

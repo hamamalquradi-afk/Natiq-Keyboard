@@ -30,7 +30,9 @@
     <string name="natiq_layout_forward_delete">Forward delete</string>
     <string name="natiq_clipboard_manage">Manage saved clipboard text</string>
     <string name="natiq_clipboard_manage_description">Search or edit text kept in clipboard history.</string>
+    <item type="id" name="natiq_clipboard_search_field" />
     <string name="natiq_clipboard_search">Search saved text</string>
+    <string name="natiq_clipboard_search_loading">Searching saved text…</string>
     <string name="natiq_clipboard_no_results">No matching saved text.</string>
     <string name="natiq_clipboard_edit">Edit saved text</string>
     <string name="natiq_clipboard_save">Save</string>

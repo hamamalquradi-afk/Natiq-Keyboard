@@ -13,6 +13,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import helium314.keyboard.latin.database.AndroidClipboardKeyProvider
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.database.Database
+import helium314.keyboard.latin.database.ClipboardTextEdit
+import helium314.keyboard.latin.database.filterClipboardText
 import helium314.keyboard.latin.database.parseProtectedClipboardFilename
 import helium314.keyboard.latin.utils.ChecksumCalculator
 import helium314.keyboard.latin.utils.prefs
@@ -148,6 +150,47 @@ class NatiqClipboardPlatformTest {
         } finally {
             second?.takeIf { it.id != first.id }?.let(dao::deleteUnpinnedEntry)
             dao.deleteUnpinnedEntry(first)
+        }
+    }
+
+    @Test fun androidKeystoreReopensFolderAssignmentWithoutChangingTextOrPin() {
+        val name = "natiq-clipboard-folder-fixture.db"
+        val label = "مجلد الاختبار / PrivateFolderFixture"
+        val moved = "نَصّ اصطناعي يمني / selected"
+        val untouched = "نص اصطناعي آخر / unselected"
+        check(!app.getDatabasePath(name).exists())
+        try {
+            val folder = Database(app, name).use { db ->
+                val dao = ClipboardDao(db, AndroidClipboardKeyProvider)
+                dao.addClip(206, true, moved)
+                dao.addClip(207, false, untouched)
+                val folder = checkNotNull(dao.ensureFolder("  $label  "))
+                assertEquals(folder, dao.ensureFolder(label))
+                val selected = dao.textHistorySnapshot().single { it.text == moved }
+                assertEquals(ClipboardTextEdit.SAVED, dao.editText(selected, moved, folder.id))
+                db.readableDatabase.rawQuery(
+                    "SELECT NAME, NAME_KEY, NAME_CIPHER FROM CLIPBOARD_FOLDER WHERE ID = ?",
+                    arrayOf(folder.id.toString()),
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("", cursor.getString(0))
+                    assertFalse(cursor.getString(1).contains("PrivateFolderFixture", ignoreCase = true))
+                    assertTrue(cursor.getBlob(2).isNotEmpty())
+                }
+                folder
+            }
+            Database(app, name).use { db ->
+                val dao = ClipboardDao(db, AndroidClipboardKeyProvider)
+                assertEquals(listOf(folder), dao.folders())
+                val rows = dao.textHistorySnapshot()
+                val selected = filterClipboardText(rows, "نص", folder.id).single()
+                assertEquals(moved, selected.text)
+                assertTrue(selected.entry.isPinned)
+                assertEquals(206L, selected.copiedAt)
+                assertNull(rows.single { it.text == untouched }.folderId)
+            }
+        } finally {
+            app.deleteDatabase(name)
         }
     }
 

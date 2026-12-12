@@ -33,7 +33,8 @@ class NatiqClipboardSettingsTest {
         val seeded = dao.getAll().filter { it.text == arabic || it.text == english }
         assertTrue(seeded.size == 2)
         automation.serviceInfo = automation.serviceInfo.apply {
-            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+                AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
         }
         val settings = instrumentation.startActivitySync(
             Intent(app, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -47,15 +48,21 @@ class NatiqClipboardSettingsTest {
             val searchLabel = app.getString(R.string.label_search_key)
             tap(awaitNode("settings toolbar search icon") { it.contentDescription?.toString() == searchLabel })
             enterText(awaitNode("settings search field", ::canSetText), manage)
+            awaitNode("settings search reflects the entered preference label") {
+                canSetText(it) && it.text?.toString() == manage
+            }
             awaitNode("manage clipboard search result") { label(it, manage) }
             instrumentation.runOnMainSync { settings.window.insetsController?.hide(WindowInsets.Type.ime()) }
             tap(awaitNode("visible clipboard search result") { label(it, manage) })
-            val search = app.getString(R.string.natiq_clipboard_search)
+            val searchId = app.resources.getResourceName(R.id.natiq_clipboard_search_field)
+            fun isClipboardSearch(node: AccessibilityNodeInfo): Boolean =
+                canSetText(node) && (node.viewIdResourceName == searchId ||
+                    node.hintText?.toString() == app.getString(R.string.natiq_clipboard_search))
             fun setQuery(query: String) {
-                val field = awaitNode("clipboard search edit field") { canSetText(it) && it.contentDescription == search }
+                val field = awaitNode("clipboard search edit field") { isClipboardSearch(it) }
                 enterText(field, query)
                 awaitNode("search field reflects entered query") {
-                    canSetText(it) && it.contentDescription == search && it.text?.toString() == query
+                    isClipboardSearch(it) && it.text?.toString() == query
                 }
             }
             setQuery("الحافظة")
