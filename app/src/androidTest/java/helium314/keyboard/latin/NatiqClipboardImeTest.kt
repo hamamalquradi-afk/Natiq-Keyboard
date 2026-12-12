@@ -10,6 +10,7 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import android.os.SystemClock
@@ -304,15 +305,27 @@ class NatiqClipboardImeTest {
     @Test fun decorationPreviewReplacesOnlyTheSelectedTextInTheHost() {
         prepareClipboard()
         val host = openHost()
-        selectMode(R.string.natiq_layout_computer)
-        tapKey("Ctrl")
-        tapKey("a")
         val original = PREFIX + SUFFIX
-        val decorated = "✦ " + original + " ✦"
-        waitFor("unmodified selected text before decoration") {
+        val start = 1
+        val end = PREFIX.length
+        val decorated = "✦ " + original.substring(start, end) + " ✦"
+        val result = original.substring(0, start) + decorated + original.substring(end)
+        fun focusedEditor(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            if (node.packageName == host && node.contentDescription == EDITOR && node.isFocused) return node
+            return (0 until node.childCount).firstNotNullOfOrNull { index ->
+                node.getChild(index)?.let(::focusedEditor)
+            }
+        }
+        val editor = checkNotNull(automation.windows.firstNotNullOfOrNull { it.root?.let(::focusedEditor) })
+        val selection = Bundle().apply {
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
+        }
+        assertTrue(editor.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selection))
+        waitFor("unmodified selected range before decoration") {
             it.packageName == host && it.contentDescription == EDITOR &&
                 it.text?.toString() == original &&
-                it.textSelectionStart == 0 && it.textSelectionEnd == original.length
+                it.textSelectionStart == start && it.textSelectionEnd == end
         }
         selectMode(R.string.natiq_decorate_selection)
         fun tapPanel(label: Int) = tap(waitFor("text decoration action") {
@@ -328,8 +341,8 @@ class NatiqClipboardImeTest {
         tapPanel(R.string.natiq_decorate_replace)
         waitFor("the chosen decoration and final caret in the separate host") {
             it.packageName == host && it.contentDescription == EDITOR &&
-                it.text?.toString() == decorated &&
-                it.textSelectionStart == decorated.length && it.textSelectionEnd == decorated.length
+                it.text?.toString() == result &&
+                it.textSelectionStart == start + decorated.length && it.textSelectionEnd == start + decorated.length
         }
     }
 
@@ -768,7 +781,7 @@ class NatiqClipboardImeTest {
         val titleAndChoices = listOf(
             R.string.natiq_layout_menu, R.string.natiq_layout_typing, R.string.layout_symbols,
             R.string.natiq_layout_computer, R.string.natiq_layout_programming,
-            R.string.natiq_layout_math, R.string.natiq_layout_diacritics
+            R.string.natiq_layout_math, R.string.natiq_layout_diacritics, R.string.natiq_decorate_selection
         )
         // Log text only when it exactly equals a public, shipped mode label. The
         // window tree can also contain the host editor and never emits its text.

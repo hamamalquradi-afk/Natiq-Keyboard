@@ -456,15 +456,17 @@ public final class KeyboardSwitcher {
     }
 
     public void showNatiqLayoutSelector(final int caps, @Nullable final RecapitalizeMode recapitalize,
-            @NonNull final Runnable decorateSelection) {
+            final boolean canDecorateSelection, @NonNull final Runnable decorateSelection) {
         if (mKeyboardView == null || !mKeyboardView.isShown() || mKeyboardLayoutSet == null
                 || mKeyboardViewWrapper == null || mKeyboardViewWrapper.getNatiqLayoutSelector() != null) return;
-        final int[] labels = {R.string.natiq_layout_typing, R.string.layout_symbols,
+        final int[] layouts = {R.string.natiq_layout_typing, R.string.layout_symbols,
                 R.string.natiq_layout_computer, R.string.natiq_layout_programming, R.string.natiq_layout_math,
-                R.string.natiq_layout_diacritics, R.string.natiq_decorate_selection, android.R.string.cancel};
-        final CharSequence[] items = new CharSequence[labels.length];
-        for (int i = 0; i < labels.length; i++) {
-            items[i] = mThemeContext.getText(labels[i]);
+                R.string.natiq_layout_diacritics, android.R.string.cancel};
+        final int decorationRows = canDecorateSelection ? 1 : 0;
+        final CharSequence[] items = new CharSequence[layouts.length + decorationRows];
+        if (canDecorateSelection) items[0] = mThemeContext.getText(R.string.natiq_decorate_selection);
+        for (int i = 0; i < layouts.length; i++) {
+            items[i + decorationRows] = mThemeContext.getText(layouts[i]);
         }
         final var colors = Settings.getValues().mColors;
         final ListView choices = new ListView(mThemeContext);
@@ -483,12 +485,12 @@ public final class KeyboardSwitcher {
         });
         choices.setOnItemClickListener((list, row, index, id) -> {
             dismissNatiqLayoutSelector();
-            if (index == labels.length - 1) return;
-            if (index == labels.length - 2) {
+            if (index == items.length - 1) return;
+            if (canDecorateSelection && index == 0) {
                 decorateSelection.run();
                 return;
             }
-            final LayoutDirective.Utility layout = switch (index) {
+            final LayoutDirective.Utility layout = switch (index - decorationRows) {
                 case 0 -> null;
                 case 1 -> LayoutDirective.Utility.SYMBOLS;
                 case 2 -> LayoutDirective.Utility.NATIQ_COMPUTER;

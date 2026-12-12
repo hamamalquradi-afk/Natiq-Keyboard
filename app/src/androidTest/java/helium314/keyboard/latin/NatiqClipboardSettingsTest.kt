@@ -208,7 +208,28 @@ class NatiqClipboardSettingsTest {
         val preferencesRow = checkNotNull(clickableAncestor(preferencesControl))
         assertTrue("Settings Preferences action must be accepted",
             preferencesRow.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-        awaitNode("Preferences input category") { label(it, app.getString(R.string.settings_category_input)) }
+        val inputCategory = app.getString(R.string.settings_category_input)
+        val homeTitle = app.getString(R.string.ime_settings)
+        val transitionDeadline = SystemClock.uptimeMillis() + 1_500
+        while (SystemClock.uptimeMillis() < transitionDeadline && nodes().none { label(it, inputCategory) }) {
+            SystemClock.sleep(100)
+        }
+        // Some API 31 runs report ACTION_CLICK handled but remain on the home
+        // screen. Use one physical tap, only if the active root still exposes
+        // the home title and the same enabled Preferences row.
+        val active = automation.rootInActiveWindow
+        if (active != null && active.packageName == app.packageName && nodes().none { label(it, inputCategory) }) {
+            fun findLabel(node: AccessibilityNodeInfo, text: String): AccessibilityNodeInfo? {
+                if (node.isVisibleToUser && label(node, text)) return node
+                return (0 until node.childCount).firstNotNullOfOrNull { i ->
+                    node.getChild(i)?.let { findLabel(it, text) }
+                }
+            }
+            if (findLabel(active, homeTitle) != null) {
+                findLabel(active, preferences)?.let(::clickableAncestor)?.let(::tap)
+            }
+        }
+        awaitNode("Preferences input category") { label(it, inputCategory) }
         val manage = app.getString(R.string.natiq_clipboard_manage)
         tap(scrollToPreference(manage))
         val transition = SystemClock.uptimeMillis() + 1_500

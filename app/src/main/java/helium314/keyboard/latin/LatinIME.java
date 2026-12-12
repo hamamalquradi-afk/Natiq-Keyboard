@@ -1521,7 +1521,7 @@ public class LatinIME extends InputMethodService implements
             stopNatiqVoice(true);
             if (!isShowingOptionDialog()) {
                 mKeyboardSwitcher.showNatiqLayoutSelector(getCurrentAutoCapsState(), getCurrentRecapitalizeState(),
-                        this::showNatiqDecoration);
+                        canOfferNatiqDecoration(), this::showNatiqDecoration);
             }
             return;
         }
@@ -1569,6 +1569,13 @@ public class LatinIME extends InputMethodService implements
         if (mNatiqDecorationPanel == null) return;
         mNatiqDecorationPanel = null;
         mKeyboardSwitcher.dismissNatiqLayoutSelector();
+    }
+
+    private boolean canOfferNatiqDecoration() {
+        if (!natiqDecorationAllowed()) return false;
+        final int start = mInputLogic.mConnection.getExpectedSelectionStart();
+        final int end = mInputLogic.mConnection.getExpectedSelectionEnd();
+        return start >= 0 && end >= 0 && start != end && Math.abs(end - start) <= 8192;
     }
 
     private void showNatiqDecoration() {
