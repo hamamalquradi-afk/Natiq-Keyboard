@@ -29,10 +29,23 @@ internal fun filterClipboardText(
 ): List<ClipboardTextRow> {
     val needle = Normalizer.normalize(query.trim(), Normalizer.Form.NFC)
     if (needle.isEmpty() && folderId == null && !linksOnly) return rows
-    return rows.filter {
-        (folderId == null || it.folderId == folderId) && (!linksOnly || isClipboardLink(it.text)) &&
-            (needle.isEmpty() || Normalizer.normalize(it.text, Normalizer.Form.NFC).contains(needle, ignoreCase = true))
+    val arabicNeedle = needle.takeIf { value -> value.any { it in '\u0621'..'\u063A' || it in '\u0641'..'\u064A' } }
+        ?.withoutOptionalArabicMarks()?.takeIf { it.isNotBlank() }
+    return rows.filter { row ->
+        if ((folderId != null && row.folderId != folderId) || (linksOnly && !isClipboardLink(row.text))) {
+            return@filter false
+        }
+        if (needle.isEmpty()) return@filter true
+        val candidate = Normalizer.normalize(row.text, Normalizer.Form.NFC)
+        candidate.contains(needle, ignoreCase = true) ||
+            (arabicNeedle != null && candidate.withoutOptionalArabicMarks().contains(arabicNeedle, ignoreCase = true))
     }
+}
+
+// Comparison only: retain hamza, letter identity and every byte of the saved item.
+private fun String.withoutOptionalArabicMarks(): String {
+    fun isOptional(char: Char) = char == '\u0640' || char in '\u064B'..'\u0652' || char == '\u0670'
+    return if (none(::isOptional)) this else filterNot(::isOptional)
 }
 
 internal enum class ClipboardTextOrder { COPIED, USED }

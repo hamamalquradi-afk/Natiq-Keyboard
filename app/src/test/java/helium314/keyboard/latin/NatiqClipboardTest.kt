@@ -744,6 +744,36 @@ class NatiqClipboardTest {
         }
     }
 
+    @Test fun clipboardArabicSearchIgnoresOptionalVowelsAndStretchButPreservesSpellingAndText() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-search-arabic-marks-fixture.db"
+        val key = ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 50 }, "AES") }
+        val school = "مَـوْعِد المَدْرَسَة — Café"
+        val mother = "أُمّ"
+        val plain = "امتحان"
+        try {
+            Database(context, name).use { db ->
+                val vault = ClipboardDao(db, key)
+                vault.addClip(10, false, school)
+                vault.addClip(20, false, mother)
+                vault.addClip(30, false, plain)
+            }
+            Database(context, name).use { db ->
+                val rows = ClipboardDao(db, key).textHistorySnapshot()
+                assertEquals(listOf(school), filterClipboardText(rows, "موعد المدرسة").map { it.text })
+                assertEquals(listOf(school), filterClipboardText(rows, "مَوْعِد").map { it.text })
+                assertEquals(listOf(school), filterClipboardText(rows, "CAFÉ").map { it.text })
+                assertEquals(listOf(mother), filterClipboardText(rows, "أم").map { it.text })
+                assertTrue(filterClipboardText(rows, "ام").none { it.text == mother })
+                assertTrue(filterClipboardText(rows, "المدرسه").isEmpty())
+                assertTrue(filterClipboardText(rows, "ِـ").size < rows.size)
+                assertEquals(setOf(school, mother, plain), rows.map { it.text }.toSet())
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun filtersLinksByFolderWithoutRewritingLongOrMixedText() {
         val dao = ClipboardDao(Database.getInstance(RuntimeEnvironment.getApplication()))
         dao.clear()
