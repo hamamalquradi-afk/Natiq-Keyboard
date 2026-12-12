@@ -475,7 +475,7 @@ class ClipboardDao internal constructor(
         cv.put(COLUMN_FOLDER, folderId)
         cv.put(COLUMN_LAST_USED, lastUsedAt)
         val rowId = if (crypto != null && text != null) {
-            db.writableDatabase.encryptedTextTransaction {
+            db.writableDatabase.transactionPreservingFailure {
                 val id = insertOrThrow(TABLE, null, cv)
                 val cipherValue = ContentValues(1).apply { put(COLUMN_CIPHER, crypto.seal(id, text)) }
                 check(update(TABLE, cipherValue, "$COLUMN_ID = ?", arrayOf(id.toString())) == 1)
@@ -493,7 +493,7 @@ class ClipboardDao internal constructor(
 
     // SQLite can roll back a whole transaction on SQLITE_FULL. Android may then
     // fail while ending its transaction wrapper; retain the original write error.
-    private inline fun <T> SQLiteDatabase.encryptedTextTransaction(write: SQLiteDatabase.() -> T): T {
+    private inline fun <T> SQLiteDatabase.transactionPreservingFailure(write: SQLiteDatabase.() -> T): T {
         beginTransaction()
         var primaryFailure: Throwable? = null
         try {
@@ -796,11 +796,27 @@ class ClipboardDao internal constructor(
         delete(toRemove)
     }
 
-    fun clearNonPinned() = synchronized(this) {
+    fun clearNonPinned(): Boolean = synchronized(this) {
         val unpinned = cache.filterNot { it.isPinned }
-        if (unpinned.isEmpty()) return@synchronized
-        delete(unpinned)
+        if (unpinned.isEmpty()) return@synchronized true
+        try {
+            db.writableDatabase.transactionPreservingFailure {
+                for (batch in unpinned.chunked(500)) {
+                    val placeholders = batch.joinToString(",") { "?" }
+                    // Require the durable pin state as well as the cached selection.
+                    if (delete(TABLE, "$COLUMN_PINNED = 0 AND $COLUMN_ID IN ($placeholders)",
+                            batch.map { it.id.toString() }.toTypedArray()) != batch.size) {
+                        return@synchronized false
+                    }
+                }
+            }
+        } catch (_: RuntimeException) {
+            return@synchronized false
+        }
+        cache.removeAll(unpinned.toSet())
+        unpinned.forEach { removeStoredAsset(it.filename) }
         notifyUi { it.onClipsReset() }
+        true
     }
 
     fun clear() = synchronized(this) {

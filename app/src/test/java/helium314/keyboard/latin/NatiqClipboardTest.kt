@@ -73,6 +73,41 @@ import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class NatiqClipboardTest {
+    @Test fun clearHistoryCannotDeleteAClipWhoseDurablePinChanged() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "natiq-clear-persisted-pin-fixture.db"
+        val key = ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 49 }, "AES") }
+        try {
+            Database(context, name).use { db ->
+                val vault = ClipboardDao(db, key)
+                vault.addClip(10, false, "Keep after persisted pin")
+                vault.addClip(20, false, "Ordinary unpinned")
+                vault.addClip(30, true, "Already pinned")
+                val stale = vault.getAll().single { it.timeStamp == 10L }
+                db.writableDatabase.execSQL("UPDATE CLIPBOARD SET PINNED = 1 WHERE ID = ?",
+                    arrayOf(stale.id))
+                assertFalse(stale.isPinned)
+
+                vault.clearNonPinned()
+                assertEquals(3, vault.getAll().size, "A stale clear must not partially modify the cache")
+                val live = ClipboardDao(db, key)
+                assertEquals(3, live.getAll().size, "A stale clear must not partially delete durable rows")
+                assertTrue(live.getAll().single { it.id == stale.id }.isPinned)
+                live.clearNonPinned()
+                assertEquals(setOf("Keep after persisted pin", "Already pinned"),
+                    live.textHistorySnapshot().map { it.text }.toSet())
+                assertTrue(live.getAll().all { it.isPinned })
+            }
+            Database(context, name).use { db ->
+                val retained = ClipboardDao(db, key).textHistorySnapshot()
+                assertEquals(setOf("Keep after persisted pin", "Already pinned"), retained.map { it.text }.toSet())
+                assertTrue(retained.all { it.entry.isPinned })
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun failedDuplicateTimestampWriteKeepsCachedOrderAndPinnedRowConsistent() {
         val context = RuntimeEnvironment.getApplication()
         val name = "natiq-duplicate-write-fixture.db"

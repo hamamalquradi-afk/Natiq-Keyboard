@@ -16,6 +16,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.Toast
 import androidx.core.view.inputmethod.InputContentInfoCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
@@ -240,7 +241,11 @@ class ClipboardHistoryManager(
 
     fun clearHistory() {
         if (locked()) return
-        clipboardDao?.clearNonPinned()
+        val cleared = clipboardDao?.clearNonPinned() == true
+        if (BuildConfig.BUILD_TYPE == "preview" && !cleared) {
+            Toast.makeText(latinIME, R.string.natiq_clipboard_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
         // Preview's action clears the app's unpinned history, not Android's independent clipboard.
         if (BuildConfig.BUILD_TYPE != "preview") ClipboardManagerCompat.clearPrimaryClip(clipboardManager)
         removeClipboardSuggestion()
