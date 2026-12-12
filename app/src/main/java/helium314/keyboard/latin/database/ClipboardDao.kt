@@ -5,6 +5,7 @@ import android.content.ClipDescription
 import android.content.ContentValues
 import android.content.Context
 import android.content.SharedPreferences
+import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.SystemClock
 import android.os.Build
@@ -474,7 +475,7 @@ class ClipboardDao internal constructor(
         cv.put(COLUMN_FOLDER, folderId)
         cv.put(COLUMN_LAST_USED, lastUsedAt)
         val rowId = if (crypto != null && text != null) {
-            db.writableDatabase.transaction {
+            db.writableDatabase.encryptedTextTransaction {
                 val id = insertOrThrow(TABLE, null, cv)
                 val cipherValue = ContentValues(1).apply { put(COLUMN_CIPHER, crypto.seal(id, text)) }
                 check(update(TABLE, cipherValue, "$COLUMN_ID = ?", arrayOf(id.toString())) == 1)
@@ -488,6 +489,28 @@ class ClipboardDao internal constructor(
         cache.add(entry)
         cache.sort()
         notifyUi { it.onClipInserted(cache.indexOf(entry)) }
+    }
+
+    // SQLite can roll back a whole transaction on SQLITE_FULL. Android may then
+    // fail while ending its transaction wrapper; retain the original write error.
+    private inline fun <T> SQLiteDatabase.encryptedTextTransaction(write: SQLiteDatabase.() -> T): T {
+        beginTransaction()
+        var primaryFailure: Throwable? = null
+        try {
+            val result = write()
+            setTransactionSuccessful()
+            return result
+        } catch (error: Throwable) {
+            primaryFailure = error
+            throw error
+        } finally {
+            try {
+                endTransaction()
+            } catch (cleanup: Throwable) {
+                val original = primaryFailure ?: throw cleanup
+                if (original !== cleanup) original.addSuppressed(cleanup)
+            }
+        }
     }
 
     private fun updateTimestampAt(index: Int, timestamp: Long) {

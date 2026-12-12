@@ -245,6 +245,13 @@ class NatiqClipboardPlatformTest {
                     }
                     assertEquals(listOf("Pinned control", "Recent control"),
                         dao.textHistorySnapshot().map { it.text }.sorted())
+                    sqlite.rawQuery("SELECT COUNT(*), COUNT(TEXT_CIPHER), COUNT(TEXT) FROM CLIPBOARD", null)
+                        .use { cursor ->
+                            assertTrue(cursor.moveToFirst())
+                            assertEquals(2, cursor.getInt(0))
+                            assertEquals(2, cursor.getInt(1))
+                            assertEquals(0, cursor.getInt(2))
+                        }
                 } finally {
                     sqlite.setMaximumSize(originalLimit)
                 }
