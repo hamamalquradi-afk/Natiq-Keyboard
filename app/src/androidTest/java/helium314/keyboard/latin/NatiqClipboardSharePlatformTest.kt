@@ -2,18 +2,14 @@
 package helium314.keyboard.latin
 
 import android.content.Intent
-import android.graphics.Rect
 import android.os.SystemClock
-import android.view.InputDevice
 import android.view.KeyEvent
-import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.settings.screens.ClipboardShareResult
 import helium314.keyboard.settings.screens.openNatiqClipboardShare
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NatiqClipboardSharePlatformTest {
@@ -43,13 +39,16 @@ class NatiqClipboardSharePlatformTest {
                 app.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 launched = true
             })
-            val chooser = await("visible fixture target in Android Sharesheet") { node ->
+            val target = await("actionable fixture target in Android Sharesheet", ::shareTarget) { node ->
                 node.packageName?.toString() in SYSTEM_CHOOSERS &&
                     (node.text?.toString() == NatiqClipboardTestShareReceiver.LABEL ||
                         node.contentDescription?.toString() == NatiqClipboardTestShareReceiver.LABEL)
             }
-            // Pick only the dedicated disposable target; no real app or recipient is used.
-            tap(chooser)
+            // Activate the system's target control, not the coordinates of its potentially moving label.
+            // The chooser still dispatches the real intent to the dedicated disposable receiver.
+            check(target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                "Android Sharesheet rejected activation of the fixture target"
+            }
             await("exact selected-text digest in the fixture app") { node ->
                 node.packageName?.toString() == fixturePackage && node.text?.toString() == receipt
             }
@@ -66,9 +65,13 @@ class NatiqClipboardSharePlatformTest {
         }
     }
 
-    private fun await(reason: String, predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+    private fun await(
+        reason: String,
+        actionableNode: (AccessibilityNodeInfo) -> AccessibilityNodeInfo? = { it },
+        predicate: (AccessibilityNodeInfo) -> Boolean
+    ): AccessibilityNodeInfo {
         fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-            if (node.isVisibleToUser && predicate(node)) return node
+            if (node.isVisibleToUser && predicate(node)) actionableNode(node)?.let { return it }
             for (index in 0 until node.childCount) {
                 node.getChild(index)?.let { find(it) }?.let { return it }
             }
@@ -79,22 +82,25 @@ class NatiqClipboardSharePlatformTest {
             automation.rootInActiveWindow?.let(::find)?.let { return it }
             SystemClock.sleep(120)
         }
-        throw AssertionError("Timed out: $reason")
+        val root = automation.rootInActiveWindow
+        throw AssertionError("Timed out: $reason; foreground=${root?.packageName}/${root?.className}")
     }
 
-    private fun tap(node: AccessibilityNodeInfo) {
-        val bounds = Rect().also(node::getBoundsInScreen)
-        assertTrue("Sharesheet target must be visible", !bounds.isEmpty)
-        val started = SystemClock.uptimeMillis()
-        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-            val event = MotionEvent.obtain(started, SystemClock.uptimeMillis(), action,
-                bounds.exactCenterX(), bounds.exactCenterY(), 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
-            try {
-                assertTrue("Sharesheet touch was not delivered", automation.injectInputEvent(event, true))
-            } finally {
-                event.recycle()
-            }
+    private fun shareTarget(label: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        // Resolve only the exact, already-matched fixture label or its immediate target wrappers.
+        // Do not click a list/tab or leave the system chooser window.
+        var node: AccessibilityNodeInfo? = label
+        repeat(4) {
+            val current = node ?: return null
+            if (current.windowId != label.windowId || current.packageName?.toString() !in SYSTEM_CHOOSERS)
+                return null
+            if (current.isScrollable || current.collectionInfo != null) return null
+            if (current.isVisibleToUser && current.isEnabled && current.isClickable &&
+                current.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK })
+                return current
+            node = current.parent
         }
+        return null
     }
 
     companion object {
