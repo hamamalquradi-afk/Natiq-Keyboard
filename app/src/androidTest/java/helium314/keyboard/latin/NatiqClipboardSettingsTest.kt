@@ -8,7 +8,6 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
-import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import helium314.keyboard.latin.database.ClipboardDao
@@ -41,19 +40,16 @@ class NatiqClipboardSettingsTest {
         )
         try {
             val manage = app.getString(R.string.natiq_clipboard_manage)
-            // Search from the home screen: the same SettingsContainer indexes
-            // every preference. A physical tap works even when Compose exposes
-            // the icon label on a non-clickable semantics child.
+            // Both APIs exposed the Compose global search text action without
+            // consistently applying the input. Navigate the real Preferences list
+            // with gestures instead, keeping the native clipboard query assertions.
             awaitNode("settings home") { label(it, app.getString(R.string.ime_settings)) }
-            val searchLabel = app.getString(R.string.label_search_key)
-            tap(awaitNode("settings toolbar search icon") { it.contentDescription?.toString() == searchLabel })
-            enterText(awaitNode("settings search field", ::canSetText), manage)
-            awaitNode("settings search reflects the entered preference label") {
-                canSetText(it) && it.text?.toString() == manage
+            val preferences = app.getString(R.string.settings_screen_preferences)
+            tap(awaitNode("Preferences menu") { label(it, preferences) })
+            awaitNode("Preferences input category") {
+                label(it, app.getString(R.string.settings_category_input))
             }
-            awaitNode("manage clipboard search result") { label(it, manage) }
-            instrumentation.runOnMainSync { settings.window.insetsController?.hide(WindowInsets.Type.ime()) }
-            tap(awaitNode("visible clipboard search result") { label(it, manage) })
+            tap(scrollToPreference(manage))
             val searchId = app.resources.getResourceName(R.id.natiq_clipboard_search_field)
             fun isClipboardSearch(node: AccessibilityNodeInfo): Boolean =
                 canSetText(node) && (node.viewIdResourceName == searchId ||
@@ -95,20 +91,45 @@ class NatiqClipboardSettingsTest {
     private fun canSetText(node: AccessibilityNodeInfo): Boolean =
         AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_TEXT in node.actionList
 
+    private fun scrollToPreference(title: String): AccessibilityNodeInfo {
+        repeat(8) {
+            nodes().firstOrNull { label(it, title) }?.let { return it }
+            val root = checkNotNull(automation.rootInActiveWindow)
+            assertTrue("Swipe only the foreground NATIQ Preferences window", root.packageName == app.packageName)
+            val bounds = Rect().also(root::getBoundsInScreen)
+            assertFalse("Preferences window has empty bounds", bounds.isEmpty)
+            val x = bounds.exactCenterX()
+            val from = bounds.top + bounds.height() * 0.81f
+            val to = bounds.top + bounds.height() * 0.32f
+            val started = SystemClock.uptimeMillis()
+            touch(MotionEvent.ACTION_DOWN, x, from, started)
+            for (step in 1..16) {
+                SystemClock.sleep(21)
+                touch(MotionEvent.ACTION_MOVE, x, from + (to - from) * step / 16, started)
+            }
+            SystemClock.sleep(55) // Release without a fling skipping over the target row.
+            touch(MotionEvent.ACTION_UP, x, to, started)
+            SystemClock.sleep(350)
+        }
+        return awaitNode("manage clipboard row after scrolling Preferences") { label(it, title) }
+    }
+
     private fun tap(node: AccessibilityNodeInfo) {
         assertTrue("Only tap controls from NATIQ settings", node.packageName == app.packageName)
         val bounds = Rect().also(node::getBoundsInScreen)
         assertFalse("Settings control has empty bounds", bounds.isEmpty)
         val started = SystemClock.uptimeMillis()
-        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-            val event = MotionEvent.obtain(
-                started, SystemClock.uptimeMillis(), action, bounds.exactCenterX(), bounds.exactCenterY(), 0,
-            ).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
-            try {
-                assertTrue("Settings touch must be delivered", automation.injectInputEvent(event, true))
-            } finally {
-                event.recycle()
-            }
+        touch(MotionEvent.ACTION_DOWN, bounds.exactCenterX(), bounds.exactCenterY(), started)
+        touch(MotionEvent.ACTION_UP, bounds.exactCenterX(), bounds.exactCenterY(), started)
+    }
+
+    private fun touch(action: Int, x: Float, y: Float, started: Long) {
+        val event = MotionEvent.obtain(started, SystemClock.uptimeMillis(), action, x, y, 0)
+            .apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+        try {
+            assertTrue("Settings touch must be delivered", automation.injectInputEvent(event, true))
+        } finally {
+            event.recycle()
         }
     }
 
