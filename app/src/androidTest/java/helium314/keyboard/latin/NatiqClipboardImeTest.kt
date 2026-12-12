@@ -2,6 +2,7 @@
 package helium314.keyboard.latin
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.KeyguardManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -9,6 +10,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -457,6 +459,12 @@ class NatiqClipboardImeTest {
     ): String {
         val host = instrumentation.context.packageName
         check(host != app.packageName)
+        val power = checkNotNull(app.getSystemService(PowerManager::class.java))
+        val keyguard = checkNotNull(app.getSystemService(KeyguardManager::class.java))
+        assertTrue("Touch fixture needs an awake screen", power.isInteractive)
+        // Check the real Android lockscreen state; never fake an unlocked editor.
+        assertTrue("Touch fixture is obstructed by Keyguard (deviceLocked=${keyguard.isDeviceLocked})",
+            !keyguard.isKeyguardLocked)
         val prefix = if (gestureCase) GESTURE_PREFIX else if (marksCase) ARABIC_PREFIX else PREFIX
         startFixture(host, "--ez $IMAGE_MODE $imageCase --ez $MARKS_MODE $marksCase " +
             "--ez $GESTURE_MODE $gestureCase --ez $NO_LEARNING_MODE $noLearning")

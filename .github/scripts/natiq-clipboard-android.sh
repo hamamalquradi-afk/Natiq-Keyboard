@@ -74,6 +74,12 @@ printf 'show_ime_with_hard_keyboard=%s\n' "$show_ime" | tee -a "$dir/ime-selecti
 run_platform_suite instrumentation helium314.keyboard.latin.NatiqClipboardPlatformTest 5
 run_platform_suite writing-instrumentation helium314.keyboard.latin.NatiqWritingPlatformTest 2
 
+# A fresh disposable emulator has no device credential. Prevent screen timeout
+# during the touch suite and dismiss only the ordinary platform lockscreen.
+adb shell svc power stayon true
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+
 # Keep one instrumentation session for all eight tests so the selected IME process is not
 # restarted between the text and image editors. JUnit still reports each case separately.
 output="$dir/ime-instrumentation.txt"
@@ -105,6 +111,10 @@ if [[ "$ime_failed" -ne 0 ]]; then
         adb shell rm -f /data/local/tmp/natiq-modes-failure.png
     fi
     adb logcat -b crash -d > "$dir/ime-fixture-crash.txt"
+    # Preserve foreground window/lockscreen state, not editor text or a screen image.
+    adb shell dumpsys window | tr -d '\r' |
+        grep -E 'mCurrentFocus=|mFocusedApp=|mShowingLockscreen=|mKeyguardShowing=' |
+        head -24 > "$dir/ime-foreground.txt" || true
     # Retain only state booleans, never editor or input text.
     adb shell dumpsys input_method | grep -E '^[[:space:]]*(mShowRequested|mInputShown|mWindowVisible|mShowExplicitlyRequested|mShowForced)=(true|false)([[:space:]]|$)' \
         > "$dir/ime-visibility.txt" || true
