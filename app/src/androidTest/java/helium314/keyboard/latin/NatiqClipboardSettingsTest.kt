@@ -397,14 +397,16 @@ class NatiqClipboardSettingsTest {
             openAppearance()
             val reset = app.getString(R.string.natiq_theme_restore_defaults)
             val details = app.getString(R.string.natiq_theme_restore_details)
+            fun isResetExplanation(node: AccessibilityNodeInfo): Boolean =
+                node.text?.toString() == details || node.contentDescription?.toString() == details
             fun openReset() {
                 tap(checkNotNull(clickableAncestor(scrollToPreference(reset))))
-                awaitNode("explicit appearance reset confirmation") { label(it, details) }
+                awaitNode("full explicit appearance reset confirmation", ::isResetExplanation)
             }
             openReset()
             tapLabel("cancel appearance reset", app.getString(android.R.string.cancel))
             awaitSettled("confirmation dismissed without removing preferences") { visible ->
-                visible.none { label(it, details) } && prefs.contains(day) && prefs.contains(night)
+                visible.none(::isResetExplanation) && prefs.contains(day) && prefs.contains(night)
             }
             assertEquals(KeyboardTheme.THEME_LIGHT, prefs.getString(day, null))
             assertEquals(KeyboardTheme.STYLE_HOLO, prefs.getString(shape, null))
