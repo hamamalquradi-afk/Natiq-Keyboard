@@ -206,12 +206,14 @@ fun ColorThemePickerDialog(
                             FilterChip(
                                 selected = previewMode,
                                 onClick = { previewMode = !previewMode },
+                                modifier = Modifier.testTag("natiq_theme_preview_mode"),
                                 label = { Text(stringResource(R.string.natiq_theme_preview)) },
                             )
                             Box {
                                 FilterChip(
                                     selected = category != NatiqThemeSearch.Category.ALL,
                                     onClick = { categoryMenuOpen = true },
+                                    modifier = Modifier.testTag("natiq_theme_category_filter"),
                                     label = { Text(stringResource(
                                         if (category == NatiqThemeSearch.Category.ALL) R.string.natiq_theme_categories
                                         else category.labelRes()

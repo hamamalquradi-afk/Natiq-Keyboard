@@ -728,15 +728,46 @@ class NatiqClipboardSettingsTest {
         val settings = launchSettings()
         try {
             openThemePicker()
-            val field = awaitNode("editable theme search before preview") { canSetText(it) }
+            fun clickAction(node: AccessibilityNodeInfo, description: String) {
+                val action = checkNotNull(clickableAncestor(node))
+                assertEquals(app.packageName, action.packageName.toString())
+                assertTrue(description, action.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            }
+            fun selectCategory(name: Int) {
+                val chip = awaitNode("theme category filter") { it.viewIdResourceName == "natiq_theme_category_filter" }
+                clickAction(chip, "Category filter must open")
+                val option = awaitNode("theme category option") {
+                    label(it, app.getString(name)) && clickableAncestor(it) != null
+                }
+                clickAction(option, "Theme category must be selectable")
+            }
+            val shibam = "natiq_shibam_clay"
+            val shibamName = shibam.getStringResourceOrName("theme_name_", app)
+            enterText(awaitNode("editable theme search before filtering", ::canSetText), shibam)
+            awaitNode("Shibam in all themes") { label(it, shibamName) && clickableAncestor(it) != null }
+            selectCategory(R.string.natiq_theme_category_nature)
+            awaitSettled("Nature excludes a Heritage result") { visible ->
+                visible.any { label(it, app.getString(R.string.natiq_theme_no_results)) } &&
+                    visible.none { label(it, shibamName) }
+            }
+            selectCategory(R.string.natiq_theme_category_heritage)
+            awaitNode("Heritage restores the matching result") { label(it, shibamName) && clickableAncestor(it) != null }
+            assertEquals(originalDay, prefs.getString(key, null))
+            assertEquals(originalNight, prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, null))
+            selectCategory(R.string.natiq_theme_category_all)
+
+            val field = awaitNode("editable theme search before preview", ::canSetText)
             enterText(field, choice)
-            val chip = app.getString(R.string.natiq_theme_preview)
-            val control = awaitNode("palette preview mode") { label(it, chip) }
-            tap(checkNotNull(clickableAncestor(control)))
+            val previewModeId = "natiq_theme_preview_mode"
+            val control = awaitNode("palette preview mode") { it.viewIdResourceName == previewModeId }
+            clickAction(control, "Preview mode must be selectable")
+            awaitNode("palette preview mode selected") {
+                it.viewIdResourceName == previewModeId && (it.isSelected || it.isChecked)
+            }
 
             fun preview() {
                 val theme = awaitNode("palette to preview") { label(it, choiceName) && clickableAncestor(it) != null }
-                tap(checkNotNull(clickableAncestor(theme)))
+                clickAction(theme, "Selected palette must open the preview")
                 awaitNode("sample renders in palette preview") { label(it, app.getString(R.string.natiq_theme_preview_sample)) }
                 assertEquals(originalDay, prefs.getString(key, null))
                 assertEquals(originalNight, prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, null))
@@ -753,7 +784,7 @@ class NatiqClipboardSettingsTest {
             preview()
             val apply = app.getString(R.string.natiq_theme_apply)
             val applyButton = awaitNode("explicit apply palette action") { label(it, apply) && clickableAncestor(it) != null }
-            tap(checkNotNull(clickableAncestor(applyButton)))
+            clickAction(applyButton, "Explicit Apply must accept the preview")
             awaitSettled("only explicit apply updates the palette") { prefs.getString(key, null) == choice }
             assertEquals(originalNight, prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, null))
         } finally {
