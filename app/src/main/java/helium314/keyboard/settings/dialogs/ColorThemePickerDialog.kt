@@ -8,6 +8,7 @@ import android.content.SharedPreferences
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import helium314.keyboard.keyboard.ColorSetting
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.KeyboardTheme
+import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Links
@@ -95,11 +97,22 @@ fun ColorThemePickerDialog(
     if (selectedColor !in defaultColors)
         userColors.add(selectedColor) // there are cases where we have no settings for a user theme
 
+    val searchEnabled = BuildConfig.BUILD_TYPE == "preview"
+    var query by remember { mutableStateOf("") }
     val colors = listOf("") + userColors + defaultColors
+    val visibleColors = if (query.isBlank()) colors else colors.filter { item ->
+        item.isNotEmpty() && NatiqThemeSearch.matches(
+            query, item.getStringResourceOrName("theme_name_", ctx), item
+        )
+    }
     val state = rememberLazyListState()
-    LaunchedEffect(selectedColor) {
-        val index = colors.indexOf(selectedColor)
-        if (index >= 5) state.animateScrollToItem(index, -state.layoutInfo.viewportSize.height / 3)
+    LaunchedEffect(selectedColor, query) {
+        if (query.isNotBlank()) {
+            if (visibleColors.isNotEmpty()) state.scrollToItem(0)
+        } else {
+            val index = colors.indexOf(selectedColor)
+            if (index >= 5) state.animateScrollToItem(index, -state.layoutInfo.viewportSize.height / 3)
+        }
     }
     var showLoadDialog by remember { mutableStateOf(false) }
     val targetScreen = if (isNight) SettingsDestination.ColorsNight else SettingsDestination.Colors
@@ -115,8 +128,18 @@ fun ColorThemePickerDialog(
             CompositionLocalProvider(
                 LocalTextStyle provides MaterialTheme.typography.bodyLarge
             ) {
+                if (searchEnabled) {
+                    TextField(
+                        value = query,
+                        onValueChange = { query = it.take(128) },
+                        label = { Text(stringResource(R.string.natiq_theme_search)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (visibleColors.isEmpty()) Text(stringResource(R.string.natiq_theme_no_results))
                 LazyColumn(state = state) {
-                    items(colors) { item ->
+                    items(visibleColors) { item ->
                         if (item == "") {
                             AddColorRow(onDismissRequest, userColors, targetScreen, setting.key)
                         } else {

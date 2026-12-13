@@ -49,7 +49,8 @@ jobs:
             --tests '*NatiqToolbarPreferencesTest' \
             --tests '*SuggestTest' \
             --tests '*NatiqTextDecorationTest' \
-            --tests '*NatiqEmojiFavoritesTest'
+            --tests '*NatiqEmojiFavoritesTest' \
+            --tests '*NatiqThemeSearchTest'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

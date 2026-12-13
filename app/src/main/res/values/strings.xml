@@ -1337,4 +1337,6 @@ New dictionary:
     <string name="natiq_emoji_limit">Favorites are full. Remove one before adding another.</string>
     <string name="natiq_emoji_added">Added to favorites.</string>
     <string name="natiq_emoji_removed">Removed from favorites.</string>
+    <string name="natiq_theme_search">Search themes</string>
+    <string name="natiq_theme_no_results">No matching themes</string>
 </resources>

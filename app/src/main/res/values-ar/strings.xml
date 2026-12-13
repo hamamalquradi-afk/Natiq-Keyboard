@@ -581,4 +581,6 @@
     <string name="natiq_emoji_limit">المفضّلة ممتلئة. أزل رمزًا قبل إضافة آخر.</string>
     <string name="natiq_emoji_added">أُضيف إلى المفضّلة.</string>
     <string name="natiq_emoji_removed">أُزيل من المفضّلة.</string>
+    <string name="natiq_theme_search">البحث عن الثيمات</string>
+    <string name="natiq_theme_no_results">لا توجد ثيمات مطابقة</string>
 </resources>

@@ -428,6 +428,9 @@ class NatiqClipboardImeTest {
             openSearch()
             inputQuery("ضَحِك")
             tapLabel(R.string.natiq_emoji_manage)
+            waitFor("add-to-favorites edit state") {
+                it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.natiq_emoji_add_hint)
+            }
             tapEmoji()
             waitFor("explicit saved confirmation") {
                 it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.natiq_emoji_added)
@@ -446,6 +449,9 @@ class NatiqClipboardImeTest {
             tapKey(app.getString(R.string.spoken_description_search))
             tapLabel(R.string.natiq_emoji_favorites)
             tapLabel(R.string.natiq_emoji_manage)
+            waitFor("remove-from-favorites edit state") {
+                it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.natiq_emoji_remove_hint)
+            }
             tapEmoji()
             waitFor("empty favorites after removing the exact emoji") {
                 it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.natiq_emoji_empty)
