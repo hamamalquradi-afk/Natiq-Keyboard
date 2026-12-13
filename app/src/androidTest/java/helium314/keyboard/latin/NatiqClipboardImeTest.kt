@@ -395,9 +395,46 @@ class NatiqClipboardImeTest {
         val emoji = "😂"
         helium314.keyboard.keyboard.emoji.NatiqEmojiFavorites.save(prefs, emptyList())
         val host = openHost()
-        fun tapLabel(label: Int) = tap(waitFor("emoji search control") {
-            it.packageName == app.packageName && it.text?.toString() == app.getString(label)
-        })
+        fun activateSearchControl(label: Int) {
+            val control = app.getString(label)
+            val title = app.getString(R.string.emoji_search_title)
+            val deadline = SystemClock.uptimeMillis() + 12_000
+            var previousBounds: Rect? = null
+            var stableSince = 0L
+            while (SystemClock.uptimeMillis() < deadline) {
+                val now = SystemClock.uptimeMillis()
+                val button = automation.windows.firstNotNullOfOrNull { window ->
+                    if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) null
+                    else window.root?.takeIf { root ->
+                        findNode(root) { it.packageName == app.packageName && it.text?.toString() == title } != null
+                    }?.let { root ->
+                        findNode(root) {
+                            it.packageName == app.packageName && it.text?.toString() == control
+                        }
+                    }
+                }
+                val bounds = button?.let { Rect().also(it::getBoundsInScreen) }?.takeUnless { it.isEmpty }
+                if (bounds != previousBounds) {
+                    previousBounds = bounds
+                    stableSince = now
+                }
+                if (button != null && bounds != null && now - stableSince >= 250) {
+                    android.util.Log.i("NatiqImeFixture", "activate visible emoji search control resource=$label")
+                    // Compose exposes the real button click through Android accessibility.
+                    // Avoid a touch at pre-animation coordinates when that action is available.
+                    if (!button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(bounds)
+                    return
+                }
+                SystemClock.sleep(75)
+            }
+            throw AssertionError("No stable visible control in the emoji search activity: $control")
+        }
+        fun openFavorites() {
+            activateSearchControl(R.string.natiq_emoji_favorites)
+            waitFor("favorites selected in the emoji search activity") {
+                it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.natiq_emoji_search)
+            }
+        }
         fun openSearch() {
             selectMode(R.string.emoji_search_title)
             waitFor("emoji search screen") {
@@ -418,7 +455,9 @@ class NatiqClipboardImeTest {
             val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, query) }
             assertTrue("Query entered in local emoji search", field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
         }
-        fun tapEmoji() = tap(waitFor("matching exact emoji") {
+        fun tapEmoji() = tap(waitFor("matching exact emoji", windowFilter = {
+            it.type == AccessibilityWindowInfo.TYPE_APPLICATION
+        }) {
             it.packageName == app.packageName && it.text?.toString() == emoji
         })
         fun hostText(expected: String) = waitFor("exact emoji result in the separate host editor") {
@@ -427,7 +466,7 @@ class NatiqClipboardImeTest {
         try {
             openSearch()
             inputQuery("ضَحِك")
-            tapLabel(R.string.natiq_emoji_manage)
+            activateSearchControl(R.string.natiq_emoji_manage)
             waitFor("add-to-favorites edit state") {
                 it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.natiq_emoji_add_hint)
             }
@@ -443,12 +482,12 @@ class NatiqClipboardImeTest {
             hostText(PREFIX + SUFFIX)
             // Returning from search leaves the emoji keyboard open.
             tapKey(app.getString(R.string.spoken_description_search))
-            tapLabel(R.string.natiq_emoji_favorites)
+            openFavorites()
             tapEmoji()
             hostText(PREFIX + emoji + SUFFIX)
             tapKey(app.getString(R.string.spoken_description_search))
-            tapLabel(R.string.natiq_emoji_favorites)
-            tapLabel(R.string.natiq_emoji_manage)
+            openFavorites()
+            activateSearchControl(R.string.natiq_emoji_manage)
             waitFor("remove-from-favorites edit state") {
                 it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.natiq_emoji_remove_hint)
             }
