@@ -51,6 +51,13 @@ jobs:
             --tests '*NatiqTextDecorationTest' \
             --tests '*NatiqEmojiFavoritesTest' \
             --tests '*NatiqThemeSearchTest'
+      - name: Report Robolectric runtime download details on failure
+        if: failure()
+        run: |
+          reports=app/build/test-results/testPreviewUnitTest
+          if [[ -d "$reports" ]]; then
+            grep -Eho 'HTTP response code: [0-9]{3} for URL: https://(repo1[.]maven[.]org|repo[.]maven[.]apache[.]org)/maven2/org/robolectric/[A-Za-z0-9._/-]+' "$reports"/TEST-*.xml | sort -u || true
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

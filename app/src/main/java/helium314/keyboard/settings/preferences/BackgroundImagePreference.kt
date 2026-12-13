@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,12 +50,17 @@ import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import helium314.keyboard.settings.dialogs.InfoDialog
+import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+
+private data class PendingBackgroundPhoto(
+    val stagedFile: File, val destination: File, val night: Boolean, val landscape: Boolean
+)
 
 @Composable
 fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
@@ -71,16 +78,30 @@ fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
         isNight = false
     val scope = rememberCoroutineScope()
     var importing by remember { mutableStateOf(false) }
+    var pendingPhoto by remember { mutableStateOf<PendingBackgroundPhoto?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
         val uri = result.data?.data ?: return@rememberLauncherForActivityResult
-        if (importing) return@rememberLauncherForActivityResult
+        if (importing || pendingPhoto != null) return@rememberLauncherForActivityResult
         val destination = getFile()
+        val selectedNight = isNight
         showSelectionDialog = false
         showDayNightDialog = false
         importing = true
         scope.launch {
+            var staged: File? = null
+            var keptForPreview = false
             try {
+                if (BuildConfig.BUILD_TYPE == "preview") {
+                    withContext(Dispatchers.IO) {
+                        staged = stageBackgroundImage(destination) { ctx.contentResolver.openInputStream(uri) }
+                    }
+                    staged?.let { selected ->
+                        pendingPhoto = PendingBackgroundPhoto(selected, destination, selectedNight, isLandscape)
+                        keptForPreview = true
+                    } ?: run { showErrorDialog = true }
+                    return@launch
+                }
                 val installed = withContext(Dispatchers.IO) {
                     val replaced = replaceBackgroundImage(destination) {
                         ctx.contentResolver.openInputStream(uri)
@@ -92,6 +113,7 @@ fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
                 if (installed) KeyboardSwitcher.getInstance().setThemeNeedsReload()
                 else showErrorDialog = true
             } finally {
+                if (!keptForPreview) staged?.delete()
                 importing = false
             }
         }
@@ -101,7 +123,7 @@ fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
     Preference(
         name = setting.title,
         onClick = click@{
-            if (importing) return@click
+            if (importing || pendingPhoto != null) return@click
             if (dayNightPref) {
                 showDayNightDialog = true
             } else if (!getFile().exists()) {
@@ -151,6 +173,29 @@ fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
             }
         )
     }
+    pendingPhoto?.let { candidate ->
+        DisposableEffect(candidate) {
+            onDispose { candidate.stagedFile.delete() }
+        }
+        val preview by backgroundPhotoPreviewState(candidate.stagedFile, candidate.night, candidate.landscape)
+        ThreeButtonAlertDialog(
+            onDismissRequest = { pendingPhoto = null },
+            title = { Text(stringResource(R.string.natiq_theme_background_preview_new)) },
+            content = {
+                val bitmap = preview
+                if (bitmap != null) ShowBackgroundPhotoPreview(bitmap, R.string.natiq_theme_background_preview_new)
+                else Text(stringResource(R.string.natiq_theme_background_apply_unavailable))
+            },
+            confirmButtonText = stringResource(R.string.natiq_theme_background_apply),
+            checkOk = { preview != null },
+            onConfirmed = {
+                if (installStagedBackground(candidate.stagedFile, candidate.destination)) {
+                    Settings.clearCachedBackgroundImages()
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                } else showErrorDialog = true
+            },
+        )
+    }
     if (showErrorDialog) {
         InfoDialog(stringResource(R.string.file_read_error)) { showErrorDialog = false }
     }
@@ -158,6 +203,12 @@ fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
 
 @Composable
 private fun BackgroundPhotoPreview(file: File, night: Boolean, landscape: Boolean) {
+    val photo by backgroundPhotoPreviewState(file, night, landscape)
+    photo?.let { ShowBackgroundPhotoPreview(it) }
+}
+
+@Composable
+private fun backgroundPhotoPreviewState(file: File, night: Boolean, landscape: Boolean): State<Bitmap?> {
     val context = LocalContext.current
     val prefs = context.prefs()
     val theme = if (night) prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)
@@ -167,17 +218,18 @@ private fun BackgroundPhotoPreview(file: File, night: Boolean, landscape: Boolea
         KeyboardTheme.getPalettePreview(Settings.getDayNightContext(context, night), theme, night)
             .get(ColorType.MAIN_BACKGROUND)
     }
-    val photo by produceState<Bitmap?>(null, file, landscape, palette) {
+    return produceState<Bitmap?>(null, file, landscape, palette) {
         value = withContext(Dispatchers.IO) { renderSavedBackgroundPreview(context, file, landscape, palette) }
     }
-    val preview = photo
-    if (preview != null) {
-        Image(
-            bitmap = preview.asImageBitmap(),
-            contentDescription = stringResource(R.string.natiq_theme_background_preview),
-            modifier = Modifier.fillMaxWidth().aspectRatio(preview.width.toFloat() / preview.height),
-        )
-    }
+}
+
+@Composable
+private fun ShowBackgroundPhotoPreview(preview: Bitmap, label: Int = R.string.natiq_theme_background_preview) {
+    Image(
+        bitmap = preview.asImageBitmap(),
+        contentDescription = stringResource(label),
+        modifier = Modifier.fillMaxWidth().aspectRatio(preview.width.toFloat() / preview.height),
+    )
 }
 
 internal fun renderSavedBackgroundPreview(
@@ -219,10 +271,32 @@ private const val VALIDATION_AXIS_LIMIT = 2048
 
 /** Stage beside the live image so the last valid background survives failed imports. */
 internal fun replaceBackgroundImage(destination: File, openSource: () -> InputStream?): Boolean {
-    val directory = destination.parentFile ?: return false
+    val staged = stageBackgroundImage(destination, openSource) ?: return false
+    try {
+        return installStagedBackground(staged, destination)
+    } finally {
+        staged.delete()
+    }
+}
+
+internal fun installStagedBackground(staged: File, destination: File): Boolean {
+    if (staged.parentFile != destination.parentFile || !staged.isFile) return false
+    return try {
+        // POSIX rename replaces the old file atomically within this private directory.
+        Os.rename(staged.absolutePath, destination.absolutePath)
+        true
+    } catch (_: ErrnoException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+}
+
+internal fun stageBackgroundImage(destination: File, openSource: () -> InputStream?): File? {
+    val directory = destination.parentFile ?: return null
     var pending: File? = null
     try {
-        val source = openSource() ?: return false
+        val source = openSource() ?: return null
         source.use { input ->
             val staged = File.createTempFile("natiq-background-", ".tmp", directory)
             pending = staged
@@ -232,9 +306,9 @@ internal fun replaceBackgroundImage(destination: File, openSource: () -> InputSt
                 while (true) {
                     val count = input.read(buffer)
                     if (count < 0) break
-                    if (count == 0) return false
+                    if (count == 0) return null
                     total += count
-                    if (total > BACKGROUND_BYTE_LIMIT) return false
+                    if (total > BACKGROUND_BYTE_LIMIT) return null
                     output.write(buffer, 0, count)
                 }
             }
@@ -245,7 +319,7 @@ internal fun replaceBackgroundImage(destination: File, openSource: () -> InputSt
         val width = bounds.outWidth
         val height = bounds.outHeight
         if (width !in 1..BACKGROUND_AXIS_LIMIT || height !in 1..BACKGROUND_AXIS_LIMIT ||
-            width.toLong() * height > BACKGROUND_PIXEL_LIMIT) return false
+            width.toLong() * height > BACKGROUND_PIXEL_LIMIT) return null
 
         var sample = 1
         while ((maxOf(width, height) + sample - 1) / sample > VALIDATION_AXIS_LIMIT) sample *= 2
@@ -253,21 +327,18 @@ internal fun replaceBackgroundImage(destination: File, openSource: () -> InputSt
             validateBackgroundImage(staged, sample)
         } else {
             val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            val decoded = BitmapFactory.decodeFile(staged.absolutePath, options) ?: return false
+            val decoded = BitmapFactory.decodeFile(staged.absolutePath, options) ?: return null
             decoded.recycle()
         }
 
-        // POSIX rename replaces the old file atomically within this private directory.
-        Os.rename(staged.absolutePath, destination.absolutePath)
-        return true
+        pending = null // reader now owns the verified staged file
+        return staged
     } catch (_: IOException) {
-        return false
+        return null
     } catch (_: SecurityException) {
-        return false
-    } catch (_: ErrnoException) {
-        return false
+        return null
     } catch (_: IllegalArgumentException) {
-        return false
+        return null
     } finally {
         pending?.delete()
     }

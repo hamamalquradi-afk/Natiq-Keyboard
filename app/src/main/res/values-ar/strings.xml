@@ -602,4 +602,7 @@
     <string name="natiq_theme_photo_contain">عرض الصورة كاملة</string>
     <string name="natiq_theme_photo_crop">ملء بالقص من الوسط</string>
     <string name="natiq_theme_background_preview">معاينة صورة خلفية لوحة المفاتيح الحالية</string>
+    <string name="natiq_theme_background_preview_new">معاينة صورة الخلفية الجديدة</string>
+    <string name="natiq_theme_background_apply_unavailable">جارٍ إعداد المعاينة. إذا لم تظهر، ألغِ العملية واختر صورة أخرى.</string>
+    <string name="natiq_theme_background_apply">تطبيق الصورة</string>
 </resources>

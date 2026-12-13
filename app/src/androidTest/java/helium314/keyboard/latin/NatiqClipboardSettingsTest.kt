@@ -27,6 +27,8 @@ import helium314.keyboard.latin.utils.getStringResourceOrName
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.dialogs.NatiqThemeSearch
 import helium314.keyboard.settings.preferences.replaceBackgroundImage
+import helium314.keyboard.settings.preferences.installStagedBackground
+import helium314.keyboard.settings.preferences.stageBackgroundImage
 import helium314.keyboard.settings.preferences.renderSavedBackgroundPreview
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -325,7 +327,18 @@ class NatiqClipboardSettingsTest {
                 }
             }
 
-            assertTrue(replaceBackgroundImage(target) { second.inputStream() })
+            val cancelled = checkNotNull(stageBackgroundImage(target) { second.inputStream() })
+            assertArrayEquals(first, target.readBytes())
+            val thumbnail = checkNotNull(renderSavedBackgroundPreview(app, cancelled, false, Color.BLACK))
+            thumbnail.recycle()
+            assertTrue(cancelled.delete())
+            assertArrayEquals(first, target.readBytes())
+            assertEquals(listOf(target.name), dir.list()?.toList())
+
+            val confirmed = checkNotNull(stageBackgroundImage(target) { second.inputStream() })
+            assertArrayEquals(first, target.readBytes())
+            assertTrue(installStagedBackground(confirmed, target))
+            assertFalse(confirmed.exists())
             assertArrayEquals(second, target.readBytes())
             assertEquals(listOf(target.name), dir.list()?.toList())
             val decoded = checkNotNull(BitmapFactory.decodeFile(target.absolutePath))
