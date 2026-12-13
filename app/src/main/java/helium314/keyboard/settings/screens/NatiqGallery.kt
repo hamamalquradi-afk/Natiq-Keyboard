@@ -83,6 +83,47 @@ private fun Gallery(title: String, close: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     fun report() = Toast.makeText(ctx,t("تعذّر تحميل المورد أو التحقق منه","Cannot load or validate resource"),Toast.LENGTH_LONG).show()
+    var shareAfterExport by remember { mutableStateOf(false) }
+    var exportStyle by remember { mutableStateOf<StudioStyle?>(null) }
+    val exporter=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val style=exportStyle
+        exportStyle=null
+        if(uri!=null && style!=null) {
+            busy=true
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        checkNotNull(ctx.contentResolver.openOutputStream(uri,"wt")).use { exportTheme(ctx,style,it) }
+                    }
+                    if(shareAfterExport) {
+                        val intent=android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type="application/octet-stream"
+                            putExtra(android.content.Intent.EXTRA_STREAM,uri)
+                            clipData=android.content.ClipData.newRawUri("NATIQ",uri)
+                            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        ctx.startActivity(android.content.Intent.createChooser(intent,null))
+                    }
+                } catch (_:Exception) { report() } finally { busy=false }
+            }
+        }
+    }
+    val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if(uri!=null) {
+            busy=true
+            scope.launch {
+                try {
+                    val style=withContext(Dispatchers.IO) {
+                        checkNotNull(ctx.contentResolver.openInputStream(uri)).use { importTheme(ctx,it) }
+                    }
+                    chosen=Tile("","")
+                    draft=style
+                    editing=true
+                    revision++
+                } catch (_:Exception) { report() } finally { busy=false }
+            }
+        }
+    }
     fun applyStyle(id: String, style: StudioStyle?) {
         prefs.edit {
             if (style != null) {
@@ -114,18 +155,19 @@ private fun Gallery(title: String, close: () -> Unit) {
     if (tile!=null && d!=null) {
         val remote=tile.source
         val saved=tile.id.startsWith(STUDIO+"user_")
-        val image=produceState<Bitmap?>(null,d.art,revision) {
+        val image=androidx.compose.runtime.key(d.art,revision) { produceState<Bitmap?>(null) {
             value=null
             value=withContext(Dispatchers.IO) { readArt(ctx,d.art) }
-        }.value
+        }.value }
         val ready=d.art.isEmpty() || image!=null
         val newId=STUDIO+"user_"
+        val readable=d.readable()
         val active=listOf(Settings.PREF_THEME_COLORS,Settings.PREF_THEME_COLORS_NIGHT)
             .mapNotNull { prefs.getString(it,null) }
         val inUse = if (saved) tile.id in active else (active+personal.map { it.id }).any {
             studioStyle(ctx,it)?.art==d.art
         }
-        val back = { chosen=null; draft=null; revision++ ; Unit }
+        val back = { confirmDelete=false; chosen=null; draft=null; revision++ ; Unit }
         androidx.activity.compose.BackHandler { if (!busy) back() }
         Column(Modifier.safeDrawingPadding().imePadding().padding(14.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
@@ -136,7 +178,7 @@ private fun Gallery(title: String, close: () -> Unit) {
                     NatiqThemeSearch.saveFavorites(prefs,favorites)
                 },enabled=tile.id.isNotEmpty()) { Text(if(tile.id in favorites) "★" else "☆",fontSize=24.sp) }
             }
-            if (ready) Sample(d,image)
+            if (ready) Sample(d,image) else if (remote==null) Text(t("تعذّر فتح الصورة. اختر بديلًا.","Image unavailable. Choose a replacement."))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 if (!editing && !saved) Text("NATIQ · GPL-3.0-only · "+(remote?.let { "${it.bytes} B · GitHub" } ?: t("مدمج","Bundled")))
                 if (busy) LinearProgressIndicator()
@@ -152,8 +194,9 @@ private fun Gallery(title: String, close: () -> Unit) {
                     }) { Text(t("تنزيل ومعاينة","Download and preview")) }
                 }
                 if (ready && !editing) {
+                    if(!readable && (saved || remote!=null)) Text(t("زد تباين الحروف من المحرر","Increase letter contrast in the editor"))
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        Button(onClick={ when {
+                        Button(enabled=readable || (!saved && remote==null),onClick={ when {
                             saved -> applyStyle(tile.id,d)
                             remote!=null -> applyStyle(STUDIO+tile.id,d)
                             else -> applyStyle(tile.id,null)
@@ -162,6 +205,17 @@ private fun Gallery(title: String, close: () -> Unit) {
                         if (saved) TextButton(onClick={
                             chosen=Tile("",""); draft=d.copy(name=d.name.take(70)+" +"); editing=true
                         }) { Text(t("تكرار","Duplicate")) }
+                    }
+                }
+                if (!editing && ready) {
+                    Text(t("ملف السمة يشمل الصورة والألوان. شارك فقط ما تملك حق مشاركته.",
+                        "Includes the image and palette. Only share artwork you may redistribute."),style=MaterialTheme.typography.bodySmall)
+                    Row {
+                        for (share in listOf(false,true)) TextButton(enabled=!busy,onClick={
+                            shareAfterExport=share
+                            exportStyle=d
+                            exporter.launch("NATIQ.natiqtheme")
+                        }) { Text(if(share)t("حفظ ومشاركة","Save and share") else t("تصدير","Export")) }
                     }
                 }
                 if (!editing && (saved || remote!=null && remote.hash in local)) {
@@ -185,6 +239,9 @@ private fun Gallery(title: String, close: () -> Unit) {
                             }
                             back()
                         }) { Text(t("حذف","Delete")) }})
+                }
+                if (!ready && remote==null && !editing) TextButton(onClick={editing=true}) {
+                    Text(t("تعديل","Edit"))
                 }
                 if (editing) Editor(d,ar,{draft=it}) { style,apply ->
                     val id=if(saved)tile.id else newId+UUID.randomUUID()
@@ -220,6 +277,7 @@ private fun Gallery(title: String, close: () -> Unit) {
     Column(Modifier.safeDrawingPadding().imePadding().padding(14.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+            TextButton(enabled=!busy,onClick={importer.launch(arrayOf("*/*"))}) { Text(t("استيراد","Import")) }
             TextButton(onClick=close) { Text(t("إغلاق","Close")) }
         }
         OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,label={Text(t("بحث","Search"))})
@@ -361,12 +419,12 @@ private fun Editor(s: StudioStyle, ar: Boolean, change: (StudioStyle)->Unit, sav
         Control(t("السرعة","Speed"),s.speed,1) {change(s.copy(speed=it))}
         Control(t("الكثافة","Density"),s.density,1,32) {change(s.copy(density=it))}
     }
-    val contrast=minOf(ColorUtils.calculateContrast(s.text,if(s.borders)s.key else s.bg),ColorUtils.calculateContrast(s.text,s.function))
-    if (contrast<4.5) Text(t("تباين الحروف ضعيف","Low letter contrast"),color=MaterialTheme.colorScheme.error)
+    val readable=s.readable()
+    if (!readable) Text(t("تباين الحروف ضعيف","Low letter contrast"),color=MaterialTheme.colorScheme.error)
     Row(Modifier.horizontalScroll(rememberScrollState())) {
-        val ok=s.name.isNotBlank() && !loading
+        val ok=s.name.isNotBlank() && !loading && (s.art.isEmpty() || File(artDir(ctx),s.art).isFile)
         Button({save(s,false)},enabled=ok) {Text(t("حفظ","Save"))}
-        TextButton({save(s,true)},enabled=ok && contrast>=4.5) { Text(t("حفظ وتطبيق","Save and apply")) }
+        TextButton({save(s,true)},enabled=ok && readable) { Text(t("حفظ وتطبيق","Save and apply")) }
         TextButton({change(StudioStyle())}) {Text(t("الافتراضي","Reset"))}
     }
 }
@@ -375,4 +433,9 @@ private fun Editor(s: StudioStyle, ar: Boolean, change: (StudioStyle)->Unit, sav
 private fun Control(name:String,value:Int,min:Int=0,max:Int=100,set:(Int)->Unit) {
     Text("$name   $value",style=MaterialTheme.typography.bodyMedium)
     Slider(value.toFloat(),{set(it.toInt())},valueRange=min.toFloat()..max.toFloat())
+}
+
+internal fun StudioStyle.readable(): Boolean {
+    val surface=if (borders) ColorUtils.blendARGB(bg,key,opacity/100f) else bg
+    return ColorUtils.calculateContrast(text,surface)>=4.5 && ColorUtils.calculateContrast(text,function)>=4.5
 }

@@ -429,7 +429,7 @@ private fun ColorItemRow(
                 )
             }
         }
-        if (isUser) {
+        if (isUser && !item.startsWith(helium314.keyboard.keyboard.STUDIO)) {
             var showDialog by remember { mutableStateOf(false) }
             DeleteButton { showDialog = true }
             EditButton {

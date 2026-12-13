@@ -36,6 +36,8 @@ inline fun <T> Iterable<T>.sumOf(selector: (T) -> Float): Float {
 
 @SuppressLint("DiscouragedApi")
 fun CharSequence.getStringResourceOrName(prefix: String, context: Context): String {
+    if (prefix == "theme_name_" && startsWith(helium314.keyboard.keyboard.STUDIO))
+        helium314.keyboard.keyboard.studioStyle(context, toString())?.let { return it.name }
     val resId = context.resources.getIdentifier(prefix + this, "string", context.packageName)
     return if (resId == 0) this.toString() else context.getString(resId)
 }

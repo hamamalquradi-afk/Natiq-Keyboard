@@ -65,3 +65,50 @@ jobs:
           path: |
             app/build/test-results/testPreviewUnitTest/
             ${{ runner.temp }}/natiq-dicts/dictionary-audit.json
+  candidate:
+    name: Full Preview JVM and unsigned release evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Prepare pinned SDK and dictionaries
+        run: |
+          sdkmanager --install 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;28.0.13004108'
+          python3 tools/natiq-preview-dictionaries/prepare.py "$RUNNER_TEMP/dicts"
+      - name: Validate complete Preview test suite
+        run: |
+          bash .github/scripts/natiq-gradle-transient-retry.sh ./gradlew --no-daemon -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :app:testPreviewUnitTest
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+          suites = [ElementTree.parse(p).getroot() for p in Path('app/build/test-results/testPreviewUnitTest').glob('TEST-*.xml')]
+          assert sum(int(s.get('tests')) for s in suites) >= 284
+          assert not any(int(s.get(k)) for s in suites for k in ['skipped', 'errors', 'failures'])
+          PY
+      - name: Inspect production variant without credentials
+        run: |
+          bash .github/scripts/natiq-gradle-transient-retry.sh ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx3072m :app:assembleRelease
+          bash tools/natiq-release/validate-release.sh "$RUNNER_TEMP/dicts/dictionary-audit.json" candidate-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: natiq-full-verification
+          path: |
+            app/build/test-results/testPreviewUnitTest/TEST-*.xml
+            candidate-evidence/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: natiq-unsigned-for-owner-signing-only
+          path: app/build/outputs/apk/release/NATIQ-V1.0.0-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7

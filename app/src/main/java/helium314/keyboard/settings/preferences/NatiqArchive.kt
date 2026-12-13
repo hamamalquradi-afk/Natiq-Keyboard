@@ -115,7 +115,12 @@ internal fun merge(ctx:Context,bytes:ByteArray,lexicon:Boolean,clipboard:Boolean
     val editor=prefs.edit()
     val seen=mutableSetOf<String>()
     fun validate(k:String,v:Any) {
-        require(portable(k) && seen.add(k))
+        require(k.isNotEmpty() && portable(k) && seen.add(k))
+        when (k) {
+            Settings.PREF_THEME_COLORS,Settings.PREF_THEME_COLORS_NIGHT,Settings.PREF_THEME_STYLE -> require(v is String)
+            Settings.PREF_THEME_KEY_BORDERS,Settings.PREF_THEME_DAY_NIGHT -> require(v is Boolean)
+            "natiq_favorite_color_themes" -> require(v is Set<*>)
+        }
         current[k]?.let { require(it.javaClass==v.javaClass || (it is Set<*> && v is Set<*>)) }
         if(k.startsWith(STUDIO)) {
             val style=Json.decodeFromString<StudioStyle>(v as String).checked()
@@ -140,6 +145,9 @@ internal fun merge(ctx:Context,bytes:ByteArray,lexicon:Boolean,clipboard:Boolean
                 decodeArt(data)
             }
         }
+        if(archive.clips!=null && clipboard) require(archive.clips.all { clip ->
+            clip.folder?.let { it.isNotBlank() && it.codePointCount(0,it.length)<=80 && it.none(Char::isISOControl) } != false
+        })
         val existing=if (lexicon && archive.words!=null) words(ctx).map { it.text to it.locale }.toMutableSet() else null
         val dao=if (clipboard && archive.clips!=null) {
             check(!NatiqClipboardLock.isLocked(ctx))

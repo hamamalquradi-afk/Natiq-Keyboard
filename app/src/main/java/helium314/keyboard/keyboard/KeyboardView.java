@@ -66,6 +66,7 @@ public class KeyboardView extends View {
     private static final float KET_TEXT_SHADOW_RADIUS_DISABLED = -1.0f;
     private final Colors mColors;
     private final StudioStyle mStudio;
+    private final Paint mStudioEdge = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float mKeyScaleForText;
     protected float mFontSizeMultiplier;
     protected float mHintFontSizeMultiplier;
@@ -375,6 +376,19 @@ public class KeyboardView extends View {
         background.setBounds(0, 0, bgWidth, bgHeight);
         canvas.translate(bgX, bgY);
         background.draw(canvas);
+        if (mStudio != null && mStudio.getBorders()) {
+            // Observe the existing pressed state without intercepting input or scheduling work.
+            for (int state : background.getState()) {
+                if (state != android.R.attr.state_pressed) continue;
+                final float density = getResources().getDisplayMetrics().density;
+                mStudioEdge.setStyle(Paint.Style.STROKE);
+                mStudioEdge.setColor(mStudio.getAccent());
+                mStudioEdge.setStrokeWidth(2 * density);
+                canvas.drawRoundRect(density, density, bgWidth - density, bgHeight - density,
+                        7 * density, 7 * density, mStudioEdge);
+                break;
+            }
+        }
         canvas.translate(-bgX, -bgY);
     }
 

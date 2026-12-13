@@ -39,6 +39,7 @@ data class StudioStyle(
     val photoAlpha: Int = 100, val blur: Int = 0
 ) {
     fun checked() = apply {
+        require(listOf(bg,key,function,accent,text,suggestions,tools).all { Color.alpha(it)==255 })
         require(name.isNotBlank() && name.length <= 80 && (art.isEmpty() || art.matches(Regex("[a-f0-9]{64}"))))
         require(effect in 0..5 && speed in 1..100 && density in 1..32 && opacity in 35..100)
         require(light in 10..150 && x in 0..100 && y in 0..100 && scale in 70..125)
@@ -195,4 +196,34 @@ internal class StudioDrawable(ctx: Context, private val s: StudioStyle, bitmap: 
     override fun setAlpha(alpha: Int) { photo.alpha = alpha }
     override fun setColorFilter(filter: ColorFilter?) { photo.colorFilter = filter }
     @Deprecated("Drawable") override fun getOpacity() = PixelFormat.OPAQUE
+}
+
+// A portable theme includes only the approved visual properties and one verified image.
+// Never deserialize preference maps, scripts, URIs or paths from a shared theme.
+internal fun exportTheme(ctx: Context, style: StudioStyle, out: java.io.OutputStream) {
+    val data = if (style.art.isEmpty()) byteArrayOf() else File(artDir(ctx),style.checked().art).readBytes()
+    if (data.isNotEmpty()) require(data.artHash()==style.art)
+    java.io.DataOutputStream(out).apply {
+        writeUTF("NATIQ-THEME-1")
+        writeUTF(Json.encodeToString(StudioStyle.serializer(),style.checked()))
+        writeInt(data.size)
+        write(data)
+        flush()
+    }
+}
+
+internal fun importTheme(ctx:Context, input: java.io.InputStream): StudioStyle {
+    val stream=java.io.DataInputStream(input)
+    require(stream.readUTF()=="NATIQ-THEME-1")
+    val style=Json.decodeFromString<StudioStyle>(stream.readUTF()).checked()
+    val length=stream.readInt()
+    require(length in 0..2097152 && (length==0)==style.art.isEmpty())
+    val data=ByteArray(length)
+    stream.readFully(data)
+    require(stream.read()==-1)
+    if(length>0) {
+        require(style.art==data.artHash())
+        saveArt(ctx,data)
+    }
+    return style
 }

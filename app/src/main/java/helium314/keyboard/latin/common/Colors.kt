@@ -425,7 +425,7 @@ class DefaultColors (
     private val stripBackgroundList: ColorStateList
     private val toolbarKeyStateList = activatedStateList(
         studio?.tools ?: suggestionText,
-        if (isBrightColor(suggestionText)) darken(darken(suggestionText))
+        studio?.tools ?: if (isBrightColor(suggestionText)) darken(darken(suggestionText))
         else brighten(brighten(suggestionText))
     )
     private var backgroundSetupDone = studio != null

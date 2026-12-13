@@ -53,9 +53,9 @@ object DictionaryFactory {
         DictionaryInfoUtils.getAssetsDictionaryList(context)
             // file name is <type>_<language tag>.dict
             ?.groupBy { it.substringBefore("_") }
-            ?.forEach { (dictType, dicts) ->
-                if (cachedDicts.any { it.name == "$dictType.dict" })
-                    return@forEach // dictionary is already extracted (can't be old because of cleanup on upgrade)
+            ?.forEach { (_, dicts) ->
+                // Keep a source candidate even for cached types. Only a successfully
+                // opened user or cached dictionary suppresses asset extraction above.
                 val bestMatch = LocaleUtils.getBestMatch(locale, dicts) {
                     DictionaryInfoUtils.extractLocaleFromAssetsDictionaryFile(it)
                 } ?: return@forEach

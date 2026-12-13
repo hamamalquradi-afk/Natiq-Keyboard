@@ -31,6 +31,10 @@ class NatiqDictionariesTest {
             val dictionaries = DictionaryFactory.getMainDictsForLocale(context, locale, false)
             val durationOpen = (SystemClock.elapsedRealtimeNanos() - startOpen) / 1_000_000.0
             try {
+                val inventory = DictionaryFactory.getAvailableDictsForLocale(locale, context, false)
+                assertEquals("Main dictionary for $tag; types=${dictionaries.map { it.mDictType }}; " +
+                    "asset candidates=${inventory.second}; cache sizes=${inventory.first.map { it.length() }}",
+                    1, dictionaries.count { it.mDictType == "main" })
                 val main = dictionaries.single { it.mDictType == "main" }
                 val supplement = dictionaries.singleOrNull { it.mDictType == "natiqlex" }
                 if (locale.language == "ar") {

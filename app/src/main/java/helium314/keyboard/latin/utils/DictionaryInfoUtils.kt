@@ -9,7 +9,6 @@ import android.content.Context
 import android.text.TextUtils
 import com.android.inputmethod.latin.utils.BinaryDictionaryUtils
 import helium314.keyboard.latin.dictionary.Dictionary
-import helium314.keyboard.latin.common.FileUtils
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.common.loopOverCodePoints
 import helium314.keyboard.latin.define.DecoderSpecificConstants
@@ -96,7 +95,7 @@ object DictionaryInfoUtils {
         val relativeDirectoryName = replaceFileNameDangerousCharacters(locale.toLanguageTag())
         val absoluteDirectoryName = getWordListCacheDirectory(context) + File.separator + relativeDirectoryName
         val directory = File(absoluteDirectoryName)
-        if (!directory.exists() && !directory.mkdirs()) {
+        if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) {
             Log.e(TAG, "Could not create the directory for locale $locale")
             return null
         }
@@ -113,7 +112,7 @@ object DictionaryInfoUtils {
         getCachedDictsForLocale(locale, context).firstOrNull { it.name.substringBefore("_") == type }
 
     fun getCachedDictsForLocale(locale: Locale, context: Context) =
-        getCacheDirectoryForLocale(locale, context)?.let { File(it).listFiles() }.orEmpty()
+        getCacheDirectoryForLocale(locale, context)?.let { File(it).listFiles { f -> !f.name.endsWith(".extracting") } }.orEmpty()
 
     fun getDictionaryFileHeaderOrNull(file: File): DictionaryHeader? {
         return try {
@@ -142,10 +141,17 @@ object DictionaryInfoUtils {
         val cacheDir = getCacheDirectoryForLocale(locale, context) ?: return null
         val targetFile = File(cacheDir, "${dictionaryFileName.substringBefore("_")}.dict")
         try {
-            FileUtils.copyStreamToNewFile(
-                context.assets.open(ASSETS_DICTIONARY_FOLDER + File.separator + dictionaryFileName),
-                targetFile
-            )
+            // IME, spell checking and Settings can initialize the same locale concurrently.
+            // Never expose a partially copied file or truncate one already mapped by JNI.
+            val temp = File.createTempFile("asset-", ".extracting", File(cacheDir))
+            try {
+                context.assets.open("$ASSETS_DICTIONARY_FOLDER/$dictionaryFileName").use { input ->
+                    temp.outputStream().use { output -> input.copyTo(output) }
+                }
+                if (!temp.renameTo(targetFile)) throw IOException("Cannot publish dictionary")
+            } finally {
+                temp.delete()
+            }
         } catch (e: IOException) {
             Log.e(TAG, "Could not extract assets dictionary $dictionaryFileName", e)
             return null

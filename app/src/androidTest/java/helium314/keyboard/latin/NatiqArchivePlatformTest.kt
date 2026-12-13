@@ -24,6 +24,32 @@ class NatiqArchivePlatformTest {
         items.forEach { assertEquals(it.hash, it.style(true).checked().art) }
     }
 
+    @Test fun savedThemeKeepsPixelsAcrossExportAndRejectsCorruption() {
+        val pixel = android.graphics.Bitmap.createBitmap(80,40,android.graphics.Bitmap.Config.ARGB_8888)
+        pixel.eraseColor(android.graphics.Color.MAGENTA)
+        val out = java.io.ByteArrayOutputStream()
+        assertTrue(pixel.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out))
+        val hash = saveArt(ctx,out.toByteArray())
+        val style = StudioStyle("Fixture",art=hash)
+        val file = java.io.File(artDir(ctx),hash)
+        try {
+            val payload = java.io.ByteArrayOutputStream().apply { exportTheme(ctx,style,this) }.toByteArray()
+            assertTrue(file.delete())
+            val damaged = payload.clone()
+            damaged[damaged.lastIndex] = 0
+            damaged[damaged.lastIndex-1] = (damaged[damaged.lastIndex-1].toInt() xor 1).toByte()
+            assertTrue(runCatching { importTheme(ctx,damaged.inputStream()) }.isFailure)
+            assertFalse(file.exists())
+            val restored = importTheme(ctx,payload.inputStream())
+            assertEquals(style,restored)
+            val background = StudioDrawable(ctx,restored,readArt(ctx,hash))
+            background.setBounds(0,0,80,40)
+            val rendered = android.graphics.Bitmap.createBitmap(80,40,android.graphics.Bitmap.Config.ARGB_8888)
+            background.draw(android.graphics.Canvas(rendered))
+            assertEquals(android.graphics.Color.MAGENTA,rendered.getPixel(40,20))
+        } finally { file.delete() }
+    }
+
     @Test fun authenticatedArchiveRestoresPersonalPaletteAndFavoriteWithoutClipboardAccess() {
         val key = STUDIO+"user_fixture"
         val fav = "natiq_favorite_color_themes"
