@@ -42,7 +42,7 @@ class App : Application() {
         checkVersionUpgrade(this)
         if (BuildConfig.DEBUG) // do this on every debug apk start because we may work on adding a new toolbar key
             upgradeToolbarPrefs(prefs())
-        if (BuildConfig.BUILD_TYPE == "preview") {
+        if (BuildConfig.NATIQ) {
             scope.launch(Dispatchers.IO) { transferOldPinnedClips(this@App) }
         } else transferOldPinnedClips(this)
         app = this

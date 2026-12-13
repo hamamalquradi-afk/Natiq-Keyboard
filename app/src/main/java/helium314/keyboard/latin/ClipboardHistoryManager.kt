@@ -71,7 +71,7 @@ class ClipboardHistoryManager(
         clipboardManager = latinIME.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboardManager.addPrimaryClipChangedListener(this)
         ClipboardDao.getInstance(latinIME)
-        if (BuildConfig.BUILD_TYPE == "preview") accessScope.launch {
+        if (BuildConfig.NATIQ) accessScope.launch {
             ClipboardDao.availability.collect { ready ->
                 if (ready != null) {
                     ready.listener = historyListener
@@ -80,7 +80,7 @@ class ClipboardHistoryManager(
                 }
             }
         }
-        if (BuildConfig.BUILD_TYPE == "preview") accessScope.launch {
+        if (BuildConfig.NATIQ) accessScope.launch {
             NatiqClipboardLock.changes.collect {
                 if (locked()) {
                     removeClipboardSuggestion()
@@ -92,7 +92,7 @@ class ClipboardHistoryManager(
             }
         }
         // In Preview, capture new copy events, not a stale clip after restart or a history clear.
-        if (BuildConfig.BUILD_TYPE != "preview" && latinIME.mSettings.current.mClipboardHistoryEnabled)
+        if (!BuildConfig.NATIQ && latinIME.mSettings.current.mClipboardHistoryEnabled)
             fetchPrimaryClip()
     }
 
@@ -125,14 +125,14 @@ class ClipboardHistoryManager(
     //  care about other clip items than first?
     private fun fetchPrimaryClip() {
         if (tempPrimaryClip || locked()) return // avoid updating protected history
-        if (BuildConfig.BUILD_TYPE == "preview"
+        if (BuildConfig.NATIQ
             && !canCaptureNatiqClipboard(latinIME.currentInputEditorInfo, latinIME.mSettings.current.mIncognitoModeEnabled,
                 latinIME.mSettings.current.mInputAttributes.mIsPasswordField)) return
         val clipData = clipboardManager.primaryClip ?: return
         if (clipData.itemCount == 0) return
         val clipItem = clipData.getItemAt(0) ?: return
         val description = clipData.description ?: return
-        if (BuildConfig.BUILD_TYPE == "preview" &&
+        if (BuildConfig.NATIQ &&
             ClipboardManagerCompat.getClipSensitivity(description) == true) return
         val timeStamp = ClipboardManagerCompat.getClipTimestamp(clipData)
 
@@ -144,7 +144,7 @@ class ClipboardHistoryManager(
             } catch (_: Exception) {
                 Log.w(TAG, "Clipboard capture unavailable")
             }
-        } else if (BuildConfig.BUILD_TYPE == "preview") {
+        } else if (BuildConfig.NATIQ) {
             val uri = clipItem.uri ?: return
             if (Build.VERSION.SDK_INT >= 26) captureProtectedImage(uri, timeStamp, description)
         } else if (maySaveFromUri(clipItem.uri, latinIME)) {
@@ -242,12 +242,12 @@ class ClipboardHistoryManager(
     fun clearHistory() {
         if (locked()) return
         val cleared = clipboardDao?.clearNonPinned() == true
-        if (BuildConfig.BUILD_TYPE == "preview" && !cleared) {
+        if (BuildConfig.NATIQ && !cleared) {
             Toast.makeText(latinIME, R.string.natiq_clipboard_unavailable, Toast.LENGTH_SHORT).show()
             return
         }
         // Preview's action clears the app's unpinned history, not Android's independent clipboard.
-        if (BuildConfig.BUILD_TYPE != "preview") ClipboardManagerCompat.clearPrimaryClip(clipboardManager)
+        if (!BuildConfig.NATIQ) ClipboardManagerCompat.clearPrimaryClip(clipboardManager)
         removeClipboardSuggestion()
     }
 
@@ -296,7 +296,7 @@ class ClipboardHistoryManager(
         if (locked()) null else clipboardDao?.findCurrentEntry(entry)
 
     internal fun insertPreviewSavedText(entry: ClipboardHistoryEntry): Boolean {
-        if (BuildConfig.BUILD_TYPE != "preview") return false
+        if (!BuildConfig.NATIQ) return false
         if (latinIME.currentInputConnection == null || entry.filename != null ||
             getHistoryEntryContent(entry) == null) return true
         val text = entry.text ?: return true
@@ -306,7 +306,7 @@ class ClipboardHistoryManager(
     }
 
     internal fun recordTextHistorySelection(entry: ClipboardHistoryEntry) {
-        if (BuildConfig.BUILD_TYPE != "preview" || locked() ||
+        if (!BuildConfig.NATIQ || locked() ||
             !canCaptureNatiqClipboard(latinIME.currentInputEditorInfo, latinIME.mSettings.current.mIncognitoModeEnabled,
                 latinIME.mSettings.current.mInputAttributes.mIsPasswordField)) return
         val dao = clipboardDao ?: return
@@ -338,7 +338,7 @@ class ClipboardHistoryManager(
 
         // get the content, or return null
         if (locked() || !latinIME.mSettings.current.mSuggestClipboardContent) return null
-        if (BuildConfig.BUILD_TYPE == "preview" &&
+        if (BuildConfig.NATIQ &&
             !canCaptureNatiqClipboard(editorInfo, latinIME.mSettings.current.mIncognitoModeEnabled,
                 latinIME.mSettings.current.mInputAttributes.mIsPasswordField)) return null
         if (dontShowCurrentSuggestion) return null
@@ -346,7 +346,7 @@ class ClipboardHistoryManager(
         val clipData = clipboardManager.primaryClip ?: return null
         if (clipData.itemCount == 0) return null
         val clipItem = clipData.getItemAt(0) ?: return null
-        if (BuildConfig.BUILD_TYPE == "preview" &&
+        if (BuildConfig.NATIQ &&
             ClipboardManagerCompat.getClipSensitivity(clipData.description) == true) return null
         val hasText = clipData.description?.hasMimeType("text/*") == true
         val hasImage = clipData.description?.hasMimeType("image/*") == true && clipItem.uri != null

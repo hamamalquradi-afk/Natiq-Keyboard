@@ -154,7 +154,7 @@ public class LatinIME extends InputMethodService implements
     boolean natiqVoiceEditorAllowed() {
         final EditorInfo info = getCurrentInputEditorInfo();
         final SettingsValues values = mSettings.getCurrent();
-        return "preview".equals(BuildConfig.BUILD_TYPE) && isInputViewShown()
+        return BuildConfig.NATIQ && isInputViewShown()
                 && info != null && values != null && !values.mIncognitoModeEnabled
                 && values.mInputAttributes.mShouldShowVoiceInputKey
                 && values.mInputAttributes.mShouldShowSuggestions
@@ -197,7 +197,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void openNatiqVoiceSettings() {
-        if (!"preview".equals(BuildConfig.BUILD_TYPE)) return;
+        if (!BuildConfig.NATIQ) return;
         startActivity(new Intent(this, helium314.keyboard.settings.SettingsActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra(NatiqVoice.SETTINGS_EXTRA, true));
@@ -1517,7 +1517,7 @@ public class LatinIME extends InputMethodService implements
             NatiqClipboardLock.requestUnlock(this);
             return;
         }
-        if ("preview".equals(BuildConfig.BUILD_TYPE) && event.getKeyCode() == KeyCode.NATIQ_LAYOUTS) {
+        if (BuildConfig.NATIQ && event.getKeyCode() == KeyCode.NATIQ_LAYOUTS) {
             stopNatiqVoice(true);
             if (!isShowingOptionDialog()) {
                 mKeyboardSwitcher.showNatiqLayoutSelector(getCurrentAutoCapsState(), getCurrentRecapitalizeState(),
@@ -1525,7 +1525,7 @@ public class LatinIME extends InputMethodService implements
             }
             return;
         }
-        if ("preview".equals(BuildConfig.BUILD_TYPE) && !event.isFunctionalKeyEvent()
+        if (BuildConfig.NATIQ && !event.isFunctionalKeyEvent()
                 && event.getMetaState() == 0 && event.getCodePoint() >= 32
                 && Character.isValidCodePoint(event.getCodePoint())
                 && !Character.isISOControl(event.getCodePoint())
@@ -1538,7 +1538,7 @@ public class LatinIME extends InputMethodService implements
             return;
         }
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
-            if ("preview".equals(BuildConfig.BUILD_TYPE)) {
+            if (BuildConfig.NATIQ) {
                 if (mNatiqVoice == null) mNatiqVoice = new NatiqVoice(this);
                 mNatiqVoice.start(mRichImm.getCurrentSubtypeLocale());
                 return;
@@ -1971,7 +1971,7 @@ public class LatinIME extends InputMethodService implements
         Log.d(EmojiSearchActivityKt.TAG, "before activity launch");
         final Intent intent = new Intent().setClass(this, EmojiSearchActivity.class)
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-        if ("preview".equals(BuildConfig.BUILD_TYPE)) {
+        if (BuildConfig.NATIQ) {
             final EditorInfo editor = getCurrentInputEditorInfo();
             final android.view.inputmethod.InputBinding binding = getCurrentInputBinding();
             if (editor == null || binding == null || editor.packageName == null || isEmojiSearch()) return;
@@ -2016,7 +2016,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void onEmojiSearchDone(Intent intent) {
-        if ("preview".equals(BuildConfig.BUILD_TYPE)) {
+        if (BuildConfig.NATIQ) {
             final PreviewEmojiEditor origin = mPreviewEmojiEditor;
             if (origin == null || intent == null
                     || !EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION.equals(intent.getAction())

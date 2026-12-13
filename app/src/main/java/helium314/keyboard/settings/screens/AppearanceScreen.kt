@@ -60,7 +60,7 @@ fun AppearanceScreen(
     if ((b?.value ?: 0) < 0)
         Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
     val dayNightMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT)
-    val croppingPhoto = BuildConfig.BUILD_TYPE == "preview" &&
+    val croppingPhoto = BuildConfig.NATIQ &&
         prefs.getString(Settings.PREF_NATIQ_BACKGROUND_FIT, Settings.NATIQ_BACKGROUND_FIT_STRETCH) == Settings.NATIQ_BACKGROUND_FIT_CROP
     val items = listOf(
         R.string.settings_screen_theme,
@@ -76,10 +76,11 @@ fun AppearanceScreen(
         Settings.PREF_NAVBAR_COLOR,
         SettingsWithoutKey.BACKGROUND_IMAGE,
         SettingsWithoutKey.BACKGROUND_IMAGE_LANDSCAPE,
-        if (BuildConfig.BUILD_TYPE == "preview") NATIQ_RESTORE_THEME else null,
-        if (BuildConfig.BUILD_TYPE == "preview") Settings.PREF_NATIQ_BACKGROUND_OPACITY else null,
-        if (BuildConfig.BUILD_TYPE == "preview") Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS else null,
-        if (BuildConfig.BUILD_TYPE == "preview") Settings.PREF_NATIQ_BACKGROUND_FIT else null,
+        if (BuildConfig.NATIQ) "natiq_gallery" else null,
+        if (BuildConfig.NATIQ) NATIQ_RESTORE_THEME else null,
+        if (BuildConfig.NATIQ) Settings.PREF_NATIQ_BACKGROUND_OPACITY else null,
+        if (BuildConfig.NATIQ) Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS else null,
+        if (BuildConfig.NATIQ) Settings.PREF_NATIQ_BACKGROUND_FIT else null,
         if (croppingPhoto) Settings.PREF_NATIQ_BACKGROUND_CROP_X else null,
         if (croppingPhoto) Settings.PREF_NATIQ_BACKGROUND_CROP_Y else null,
         R.string.settings_category_miscellaneous,
@@ -128,13 +129,14 @@ private fun BackgroundCropPosition(setting: Setting, @androidx.annotation.String
 }
 
 fun createAppearanceSettings(context: Context) = listOfNotNull(
-    if (BuildConfig.BUILD_TYPE == "preview") Setting(
+    if (BuildConfig.NATIQ) Setting(context, "natiq_gallery", R.string.natiq_gallery) { GalleryPreference(it.title) } else null,
+    if (BuildConfig.NATIQ) Setting(
         context, Settings.PREF_NATIQ_BACKGROUND_CROP_X, R.string.natiq_theme_photo_crop_horizontal
     ) { BackgroundCropPosition(it, R.string.natiq_theme_photo_crop_from_left) } else null,
-    if (BuildConfig.BUILD_TYPE == "preview") Setting(
+    if (BuildConfig.NATIQ) Setting(
         context, Settings.PREF_NATIQ_BACKGROUND_CROP_Y, R.string.natiq_theme_photo_crop_vertical
     ) { BackgroundCropPosition(it, R.string.natiq_theme_photo_crop_from_top) } else null,
-    if (BuildConfig.BUILD_TYPE == "preview") Setting(
+    if (BuildConfig.NATIQ) Setting(
         context, Settings.PREF_NATIQ_BACKGROUND_FIT, R.string.natiq_theme_photo_fit
     ) { setting ->
         ListPreference(
@@ -147,7 +149,7 @@ fun createAppearanceSettings(context: Context) = listOfNotNull(
             Settings.NATIQ_BACKGROUND_FIT_STRETCH,
         ) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
     } else null,
-    if (BuildConfig.BUILD_TYPE == "preview") Setting(
+    if (BuildConfig.NATIQ) Setting(
         context, Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS, R.string.natiq_theme_background_brightness
     ) { setting ->
         SliderPreference(
@@ -160,7 +162,7 @@ fun createAppearanceSettings(context: Context) = listOfNotNull(
             onConfirmed = { KeyboardSwitcher.getInstance().setThemeNeedsReload() },
         )
     } else null,
-    if (BuildConfig.BUILD_TYPE == "preview") Setting(
+    if (BuildConfig.NATIQ) Setting(
         context, Settings.PREF_NATIQ_BACKGROUND_OPACITY, R.string.natiq_theme_background_opacity
     ) { setting ->
         SliderPreference(
@@ -173,7 +175,7 @@ fun createAppearanceSettings(context: Context) = listOfNotNull(
             onConfirmed = { KeyboardSwitcher.getInstance().setThemeNeedsReload() },
         )
     } else null,
-    if (BuildConfig.BUILD_TYPE == "preview") Setting(context, NATIQ_RESTORE_THEME, R.string.natiq_theme_restore_defaults) { setting ->
+    if (BuildConfig.NATIQ) Setting(context, NATIQ_RESTORE_THEME, R.string.natiq_theme_restore_defaults) { setting ->
         val prefs = LocalContext.current.prefs()
         var confirming by rememberSaveable { mutableStateOf(false) }
         Preference(name = setting.title, onClick = { confirming = true })

@@ -111,7 +111,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             THEME_OCEAN,
             if (!isNight) THEME_SAND else null,
             THEME_VIOLETTE
-        ) + if (BuildConfig.BUILD_TYPE == "preview") natiqCreativePalettes.keys.toList() else emptyList()
+        ) + if (BuildConfig.NATIQ) natiqCreativePalettes.keys.toList() else emptyList()
         val STYLES = arrayOf(STYLE_MATERIAL, STYLE_HOLO, STYLE_ROUNDED)
 
         // These should be aligned with Keyboard.themeId and Keyboard.Case.keyboardTheme
@@ -185,8 +185,9 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             isNight: Boolean, includeBackgroundImage: Boolean = true,
         ): Colors {
             val hasBorders = prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
+            if (BuildConfig.NATIQ) studioStyle(context, themeName)?.let { return it.colors(context, themeStyle) }
             val backgroundImage = if (includeBackgroundImage) Settings.readUserBackgroundImage(context, isNight) else null
-            if (BuildConfig.BUILD_TYPE == "preview") natiqCreativePalettes[themeName]?.let {
+            if (BuildConfig.NATIQ) natiqCreativePalettes[themeName]?.let {
                 return it.colors(themeStyle, hasBorders, backgroundImage)
             }
             return when (themeName) {

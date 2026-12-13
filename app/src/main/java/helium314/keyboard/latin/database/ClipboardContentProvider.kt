@@ -93,7 +93,7 @@ class ClipboardContentProvider : FileProvider() {
         val ctx = context ?: throw FileNotFoundException()
         if (NatiqClipboardLock.isLocked(ctx)) throw FileNotFoundException("Clipboard is locked")
         if (!isMedia(uri)) return super.openFile(uri, mode)
-        if (mode != "r" || BuildConfig.BUILD_TYPE != "preview" || Build.VERSION.SDK_INT < 26)
+        if (mode != "r" || !BuildConfig.NATIQ || Build.VERSION.SDK_INT < 26)
             throw FileNotFoundException("Clipboard media unavailable")
         val id = protectedClipboardUriId(ctx, uri) ?: throw FileNotFoundException("Clipboard media unavailable")
         val pid = Binder.getCallingPid()

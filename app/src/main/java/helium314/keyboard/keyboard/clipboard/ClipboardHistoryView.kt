@@ -182,7 +182,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
             setTextColor(params.mTextColor)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, params.mLabelSize.toFloat() * 2)
         }
-        if (BuildConfig.BUILD_TYPE == "preview") clipboardAdapter.refreshPreviewHistory()
+        if (BuildConfig.NATIQ) clipboardAdapter.refreshPreviewHistory()
         clipboardRecyclerView.apply {
             adapter = clipboardAdapter
             val keyboardWidth = ResourceUtils.getKeyboardWidth(context, settings.current)
@@ -259,24 +259,24 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     override fun onClipInserted(position: Int) {
-        if (BuildConfig.BUILD_TYPE == "preview") return refreshPreviewHistory()
+        if (BuildConfig.NATIQ) return refreshPreviewHistory()
         clipboardAdapter.notifyItemInserted(position)
         clipboardRecyclerView.smoothScrollToPosition(position)
     }
 
     override fun onClipsRemoved(position: Int, count: Int) {
-        if (BuildConfig.BUILD_TYPE == "preview") return refreshPreviewHistory()
+        if (BuildConfig.NATIQ) return refreshPreviewHistory()
         clipboardAdapter.notifyItemRangeRemoved(position, count)
     }
 
     @SuppressLint("NotifyDataSetChanged") // reselection can remove non-contiguous rows
     override fun onClipsReset() {
-        if (BuildConfig.BUILD_TYPE == "preview") return refreshPreviewHistory()
+        if (BuildConfig.NATIQ) return refreshPreviewHistory()
         clipboardAdapter.notifyDataSetChanged()
     }
 
     override fun onClipMoved(oldPosition: Int, newPosition: Int) {
-        if (BuildConfig.BUILD_TYPE == "preview") return refreshPreviewHistory()
+        if (BuildConfig.NATIQ) return refreshPreviewHistory()
         clipboardAdapter.notifyItemMoved(oldPosition, newPosition)
         clipboardAdapter.notifyItemChanged(newPosition)
         if (newPosition < oldPosition) clipboardRecyclerView.smoothScrollToPosition(newPosition)

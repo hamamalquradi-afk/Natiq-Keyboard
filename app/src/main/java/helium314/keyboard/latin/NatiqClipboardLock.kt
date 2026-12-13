@@ -35,7 +35,7 @@ object NatiqClipboardLock {
     private var listening = false
 
     @JvmStatic fun enabled(context: Context): Boolean =
-        BuildConfig.BUILD_TYPE == "preview" && context.prefs().getBoolean(PREF, false)
+        BuildConfig.NATIQ && context.prefs().getBoolean(PREF, false)
 
     @JvmStatic fun isLocked(context: Context): Boolean {
         if (!enabled(context)) return false
@@ -119,7 +119,7 @@ class NatiqClipboardUnlockActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         val action = NatiqClipboardLock.action(intent)
-        if (BuildConfig.BUILD_TYPE != "preview" || action !in 1..3 ||
+        if (!BuildConfig.NATIQ || action !in 1..3 ||
             (action == NatiqClipboardLock.ACTION_UNLOCK && !NatiqClipboardLock.enabled(this))) {
             finish()
             return

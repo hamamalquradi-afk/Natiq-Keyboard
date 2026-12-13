@@ -396,6 +396,7 @@ class DefaultColors (
     private val spaceBarText: Int = keyHintText,
     private val gesture: Int = accent,
     private var keyboardBackground: Drawable? = null,
+    val studio: helium314.keyboard.keyboard.StudioStyle? = null,
 ) : Colors {
     private val hasCustomBackground = keyboardBackground != null
     private val navBar: Int
@@ -423,11 +424,11 @@ class DefaultColors (
     private val adjustedBackgroundStateList: ColorStateList
     private val stripBackgroundList: ColorStateList
     private val toolbarKeyStateList = activatedStateList(
-        suggestionText,
+        studio?.tools ?: suggestionText,
         if (isBrightColor(suggestionText)) darken(darken(suggestionText))
         else brighten(brighten(suggestionText))
     )
-    private var backgroundSetupDone = false
+    private var backgroundSetupDone = studio != null
 
     init {
         if (isDarkColor(background)) {
@@ -509,7 +510,8 @@ class DefaultColors (
         ACTION_KEY_POPUP_KEYS_BACKGROUND -> if (themeStyle == STYLE_HOLO) adjustedBackground else accent
         STRIP_BACKGROUND -> if (!hasKeyBorders && themeStyle == STYLE_MATERIAL) adjustedBackground else background
         NAVIGATION_BAR -> navBar
-        SUGGESTION_AUTO_CORRECT, EMOJI_CATEGORY, TOOL_BAR_KEY, TOOL_BAR_EXPAND_KEY, ONE_HANDED_MODE_BUTTON -> suggestionText
+        TOOL_BAR_KEY, TOOL_BAR_EXPAND_KEY -> studio?.tools ?: suggestionText
+        SUGGESTION_AUTO_CORRECT, EMOJI_CATEGORY, ONE_HANDED_MODE_BUTTON -> suggestionText
         MORE_SUGGESTIONS_HINT, SUGGESTED_WORD, SUGGESTION_TYPED_WORD, SUGGESTION_VALID_WORD -> adjustedSuggestionText
         ACTION_KEY_ICON -> Color.WHITE
     }
@@ -574,7 +576,8 @@ class DefaultColors (
         EMOJI_CATEGORY_SELECTED, CLIPBOARD_PIN -> accentColorFilter
         SHIFT_KEY_ICON -> if (accentShiftedIcon) accentColorFilter else keyTextFilter
         KEY_TEXT, KEY_ICON -> keyTextFilter
-        REMOVE_SUGGESTION_ICON, EMOJI_CATEGORY, ONE_HANDED_MODE_BUTTON, TOOL_BAR_KEY, TOOL_BAR_EXPAND_KEY -> suggestionTextFilter
+        REMOVE_SUGGESTION_ICON, EMOJI_CATEGORY, ONE_HANDED_MODE_BUTTON -> suggestionTextFilter
+        TOOL_BAR_KEY, TOOL_BAR_EXPAND_KEY -> studio?.let { colorFilter(it.tools) } ?: suggestionTextFilter
         KEY_PREVIEW_BACKGROUND -> adjustedBackgroundFilter
         ACTION_KEY_ICON -> actionKeyIconColorFilter
         else -> colorFilter(get(color)) // create color filter (not great for performance, so the frequently used filters should be stored)
@@ -633,7 +636,7 @@ internal fun renderCustomBackgroundPhoto(
     context: Context, photo: Drawable, width: Int, height: Int, @ColorInt palette: Int
 ): Drawable {
     if (width <= 0 || height <= 0) return photo
-    if (BuildConfig.BUILD_TYPE != "preview") return photo.toBitmap(width, height).toDrawable(context.resources)
+    if (!BuildConfig.NATIQ) return photo.toBitmap(width, height).toDrawable(context.resources)
     val prefs = context.prefs()
     val opacity = prefs.getInt(Settings.PREF_NATIQ_BACKGROUND_OPACITY, Settings.NATIQ_BACKGROUND_OPACITY_DEFAULT)
         .coerceIn(0, 100)

@@ -167,7 +167,7 @@ class EmojiSearchActivity : ComponentActivity() {
     @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        favoritesEnabled = BuildConfig.BUILD_TYPE == "preview" &&
+        favoritesEnabled = BuildConfig.NATIQ &&
             !Settings.getValues().mIncognitoModeEnabled && !Settings.getValues().mInputAttributes.mIsPasswordField
         if (favoritesEnabled) {
             favorites = NatiqEmojiFavorites.load(prefs())
@@ -431,7 +431,7 @@ class EmojiSearchActivity : ComponentActivity() {
 
     private fun search(text: String) {
         initDictionaryFacilitator(this)
-        if (dictionaryFacilitator == null && BuildConfig.BUILD_TYPE != "preview") {
+        if (dictionaryFacilitator == null && !BuildConfig.NATIQ) {
             cancel("dictionary_unavailable")
             return
         }
@@ -450,7 +450,7 @@ class EmojiSearchActivity : ComponentActivity() {
         firstKey = null
         pressedKey = null
         val results = dictionaryFacilitator?.getSuggestions(text.splitOnWhitespace())?.filter { it.isEmoji }.orEmpty()
-        fallbackEmoji = if (BuildConfig.BUILD_TYPE == "preview" && results.isEmpty()) {
+        fallbackEmoji = if (BuildConfig.NATIQ && results.isEmpty()) {
             NatiqEmojiFallback.search(text)
         } else emptyList()
         results.forEach {

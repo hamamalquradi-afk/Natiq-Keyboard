@@ -101,7 +101,7 @@ public final class InputAttributes {
         final boolean noMicrophone = mIsPasswordField
                 || InputTypeUtils.isEmailVariation(variation)
                 || hasNoMicrophoneKeyOption()
-                || (!"preview".equals(BuildConfig.BUILD_TYPE)
+                || (!BuildConfig.NATIQ
                     && (!RichInputMethodManager.isInitialized()
                         || !RichInputMethodManager.getInstance().isShortcutImeReady()));
         mShouldShowVoiceInputKey = !noMicrophone;

@@ -10,7 +10,14 @@ android {
     compileSdk = 37
     testBuildType = "preview"
 
+    // The release shares NATIQ resources and privacy rules, never Preview signing.
+    sourceSets.getByName("release") {
+        manifest.srcFile("src/preview/AndroidManifest.xml")
+        res.srcDir("src/preview/res")
+        assets.srcDir("src/preview/assets")
+    }
     defaultConfig {
+        buildConfigField("boolean", "NATIQ", "false")
         applicationId = "helium314.keyboard"
         minSdk = 21
         targetSdk = 37
@@ -26,6 +33,8 @@ android {
 
     buildTypes {
         release {
+            buildConfigField("boolean", "NATIQ", "true")
+            externalNativeBuild { ndkBuild { arguments("NATIQ_PREVIEW=1") } }
             isMinifyEnabled = true
             isShrinkResources = false
             isDebuggable = false
@@ -46,6 +55,7 @@ android {
         }
         create("preview") {
             initWith(getByName("debug"))
+            buildConfigField("boolean", "NATIQ", "true")
             applicationIdSuffix = null
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("debug")
@@ -75,14 +85,18 @@ android {
                 variant.proguardFiles.add(project.layout.buildDirectory.file(project.buildFile.parent + "/dontoptimize.pro"))
                 variant.proguardFiles.add(project.layout.buildDirectory.file(project.buildFile.parent + "/proguard-rules.pro"))
             }
-            if (variant.buildType == "preview") variant.applicationId.set("com.natiq.keyboard")
+            if (variant.buildType in setOf("preview", "release")) variant.applicationId.set("com.natiq.keyboard")
             variant.outputs.forEach { output ->
+                if (variant.buildType == "release") {
+                    output.versionCode.set(4204)
+                    output.versionName.set("1.0.0")
+                }
                 if (variant.buildType == "preview") {
                     output.versionCode.set(4203)
                     output.versionName.set("0.1.1-preview")
                 }
                 if (output is com.android.build.api.variant.impl.VariantOutputImpl) {
-                    output.outputFileName = if (variant.buildType == "preview") "NATIQ-Preview-V0.1.1.apk" else "HeliBoard_${defaultConfig.versionName}-${variant.buildType}.apk"
+                    output.outputFileName = if (variant.buildType == "release") "NATIQ-V1.0.0-unsigned.apk" else if (variant.buildType == "preview") "NATIQ-Preview-V0.1.1.apk" else "HeliBoard_${defaultConfig.versionName}-${variant.buildType}.apk"
                 }
             }
         }

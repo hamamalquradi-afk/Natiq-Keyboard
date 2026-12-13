@@ -92,7 +92,7 @@ fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
             var staged: File? = null
             var keptForPreview = false
             try {
-                if (BuildConfig.BUILD_TYPE == "preview") {
+                if (BuildConfig.NATIQ) {
                     withContext(Dispatchers.IO) {
                         staged = stageBackgroundImage(destination) { ctx.contentResolver.openInputStream(uri) }
                     }
@@ -159,7 +159,7 @@ fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
         ConfirmationDialog(
             onDismissRequest = { showSelectionDialog = false },
             title = { Text(setting.title) },
-            content = if (BuildConfig.BUILD_TYPE == "preview") {
+            content = if (BuildConfig.NATIQ) {
                 { BackgroundPhotoPreview(currentFile, isNight, isLandscape) }
             } else null,
             confirmButtonText = stringResource(R.string.button_load_custom),

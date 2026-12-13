@@ -129,7 +129,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val toolbarArrowIcon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
     private val defaultToolbarBackground: Drawable = toolbarExpandKey.background
     private val enabledToolKeyBackground = GradientDrawable()
-    private val natiqPreview = BuildConfig.BUILD_TYPE == "preview"
+    private val natiqPreview = BuildConfig.NATIQ
     private var natiqScroll: HorizontalScrollView? = null
     private var natiqMic: ImageButton? = null
     private var natiqStatus: LinearLayout? = null

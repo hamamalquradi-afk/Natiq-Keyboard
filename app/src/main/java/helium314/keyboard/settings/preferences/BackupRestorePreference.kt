@@ -56,6 +56,7 @@ import helium314.keyboard.latin.utils.IntentUtils
 
 @Composable
 fun BackupRestorePreference(setting: Setting) {
+    if (BuildConfig.NATIQ) { ArchivePreference(setting.title); return }
     var showDialog by rememberSaveable { mutableStateOf(false) }
     val ctx = LocalContext.current
     var error: String? by rememberSaveable { mutableStateOf(null) }
@@ -103,7 +104,7 @@ fun BackupRestorePreference(setting: Setting) {
 }
 
 private fun rawPreviewClipboardBackupBlocked(context: Context): Boolean =
-    BuildConfig.BUILD_TYPE == "preview" &&
+    BuildConfig.NATIQ &&
         (context.getDatabasePath(Database.NAME).exists() ||
             File(context.filesDir, "clipboard").exists())
 

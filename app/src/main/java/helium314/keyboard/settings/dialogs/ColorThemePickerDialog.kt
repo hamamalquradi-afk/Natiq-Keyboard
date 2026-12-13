@@ -130,7 +130,7 @@ fun ColorThemePickerDialog(
     if (selectedColor !in defaultColors)
         userColors.add(selectedColor) // there are cases where we have no settings for a user theme
 
-    val searchEnabled = BuildConfig.BUILD_TYPE == "preview"
+    val searchEnabled = BuildConfig.NATIQ
     var query by remember { mutableStateOf("") }
     var previewTheme by remember { mutableStateOf<String?>(null) }
     var previewMode by remember { mutableStateOf(false) }

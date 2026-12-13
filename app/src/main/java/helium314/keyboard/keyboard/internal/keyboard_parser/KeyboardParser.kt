@@ -123,7 +123,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
 
         val allFunctionalKeys = LayoutParser.parseLayout(LayoutType.FUNCTIONAL, params, context)
         adjustBottomFunctionalRowAndBaseKeys(allFunctionalKeys, baseKeys)
-        if (BuildConfig.BUILD_TYPE == "preview" && element.isAlphaOrSymbol) {
+        if (BuildConfig.NATIQ && element.isAlphaOrSymbol) {
             val row = allFunctionalKeys.lastOrNull()
             val where = row?.indexOfLast { it.label == KeyLabel.SPACE || it.code == Constants.CODE_SPACE } ?: -1
             if (where >= 0) row?.add(where + 1, TextKeyData(
@@ -325,7 +325,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         if (localizedNumbers?.size != 10) return row
         // A layout can be built before its subtype becomes active. Use the layout's own
         // per-language override, not the global settings snapshot for another keyboard.
-        val useLocalizedNumbers = if (BuildConfig.BUILD_TYPE == "preview")
+        val useLocalizedNumbers = if (BuildConfig.NATIQ)
             getHasLocalizedNumberRow(params.mId.subtype.rawSubtype, context.prefs())
         else Settings.getValues().mLocalizedNumberRow
         if (useLocalizedNumbers) {

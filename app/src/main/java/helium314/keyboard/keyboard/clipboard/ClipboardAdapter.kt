@@ -103,11 +103,11 @@ class ClipboardAdapter(
         super.onDetachedFromRecyclerView(recyclerView)
     }
 
-    private fun getItem(position: Int) = if (BuildConfig.BUILD_TYPE == "preview") {
+    private fun getItem(position: Int) = if (BuildConfig.NATIQ) {
         visibleEntries.getOrNull(position)?.let { clipboardHistoryManager?.getHistoryEntryContent(it) }
     } else clipboardHistoryManager?.getHistoryEntry(position)
 
-    override fun getItemCount() = if (BuildConfig.BUILD_TYPE == "preview") visibleEntries.size
+    override fun getItemCount() = if (BuildConfig.NATIQ) visibleEntries.size
         else clipboardHistoryManager?.getHistorySize() ?: 0
 
     inner class ViewHolder(

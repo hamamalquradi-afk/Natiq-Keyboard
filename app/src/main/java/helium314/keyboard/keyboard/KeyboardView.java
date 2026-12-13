@@ -65,6 +65,7 @@ public class KeyboardView extends View {
     private final Rect mKeyBackgroundPadding = new Rect();
     private static final float KET_TEXT_SHADOW_RADIUS_DISABLED = -1.0f;
     private final Colors mColors;
+    private final StudioStyle mStudio;
     private float mKeyScaleForText;
     protected float mFontSizeMultiplier;
     protected float mHintFontSizeMultiplier;
@@ -106,6 +107,8 @@ public class KeyboardView extends View {
     public KeyboardView(final Context context, final AttributeSet attrs, final int defStyle) {
         super(context, attrs, defStyle);
         mColors = Settings.getValues().mColors;
+        mStudio = mColors instanceof helium314.keyboard.latin.common.DefaultColors colors
+                ? colors.getStudio() : null;
 
         final TypedArray keyboardViewAttr = context.obtainStyledAttributes(attrs,
                 R.styleable.KeyboardView, defStyle, R.style.KeyboardView);
@@ -134,7 +137,7 @@ public class KeyboardView extends View {
                 R.styleable.KeyboardView_keyPopupHintLetterPadding, 0.0f);
         mKeyShiftedLetterHintPadding = keyboardViewAttr.getDimension(
                 R.styleable.KeyboardView_keyShiftedLetterHintPadding, 0.0f);
-        mKeyTextShadowRadius = keyboardViewAttr.getFloat(
+        mKeyTextShadowRadius = mStudio != null ? mStudio.getShadow() : keyboardViewAttr.getFloat(
                 R.styleable.KeyboardView_keyTextShadowRadius, KET_TEXT_SHADOW_RADIUS_DISABLED);
         mVerticalCorrection = keyboardViewAttr.getDimension(
                 R.styleable.KeyboardView_verticalCorrection, 0.0f);
@@ -391,8 +394,14 @@ public class KeyboardView extends View {
         float labelBaseline = centerY;
         final String label = key.getLabel();
         if (label != null) {
-            paint.setTypeface(KeyboardTypeface.resolve(label, key.selectTypeface(params)));
-            paint.setTextSize(key.selectTextSize(params) * mFontSizeMultiplier);
+            final Typeface face = mStudio == null ? key.selectTypeface(params) : switch (mStudio.getFont()) {
+                case 1 -> Typeface.DEFAULT_BOLD;
+                case 2 -> Typeface.SERIF;
+                case 3 -> Typeface.MONOSPACE;
+                default -> key.selectTypeface(params);
+            };
+            paint.setTypeface(KeyboardTypeface.resolve(label, face));
+            paint.setTextSize(key.selectTextSize(params) * mFontSizeMultiplier * (mStudio == null ? 1f : mStudio.getScale()/100f));
             final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
             final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
 

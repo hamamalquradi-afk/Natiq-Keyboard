@@ -62,8 +62,8 @@ fun PreferencesScreen(
         Settings.PREF_SOUND_ON,
         if (prefs.getBoolean(Settings.PREF_SOUND_ON, Defaults.PREF_SOUND_ON))
             Settings.PREF_KEYPRESS_SOUND_VOLUME else null,
-        NatiqVoice.FEEDBACK_HAPTIC.takeIf { BuildConfig.BUILD_TYPE == "preview" },
-        NatiqVoice.FEEDBACK_SOUND.takeIf { BuildConfig.BUILD_TYPE == "preview" },
+        NatiqVoice.FEEDBACK_HAPTIC.takeIf { BuildConfig.NATIQ },
+        NatiqVoice.FEEDBACK_SOUND.takeIf { BuildConfig.NATIQ },
         Settings.PREF_SAVE_SUBTYPE_PER_APP,
         Settings.PREF_SHOW_EMOJI_DESCRIPTIONS,
         R.string.settings_category_additional_keys,
@@ -81,10 +81,10 @@ fun PreferencesScreen(
         Settings.PREF_SHOW_DPAD_KEY,
         Settings.PREF_REMOVE_REDUNDANT_POPUPS,
         R.string.settings_category_clipboard_history,
-        NATIQ_MANAGE_CLIPBOARD.takeIf { BuildConfig.BUILD_TYPE == "preview" },
-        NATIQ_CLIPBOARD_LOCK.takeIf { BuildConfig.BUILD_TYPE == "preview" },
+        NATIQ_MANAGE_CLIPBOARD.takeIf { BuildConfig.NATIQ },
+        NATIQ_CLIPBOARD_LOCK.takeIf { BuildConfig.NATIQ },
         Settings.PREF_ENABLE_CLIPBOARD_HISTORY,
-        if (clipboardHistoryEnabled && BuildConfig.BUILD_TYPE != "preview")
+        if (clipboardHistoryEnabled && !BuildConfig.NATIQ)
             Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME else null,
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST else null,
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_USE_FILES else null,
@@ -180,7 +180,7 @@ fun createPreferencesSettings(context: Context) = listOf(
     {
         val ctx = LocalContext.current
         SwitchPreference(it, Defaults.PREF_ENABLE_CLIPBOARD_HISTORY) {
-            if (BuildConfig.BUILD_TYPE != "preview") ClipboardDao.getInstance(ctx)?.clearNonPinned()
+            if (!BuildConfig.NATIQ) ClipboardDao.getInstance(ctx)?.clearNonPinned()
         }
     },
     Setting(context, Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST, R.string.clipboard_history_pinned_first) {
@@ -232,7 +232,7 @@ fun createPreferencesSettings(context: Context) = listOf(
             onValueChanged = { it?.let { audioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, it) } }
         )
     },
-) + if (BuildConfig.BUILD_TYPE == "preview") listOf(
+) + if (BuildConfig.NATIQ) listOf(
     Setting(context, NATIQ_CLIPBOARD_LOCK, R.string.natiq_clipboard_lock_option,
         R.string.natiq_clipboard_lock_description) {
         NatiqClipboardLockPreference(it)

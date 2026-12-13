@@ -3,8 +3,8 @@ set -euo pipefail
 shopt -s nullglob
 expected_api="${1:-}"
 case "$expected_api" in
-    31|35) ;;
-    *) printf 'Expected Android API 31 or 35, got %s\n' "$expected_api" >&2; exit 2 ;;
+    26|31|35) ;;
+    *) printf 'Expected Android API 26, 31 or 35, got %s\n' "$expected_api" >&2; exit 2 ;;
 esac
 dir=natiq-clipboard-android-evidence
 mkdir -p "$dir"
@@ -97,6 +97,8 @@ printf 'show_ime_with_hard_keyboard=%s\n' "$show_ime" | tee -a "$dir/ime-selecti
 
 # These tests run with NATIQ configured as the active keyboard, as during normal use.
 # Do not overlap cold-start instrumentation with its inactive-IME shutdown path.
+run_platform_suite archive-art helium314.keyboard.latin.NatiqArchivePlatformTest 2
+run_platform_suite offline-dictionaries helium314.keyboard.latin.NatiqDictionariesTest 1
 run_platform_suite instrumentation helium314.keyboard.latin.NatiqClipboardPlatformTest 8
 run_platform_suite writing-instrumentation helium314.keyboard.latin.NatiqWritingPlatformTest 2
 

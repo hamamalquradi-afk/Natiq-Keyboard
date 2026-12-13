@@ -212,7 +212,7 @@ class ClipboardDao internal constructor(
 
     fun addClipUri(timestamp: Long, pinned: Boolean, uri: Uri, description: ClipDescription, context: Context) = synchronized(this) {
         // Protected Preview images must never fall back to the legacy plaintext path.
-        if (BuildConfig.BUILD_TYPE == "preview") return@synchronized
+        if (BuildConfig.NATIQ) return@synchronized
         clearOldClips()
         val extension = if (description.mimeTypeCount == 0) ""
             else ".${MimeTypeMap.getSingleton().getExtensionFromMimeType(description.getMimeType(0))}"
@@ -739,6 +739,23 @@ class ClipboardDao internal constructor(
         ClipboardTextEdit.SAVED
     }
 
+    // Merge only new text. Existing clips and media are never overwritten by a backup.
+    internal fun mergeBackup(rows: List<SavedClip>, locked: () -> Boolean) = synchronized(this) {
+        check(crypto != null && folderCrypto != null && !locked())
+        val seen = cache.mapNotNull { it.text }.toMutableSet()
+        try {
+            db.writableDatabase.transaction {
+                for (clip in rows) {
+                    if (!seen.add(clip.text)) continue
+                    check(!locked())
+                    val folder = clip.folder?.let { checkNotNull(ensureFolder(it)).id }
+                    insertNewEntry(clip.time, clip.pinned, clip.text, null, null, null, folder)
+                }
+                check(!locked())
+            }
+        } finally { reloadAfterRestore() }
+    }
+
     fun count() = cache.size
 
     internal fun reloadAfterRestore() = synchronized(this) {
@@ -758,10 +775,10 @@ class ClipboardDao internal constructor(
         val oldPos = cache.indexOfFirst { it === entry }
         if (oldPos < 0) return@synchronized false
         val newPinned = !entry.isPinned
-        val newTime = if (BuildConfig.BUILD_TYPE != "preview") System.currentTimeMillis() else entry.timeStamp
+        val newTime = if (!BuildConfig.NATIQ) System.currentTimeMillis() else entry.timeStamp
         val cv = ContentValues(2).apply {
             put(COLUMN_PINNED, newPinned)
-            if (BuildConfig.BUILD_TYPE != "preview") put(COLUMN_TIMESTAMP, newTime)
+            if (!BuildConfig.NATIQ) put(COLUMN_TIMESTAMP, newTime)
         }
         if (db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = ?", arrayOf(entry.id.toString())) != 1)
             return@synchronized false
@@ -789,7 +806,7 @@ class ClipboardDao internal constructor(
     }
 
     fun clearOldClips(now: Boolean = false) {
-        if (BuildConfig.BUILD_TYPE == "preview") return // NATIQ history does not expire by age
+        if (BuildConfig.NATIQ) return // NATIQ history does not expire by age
         if (listener != null)
             return // never clear when clipboard is visible
         if (!now && lastClearOldClips > SystemClock.elapsedRealtime() - 5 * 1000)
@@ -916,11 +933,11 @@ class ClipboardDao internal constructor(
         /** Returns the instance or creates a new one. Returns null if instance can't be created (e.g. no access to db due to device being locked) */
         fun getInstance(context: Context): ClipboardDao? {
             instance?.let { return it }
-            if (BuildConfig.BUILD_TYPE == "preview" && Build.VERSION.SDK_INT >= 24 &&
+            if (BuildConfig.NATIQ && Build.VERSION.SDK_INT >= 24 &&
                 context.getSystemService(UserManager::class.java)?.isUserUnlocked != true) return null
             if (SystemClock.elapsedRealtime() < retryNotBefore) return null
             val app = context.applicationContext
-            if (BuildConfig.BUILD_TYPE == "preview" && Looper.myLooper() == Looper.getMainLooper()) {
+            if (BuildConfig.NATIQ && Looper.myLooper() == Looper.getMainLooper()) {
                 if (initializing.compareAndSet(false, true)) {
                     CoroutineScope(Dispatchers.IO).launch {
                         try { loadInstance(app) } finally { initializing.set(false) }
@@ -935,8 +952,8 @@ class ClipboardDao internal constructor(
             instance?.let { return it }
             if (SystemClock.elapsedRealtime() < retryNotBefore) return null
             try {
-                val keyProvider = if (BuildConfig.BUILD_TYPE == "preview") AndroidClipboardKeyProvider else null
-                val fingerprintProvider = if (BuildConfig.BUILD_TYPE == "preview") AndroidClipboardMediaFingerprintKey else null
+                val keyProvider = if (BuildConfig.NATIQ) AndroidClipboardKeyProvider else null
+                val fingerprintProvider = if (BuildConfig.NATIQ) AndroidClipboardMediaFingerprintKey else null
                 val created = ClipboardDao(Database.getInstance(context), keyProvider, context, fingerprintProvider)
                 clipFilesDir = File(context.filesDir, "clipboard")
                 clipFilesDir.mkdirs()

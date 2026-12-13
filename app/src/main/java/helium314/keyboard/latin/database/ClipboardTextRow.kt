@@ -74,3 +74,5 @@ internal fun clipboardCopyTime(timestamp: Long, dateFormat: DateFormat, timeForm
     val date = Date(timestamp)
     return "${dateFormat.format(date)} · ${timeFormat.format(date)}"
 }
+
+@kotlinx.serialization.Serializable internal data class SavedClip(val text:String,val pinned:Boolean,val time:Long,val folder:String?)

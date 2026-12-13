@@ -48,12 +48,12 @@ object Defaults {
     }
 
     private const val DEFAULT_SIZE_SCALE = 1.0f // 100%
-    val PREF_THEME_STYLE = if (BuildConfig.BUILD_TYPE == "preview") KeyboardTheme.STYLE_ROUNDED else KeyboardTheme.STYLE_MATERIAL
+    val PREF_THEME_STYLE = if (BuildConfig.NATIQ) KeyboardTheme.STYLE_ROUNDED else KeyboardTheme.STYLE_MATERIAL
     fun PREF_ICON_STYLE(prefs: SharedPreferences) = prefs.getString(Settings.PREF_THEME_STYLE, PREF_THEME_STYLE)!!
     const val PREF_ACCENT_SHIFTED_ICON = false
-    val PREF_THEME_COLORS = if (BuildConfig.BUILD_TYPE == "preview") KeyboardTheme.THEME_NATIQ else KeyboardTheme.THEME_LIGHT
-    val PREF_THEME_COLORS_NIGHT = if (BuildConfig.BUILD_TYPE == "preview") KeyboardTheme.THEME_NATIQ else KeyboardTheme.THEME_DARK
-    val PREF_THEME_KEY_BORDERS = BuildConfig.BUILD_TYPE == "preview"
+    val PREF_THEME_COLORS = if (BuildConfig.NATIQ) KeyboardTheme.THEME_NATIQ else KeyboardTheme.THEME_LIGHT
+    val PREF_THEME_COLORS_NIGHT = if (BuildConfig.NATIQ) KeyboardTheme.THEME_NATIQ else KeyboardTheme.THEME_DARK
+    val PREF_THEME_KEY_BORDERS = BuildConfig.NATIQ
     @JvmField
     val PREF_THEME_DAY_NIGHT = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     const val PREF_CUSTOM_ICON_NAMES = ""
@@ -149,7 +149,7 @@ object Defaults {
     @SuppressLint("RtlHardcoded")
     const val PREF_ONE_HANDED_GRAVITY = Gravity.LEFT
     const val PREF_ONE_HANDED_SCALE = 1f
-    @JvmField val PREF_SHOW_NUMBER_ROW = BuildConfig.BUILD_TYPE == "preview"
+    @JvmField val PREF_SHOW_NUMBER_ROW = BuildConfig.NATIQ
     const val PREF_SHOW_NUMBER_ROW_IN_SYMBOLS = true
     const val PREF_LOCALIZED_NUMBER_ROW = true
     const val PREF_SHOW_NUMBER_ROW_HINTS = false

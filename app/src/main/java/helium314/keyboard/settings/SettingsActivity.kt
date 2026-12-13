@@ -99,7 +99,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (BuildConfig.BUILD_TYPE == "preview"
+        if (BuildConfig.NATIQ
             && intent?.getBooleanExtra(helium314.keyboard.latin.NatiqVoice.SETTINGS_EXTRA, false) == true) {
             showNatiqVoiceOptions()
             return
