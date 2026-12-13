@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -35,6 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -100,15 +104,21 @@ fun ColorThemePickerDialog(
 
     val searchEnabled = BuildConfig.BUILD_TYPE == "preview"
     var query by remember { mutableStateOf("") }
+    var favoritesOnly by remember { mutableStateOf(false) }
+    var favorites by remember { mutableStateOf(NatiqThemeSearch.loadFavorites(prefs)) }
+    fun updateFavorite(item: String) {
+        favorites = NatiqThemeSearch.toggleFavorite(favorites, item)
+        NatiqThemeSearch.saveFavorites(prefs, favorites)
+    }
     val colors = listOf("") + userColors + defaultColors
-    val visibleColors = if (query.isBlank()) colors else colors.filter { item ->
-        item.isNotEmpty() && NatiqThemeSearch.matches(
+    val visibleColors = if (query.isBlank() && !favoritesOnly) colors else colors.filter { item ->
+        item.isNotEmpty() && (!favoritesOnly || item in favorites) && NatiqThemeSearch.matches(
             query, item.getStringResourceOrName("theme_name_", ctx), item
         )
     }
     val state = rememberLazyListState()
-    LaunchedEffect(selectedColor, query) {
-        if (query.isNotBlank()) {
+    LaunchedEffect(selectedColor, query, favoritesOnly) {
+        if (query.isNotBlank() || favoritesOnly) {
             if (visibleColors.isNotEmpty()) state.scrollToItem(0)
         } else {
             val index = colors.indexOf(selectedColor)
@@ -137,7 +147,20 @@ fun ColorThemePickerDialog(
                             onValueChange = { query = it.take(128) },
                             label = { Text(stringResource(R.string.natiq_theme_search)) },
                             singleLine = true,
+                            trailingIcon = if (query.isNotEmpty()) {
+                                {
+                                    val clear = stringResource(R.string.natiq_theme_search_clear)
+                                    IconButton(onClick = { query = "" }) {
+                                        Text("×", Modifier.clearAndSetSemantics { contentDescription = clear })
+                                    }
+                                }
+                            } else null,
                             modifier = Modifier.fillMaxWidth(),
+                        )
+                        FilterChip(
+                            selected = favoritesOnly,
+                            onClick = { favoritesOnly = !favoritesOnly },
+                            label = { Text(stringResource(R.string.natiq_theme_favorites)) },
                         )
                     }
                     if (visibleColors.isEmpty()) {
@@ -151,7 +174,12 @@ fun ColorThemePickerDialog(
                                 if (item == "") {
                                     AddColorRow(onDismissRequest, userColors, targetScreen, setting.key)
                                 } else {
-                                    ColorItemRow(onDismissRequest, item, item == selectedColor, item in userColors, targetScreen, setting.key)
+                                    ColorItemRow(
+                                        onDismissRequest, item, item == selectedColor, item in userColors,
+                                        targetScreen, setting.key, item in favorites,
+                                        if (searchEnabled) ({ updateFavorite(item) }) else null,
+                                        onDeleted = { if (searchEnabled && item in favorites) updateFavorite(item) },
+                                    )
                                 }
                             }
                         }
@@ -232,7 +260,10 @@ private fun AddColorRow(onDismissRequest: () -> Unit, userColors: Collection<Str
 }
 
 @Composable
-private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected: Boolean, isUser: Boolean, targetScreen: String, prefKey: String) {
+private fun ColorItemRow(
+    onDismissRequest: () -> Unit, item: String, isSelected: Boolean, isUser: Boolean, targetScreen: String,
+    prefKey: String, isFavorite: Boolean, onFavorite: (() -> Unit)?, onDeleted: () -> Unit,
+) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
     Row(
@@ -260,6 +291,15 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),
         )
+        if (onFavorite != null) {
+            val description = stringResource(
+                if (isFavorite) R.string.natiq_theme_unfavorite else R.string.natiq_theme_favorite,
+                item.getStringResourceOrName("theme_name_", ctx),
+            )
+            IconButton(onClick = onFavorite) {
+                Text(if (isFavorite) "★" else "☆", Modifier.clearAndSetSemantics { contentDescription = description })
+            }
+        }
         if (isUser) {
             var showDialog by remember { mutableStateOf(false) }
             DeleteButton { showDialog = true }
@@ -279,6 +319,7 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
                             remove(Settings.PREF_USER_MORE_COLORS_PREFIX + item)
                             if (isSelected) remove(prefKey)
                         }
+                        onDeleted()
                         KeyboardSwitcher.getInstance().setThemeNeedsReload()
                     }
                 )

@@ -210,12 +210,22 @@ class NatiqClipboardSettingsTest {
             val palette = app.getString(R.string.theme_colors)
             val paletteRow = scrollToPreference(palette)
             tap(checkNotNull(clickableAncestor(paletteRow)))
+            var previousQuery: String? = null
             fun setQuery(query: String) {
+                previousQuery?.let { previous ->
+                    val clear = app.getString(R.string.natiq_theme_search_clear)
+                    val clearButton = awaitNode("clear current theme query") { label(it, clear) }
+                    tap(checkNotNull(clickableAncestor(clearButton)))
+                    awaitSettled("previous query cleared before entering another") { visible ->
+                        visible.none { canSetText(it) && label(it, previous) }
+                    }
+                }
                 val field = awaitNode("editable theme search") { canSetText(it) }
                 enterText(field, query)
                 awaitNode("theme search field reflects entered query") {
-                    canSetText(it) && it.text?.toString() == query
+                    canSetText(it) && label(it, query)
                 }
+                previousQuery = query
             }
             setQuery("بنفسجي")
             awaitSettled("only the matching Arabic palette") { visible ->

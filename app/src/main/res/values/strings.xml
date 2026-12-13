@@ -1339,4 +1339,8 @@ New dictionary:
     <string name="natiq_emoji_removed">Removed from favorites.</string>
     <string name="natiq_theme_search">Search themes</string>
     <string name="natiq_theme_no_results">No matching themes</string>
+    <string name="natiq_theme_search_clear">Clear theme search</string>
+    <string name="natiq_theme_favorites">Favorites</string>
+    <string name="natiq_theme_favorite">Add %1$s to favorites</string>
+    <string name="natiq_theme_unfavorite">Remove %1$s from favorites</string>
 </resources>

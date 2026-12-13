@@ -7,6 +7,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NatiqThemeSearchTest {
+    @Test fun favoritesKeepExactStableIdsAndToggleIndependently() {
+        val initial = setOf("local_dark", "نَاطق")
+        val added = NatiqThemeSearch.toggleFavorite(initial, "ناطق")
+        assertTrue(added == setOf("local_dark", "نَاطق", "ناطق"))
+        assertTrue(NatiqThemeSearch.toggleFavorite(added, "ناطق") == initial)
+        assertTrue(NatiqThemeSearch.toggleFavorite(initial, " ") == initial)
+    }
+
     @Test fun matchesLocalizedNameWithHarakatOrTatweel() {
         assertTrue(NatiqThemeSearch.matches("بنفسجي داكن", "بَنَفْسَجِيّ دَاكِن", "muted_purple"))
         assertTrue(NatiqThemeSearch.matches("بنـفسجي", "بنفسجي", "muted_purple"))
