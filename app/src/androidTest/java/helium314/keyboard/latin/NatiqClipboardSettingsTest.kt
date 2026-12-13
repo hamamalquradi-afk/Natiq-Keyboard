@@ -867,8 +867,12 @@ class NatiqClipboardSettingsTest {
         openAppearance()
         val appearance = app.getString(R.string.settings_screen_appearance)
         val palette = app.getString(R.string.theme_colors)
+        automation.waitForIdle(250, 8_000)
         val paletteRow = scrollToPreference(palette)
-        tap(checkNotNull(clickableAncestor(paletteRow)))
+        val control = checkNotNull(clickableAncestor(paletteRow))
+        assertEquals(app.packageName, control.packageName.toString())
+        if (android.os.Build.VERSION.SDK_INT != 26 ||
+            !control.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(control)
         val deadline = SystemClock.uptimeMillis() + 1_500
         while (SystemClock.uptimeMillis() < deadline && nodes().none(::canSetText)) {
             SystemClock.sleep(100)

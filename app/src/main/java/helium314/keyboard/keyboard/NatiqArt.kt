@@ -36,12 +36,14 @@ data class StudioStyle(
     val effect: Int = 0, val speed: Int = 50, val density: Int = 12,
     val opacity: Int = 84, val light: Int = 100, val x: Int = 50, val y: Int = 50,
     val font: Int = 0, val scale: Int = 100, val shadow: Int = 0, val borders: Boolean = true,
-    val photoAlpha: Int = 100, val blur: Int = 0
+    val photoAlpha: Int = 100, val blur: Int = 0, val gif: Boolean = false
 ) {
     fun checked() = apply {
         require(listOf(bg,key,function,accent,text,suggestions,tools).all { Color.alpha(it)==255 })
         require(name.isNotBlank() && name.length <= 80 && (art.isEmpty() || art.matches(Regex("[a-f0-9]{64}"))))
-        require(effect in 0..5 && speed in 1..100 && density in 1..32 && opacity in 35..100)
+        require(!gif || art.isNotEmpty())
+        require(effect != 8 || gif)
+        require(effect in 0..8 && speed in 1..100 && density in 1..32 && opacity in 35..100)
         require(light in 10..150 && x in 0..100 && y in 0..100 && scale in 70..125)
         require(photoAlpha in 0..100 && shadow in 0..8 && font in 0..3 && blur in 0..12)
     }
@@ -118,6 +120,35 @@ internal fun studioStyle(ctx: Context, id: String): StudioStyle? {
     return runCatching { Json.decodeFromString<StudioStyle>(ctx.prefs().getString(id,null)!!).checked() }.getOrNull()
 }
 
+// Movie provides the same bounded software path on API 26 and newer. Never
+// start an independent animation clock. The regular first frame is the fallback.
+@Suppress("DEPRECATION")
+internal fun animatedPhoto(data:ByteArray): Movie? {
+    if(data.size !in 13..2097152 || data[0]!=71.toByte() || data[1]!=73.toByte() || data[2]!=70.toByte()) return null
+    val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+    BitmapFactory.decodeByteArray(data,0,data.size,bounds)
+    if(bounds.outMimeType!="image/gif" || bounds.outWidth !in 1..800 || bounds.outHeight !in 1..800) return null
+    return Movie.decodeByteArray(data,0,data.size)?.takeIf {
+        it.duration()>0 && it.width()==bounds.outWidth && it.height()==bounds.outHeight
+    }
+}
+
+@Suppress("DEPRECATION")
+private class PhotoFrames(private val movie: Movie, width:Int, height:Int) {
+    private val buffer = Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+    private val surface = Canvas(buffer).apply { scale(width.toFloat()/movie.width(),height.toFloat()/movie.height()) }
+    private var lastTime = -1L
+    fun frame(now:Long, speed:Int): Bitmap {
+        if(lastTime<0 || now-lastTime>=80L) {
+            buffer.eraseColor(Color.TRANSPARENT)
+            movie.setTime(((now*speed/50)%movie.duration()).toInt())
+            movie.draw(surface,0f,0f)
+            lastTime=now
+        }
+        return buffer
+    }
+}
+
 /** Only draws behind keys. No input hooks or timer threads. */
 internal class StudioDrawable(ctx: Context, private val s: StudioStyle, bitmap: Bitmap?) : Drawable(), Runnable {
     private val app = ctx.applicationContext
@@ -126,6 +157,19 @@ internal class StudioDrawable(ctx: Context, private val s: StudioStyle, bitmap: 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val image = if (bitmap == null || s.blur == 0) bitmap else
         Bitmap.createScaledBitmap(bitmap,maxOf(1,bitmap.width/(s.blur*3)),maxOf(1,bitmap.height/(s.blur*3)),true)
+    private val frames = if (s.effect==8 && image!=null) runCatching {
+        val file = File(artDir(ctx),s.art)
+        require(file.length() in 1..2097152L)
+        val data=file.readBytes()
+        require(data.artHash()==s.art)
+        animatedPhoto(data)?.let { PhotoFrames(it,image.width,image.height) }
+    }.getOrNull() else null
+    private val heart = Path().apply {
+        moveTo(0f,1f)
+        cubicTo(-2f,-.4f,-.6f,-1.5f,0f,-.55f)
+        cubicTo(.6f,-1.5f,2f,-.4f,0f,1f)
+        close()
+    }
     private val dst = RectF()
     private var nextCheck = 0L
     private var allowed = false
@@ -150,20 +194,22 @@ internal class StudioDrawable(ctx: Context, private val s: StudioStyle, bitmap: 
         canvas.translate(bounds.left.toFloat(),bounds.top.toFloat())
         canvas.clipRect(0f,0f,w,h)
         canvas.drawColor(s.bg)
-        image?.let {
+        val now = SystemClock.uptimeMillis()
+        val moving = isVisible && s.effect>0 && (s.effect!=8 || frames!=null)
+        if (moving && now>=nextCheck) {
+            allowed = canMove()
+            nextCheck = now+3000
+        }
+        val frame = if (moving && allowed) frames?.frame(now,s.speed) else null
+        (frame ?: image)?.let {
             val scale = maxOf(w/it.width,h/it.height)*1.15f
             val dx = (w-it.width*scale)*s.x/100
             val dy = (h-it.height*scale)*s.y/100
             dst.set(dx,dy,dx+it.width*scale,dy+it.height*scale)
             canvas.drawBitmap(it,null,dst,photo)
         }
-        val now = SystemClock.uptimeMillis()
-        if (s.effect>0 && isVisible) {
-            if (now>=nextCheck) {
-                allowed = canMove()
-                nextCheck = now+3000
-            }
-            if (allowed) {
+        if (moving && allowed) {
+            if (s.effect!=8) {
                 val t = now.toDouble()*(s.speed+5)/500000
                 paint.color = s.accent
                 paint.strokeWidth = w/350f
@@ -177,11 +223,27 @@ internal class StudioDrawable(ctx: Context, private val s: StudioStyle, bitmap: 
                         3 -> {canvas.drawLine(x-9,y,x+9,y,paint); canvas.drawLine(x,y-9,x,y+9,paint)}
                         4 -> canvas.drawCircle(x,h-y,w*.032f,paint)
                         5 -> canvas.drawLine(0f,y,w,y+h*.15f,paint)
+                        6 -> {
+                            canvas.save()
+                            canvas.translate(x,y)
+                            canvas.scale(w*.014f,w*.014f)
+                            canvas.drawPath(heart,paint)
+                            canvas.restore()
+                        }
+                        7 -> {
+                            canvas.save()
+                            canvas.translate(x,y)
+                            repeat(5) {
+                                canvas.drawCircle(0f,w*.009f,w*.006f,paint)
+                                canvas.rotate(72f)
+                            }
+                            canvas.restore()
+                        }
                     }
                 }
-                unscheduleSelf(this)
-                scheduleSelf(this,now+if (low) 125L else 66L)
             }
+            unscheduleSelf(this)
+            scheduleSelf(this,now+when { low -> 125L; frames!=null -> 83L; else -> 66L })
         }
         canvas.restore()
     }

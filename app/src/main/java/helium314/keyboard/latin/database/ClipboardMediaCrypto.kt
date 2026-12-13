@@ -24,9 +24,7 @@ internal class ClipboardMediaCrypto(private val key: SecretKey) {
         val envelope = ByteArray(content.size + ENVELOPE_OVERHEAD)
         envelope[0] = VERSION
         iv.copyInto(envelope, 1)
-        val written = cipher.doFinal(content, 0, content.size, envelope, HEADER_BYTES)
-        if (written != content.size + TAG_BYTES) throw GeneralSecurityException("Invalid media envelope size")
-        return envelope
+        return cipher.finishClipboard(content, 0, envelope, HEADER_BYTES)
     }
 
     fun open(id: UUID, envelope: ByteArray): ByteArray {
@@ -36,7 +34,7 @@ internal class ClipboardMediaCrypto(private val key: SecretKey) {
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BYTES * 8, envelope, 1, IV_BYTES))
         cipher.updateAAD(context(id))
         // No update() output or stream available to the caller before doFinal() verifies the tag.
-        return cipher.doFinal(envelope, HEADER_BYTES, envelope.size - HEADER_BYTES)
+        return cipher.finishClipboard(envelope, HEADER_BYTES, ByteArray(envelope.size - ENVELOPE_OVERHEAD), 0)
     }
 
     private fun checkSize(size: Int) {

@@ -49,11 +49,16 @@ class NatiqClipboardSharePlatformTest {
                 app.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 launched = true
             })
-            val target = await("actionable fixture target in Android Sharesheet", ::shareTarget) { node ->
+            // Android 12 may replace the chooser grid after publishing the first label.
+            // Resolve the same target again after the window stops emitting layout events.
+            fun targetInChooser() = await("actionable fixture target in Android Sharesheet", ::shareTarget) { node ->
                 node.packageName?.toString() in SYSTEM_CHOOSERS &&
                     (node.text?.toString() == NatiqClipboardTestShareReceiver.LABEL ||
                         node.contentDescription?.toString() == NatiqClipboardTestShareReceiver.LABEL)
             }
+            targetInChooser()
+            automation.waitForIdle(350, 10_000)
+            val target = targetInChooser()
             // Activate the system's target control, not the coordinates of its potentially moving label.
             // The chooser still dispatches the real intent to the dedicated disposable receiver.
             check(target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {

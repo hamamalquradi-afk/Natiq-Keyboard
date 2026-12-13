@@ -64,6 +64,13 @@ private fun sha256(bytes: ByteArray) = NatiqClipboardTestEditor.toHex(
 
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class NatiqClipboardImeTest {
+    private fun systemClipboardService(): ClipboardManager {
+        // Android 8 creates the manager's Handler on the calling thread.
+        lateinit var manager: ClipboardManager
+        instrumentation.runOnMainSync { manager = checkNotNull(app.getSystemService(ClipboardManager::class.java)) }
+        return manager
+    }
+
     private fun fixtureState(node: AccessibilityNodeInfo) =
         if (android.os.Build.VERSION.SDK_INT >= 30) node.stateDescription
         else node.extras.getCharSequence(NatiqClipboardTestEditor.STATE_KEY)
@@ -80,7 +87,7 @@ class NatiqClipboardImeTest {
         val pinned = "NATIQ pinned • مثبت"
         val unpinned = "NATIQ unpinned • غير مثبت"
         val syntheticTexts = setOf(pinned, unpinned, CAPTURE_CONTROL)
-        val systemClipboard = checkNotNull(app.getSystemService(ClipboardManager::class.java))
+        val systemClipboard = systemClipboardService()
         fun systemText() = systemClipboard.primaryClip?.getItemAt(0)?.text?.toString()
         try {
             val host = openHost()
@@ -308,7 +315,7 @@ class NatiqClipboardImeTest {
 
     @Test fun decorationPreviewReplacesOnlyTheSelectedTextInTheHost() {
         val dao = prepareClipboard()
-        val clipboard = checkNotNull(app.getSystemService(ClipboardManager::class.java))
+        val clipboard = systemClipboardService()
         val original = ARABIC_PREFIX + SUFFIX
         val start = PREFIX.length
         val end = ARABIC_PREFIX.length
@@ -830,7 +837,11 @@ class NatiqClipboardImeTest {
     private fun startFixture(host: String, extras: String) {
         val target = host + "/" + NatiqClipboardTestEditor::class.java.name
         // API 31's am parser does not implement a named --activity-new-task switch.
-        val flags = (Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).toString(16)
+        // Oreo can keep the old active IME accessibility window on a singleTop rebind.
+        // Recreate only for a new editor, never between copy events in the same case.
+        val fresh = android.os.Build.VERSION.SDK_INT == 26 && extras.startsWith("--ez $IMAGE_MODE ")
+        val flags = (Intent.FLAG_ACTIVITY_NEW_TASK or
+            if (fresh) Intent.FLAG_ACTIVITY_CLEAR_TASK else Intent.FLAG_ACTIVITY_SINGLE_TOP).toString(16)
         val command = automation.executeShellCommand("am start -W -f 0x$flags -n $target $extras")
         val launch = ParcelFileDescriptor.AutoCloseInputStream(command).bufferedReader().use { it.readText() }
         assertTrue("Fixture launch failed: $launch", launch.lineSequence().any {
@@ -885,6 +896,7 @@ class NatiqClipboardImeTest {
     }
 
     private fun openClipboard() {
+        automation.waitForIdle(250, 8_000)
         val clipboardLabel = app.getString(R.string.clipboard)
         tap(waitFor("keyboard clipboard toolbar button") {
             it.packageName == app.packageName && it.contentDescription == clipboardLabel

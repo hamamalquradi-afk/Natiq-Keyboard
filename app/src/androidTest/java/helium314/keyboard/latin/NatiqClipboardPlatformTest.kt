@@ -24,7 +24,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 
-/** Runs only against a disposable Preview installation on Android 12 or newer. */
+/** Runs only against a disposable Preview installation on Android 8 or newer. */
 class NatiqClipboardPlatformTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext
@@ -215,6 +215,7 @@ class NatiqClipboardPlatformTest {
                     assertTrue("Clipboard storage retained a plaintext value", cursor.isNull(0))
                     val encrypted = cursor.getBlob(1)
                     assertTrue("Encrypted record is incomplete", encrypted.size > text.toByteArray(Charsets.UTF_8).size)
+                    assertEquals(text.toByteArray(Charsets.UTF_8).size + 29, encrypted.size)
                     assertFalse(encrypted.toString(Charsets.ISO_8859_1).contains("NatiqVaultFixture"))
                 }
                 row.entry.id

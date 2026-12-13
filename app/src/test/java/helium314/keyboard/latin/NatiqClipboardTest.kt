@@ -296,6 +296,19 @@ class NatiqClipboardTest {
         assertContentEquals(payload, crypto.open(id, second))
     }
 
+    @Test fun clipboardCryptoPreservesChunkBoundariesAndRejectsMiddleCorruption() {
+        val crypto = ClipboardMediaCrypto(SecretKeySpec(ByteArray(32) { 1 }, "AES"))
+        val id = UUID(31L, 26L)
+        for (size in listOf(32767, 32768, 32769, 131072, 200001)) {
+            val payload = ByteArray(size) { (it xor (it shr 13)).toByte() }
+            val sealed = crypto.seal(id, payload)
+            assertEquals(size + ClipboardMediaCrypto.ENVELOPE_OVERHEAD, sealed.size)
+            assertContentEquals(payload, crypto.open(id, sealed))
+            sealed[size / 2] = (sealed[size / 2].toInt() xor 1).toByte()
+            assertFailsWith<GeneralSecurityException> { crypto.open(id, sealed) }
+        }
+    }
+
     @Test fun mediaCryptoRejectsWrongAssetWrongKeyTamperingAndTrailingBytes() {
         val crypto = ClipboardMediaCrypto(SecretKeySpec(ByteArray(32) { 1 }, "AES"))
         val wrongKey = ClipboardMediaCrypto(SecretKeySpec(ByteArray(32) { 2 }, "AES"))

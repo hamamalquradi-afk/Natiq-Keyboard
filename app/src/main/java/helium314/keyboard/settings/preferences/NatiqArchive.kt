@@ -86,7 +86,9 @@ internal fun snapshot(ctx:Context,lexicon:Boolean,clipboard:Boolean): ByteArray 
     fun include(id:String,file:File) {
         total+=file.length()
         require(total<=12*1024*1024)
-        images[id]=Base64.encodeToString(file.readBytes(),Base64.NO_WRAP)
+        val bytes = file.readBytes()
+        if (!id.startsWith("photo")) require(bytes.artHash() == id)
+        images[id]=Base64.encodeToString(bytes,Base64.NO_WRAP)
     }
     backgrounds(ctx).forEach { (id,f)-> if(f.isFile)include(id,f) }
     data.keys.filter { it.startsWith(STUDIO) }.forEach {
@@ -136,8 +138,11 @@ internal fun merge(ctx:Context,bytes:ByteArray,lexicon:Boolean,clipboard:Boolean
     val photos=backgrounds(ctx)
     val staged=mutableMapOf<File,File>()
     try {
+        var total = 0L
         archive.images.forEach { (id,encoded) ->
             val data=Base64.decode(encoded,Base64.NO_WRAP)
+            total += data.size
+            require(total <= 12 * 1024 * 1024)
             val dest=photos[id]
             if(dest!=null) staged[dest]=checkNotNull(stageBackgroundImage(dest) { data.inputStream() })
             else {
@@ -178,6 +183,12 @@ internal fun ArchivePreference(title:String) {
     var busy by remember { mutableStateOf(false) }
     var lexicon by remember { mutableStateOf(false) }
     var clipboard by remember { mutableStateOf(false) }
+    fun dismiss() {
+        open=false
+        password=""
+        lexicon=false
+        clipboard=false
+    }
     fun execute(uri:android.net.Uri?, restore:Boolean) {
         if(uri==null || busy || password.length<12 || !open)return
         val secret=password.toCharArray()
@@ -206,7 +217,7 @@ internal fun ArchivePreference(title:String) {
                 }
                 if(restore) KeyboardSwitcher.getInstance().setThemeNeedsReload()
                 Toast.makeText(ctx,t("تم بنجاح","Completed"),Toast.LENGTH_LONG).show()
-                open=false
+                dismiss()
             } catch (_:Exception) {
                 Toast.makeText(ctx,t("تعذّر الإكمال. تحقق من الملف وكلمة المرور والصلاحيات والمساحة.",
                     "Could not complete. Check file, password, permissions and storage."),Toast.LENGTH_LONG).show()
@@ -216,11 +227,13 @@ internal fun ArchivePreference(title:String) {
     val create=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { execute(it,false) }
     val read=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {execute(it,true)}
     Preference(name=title,onClick={open=true})
-    if(open)AlertDialog(onDismissRequest={if(!busy){open=false;password=""}},title={Text(title)},text={
+    if(open)AlertDialog(onDismissRequest={if(!busy) dismiss()},title={Text(title)},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text(t("ملف محلي مشفّر. الاستعادة تستبدل الإعدادات المطابقة وتدمج العناصر المحددة. احتفظ بكلمة المرور. الحد للصور ١٢ ميغابايت.",
                 "Encrypted file. Restore overwrites matching settings and merges selected items. Keep the password. Images up to 12 MiB total."))
             OutlinedTextField(password,{password=it},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),
+                keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType=androidx.compose.ui.text.input.KeyboardType.Password, autoCorrectEnabled=false),
                 label={Text(t("كلمة مرور من ١٢ حرفًا أو أكثر","Password, 12+ characters"))})
             Row { Checkbox(lexicon,{lexicon=it},enabled=!busy);Text(t("قاموس الجهاز الشخصي","Device personal dictionary")) }
             Row { Checkbox(clipboard,{clipboard=it},enabled=!busy);Text(t("نصوص الحافظة ومجلداتها فقط","Clipboard text and folders only")) }

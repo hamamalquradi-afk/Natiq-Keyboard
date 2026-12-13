@@ -17,6 +17,17 @@ class NatiqArchivePlatformTest {
         val items = ctx.assets.open("natiq-gallery.tsv").bufferedReader().useLines { lines ->
             lines.map { GalleryItem(it) }.toList()
         }
+        val index=items.map { it.fields.joinToString("|") }
+        fun encoded(rows:List<String>)=rows.joinToString("\n").toByteArray()
+        assertEquals(index,NatiqIndex.validate(index,encoded(index)))
+        assertTrue(runCatching { NatiqIndex.validate(index,encoded(index.reversed())) }.isFailure)
+        assertTrue(runCatching { NatiqIndex.validate(index,encoded(index+index.first())) }.isFailure)
+        // Simulate a dated append using an existing, real asset outside the smaller test prefix.
+        val prefix=index.dropLast(1)
+        val next=index.last()+"|2026-12-13|GPL-3.0-only"
+        assertEquals(next,NatiqIndex.validate(prefix,encoded(prefix+next)).last())
+        assertTrue(runCatching { NatiqIndex.validate(prefix,encoded(prefix+("../"+next))) }.isFailure)
+        assertTrue(runCatching { NatiqIndex.validate(prefix,encoded(prefix+next.replace("GPL-3.0-only","unknown"))) }.isFailure)
         assertEquals(488, items.distinctBy { it.hash }.size)
         assertEquals(30, items.distinctBy { it.fields[1] }.size)
         assertEquals(150, items.count { it.motion != 0 })
@@ -42,6 +53,20 @@ class NatiqArchivePlatformTest {
             assertFalse(file.exists())
             val restored = importTheme(ctx,payload.inputStream())
             assertEquals(style,restored)
+            val key = STUDIO+"user_archive_photo"
+            val prefs = ctx.prefs()
+            assertFalse(prefs.contains(key))
+            try {
+                assertTrue(prefs.edit().putString(key,Json.encodeToString(restored)).commit())
+                val snapshotBytes = snapshot(ctx,false,false)
+                file.writeBytes(byteArrayOf(0))
+                assertTrue(runCatching { snapshot(ctx,false,false) }.isFailure)
+                assertTrue(file.delete())
+                assertTrue(prefs.edit().remove(key).commit())
+                merge(ctx,snapshotBytes,false,false)
+                assertEquals(style,studioStyle(ctx,key))
+                assertArrayEquals(out.toByteArray(),file.readBytes())
+            } finally { prefs.edit().remove(key).commit() }
             val background = StudioDrawable(ctx,restored,readArt(ctx,hash))
             background.setBounds(0,0,80,40)
             val rendered = android.graphics.Bitmap.createBitmap(80,40,android.graphics.Bitmap.Config.ARGB_8888)

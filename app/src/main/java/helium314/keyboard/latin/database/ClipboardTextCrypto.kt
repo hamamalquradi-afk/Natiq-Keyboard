@@ -57,7 +57,10 @@ internal class ClipboardTextCrypto(private val key: SecretKey, purpose: Purpose 
         cipher.updateAAD(context(rowId))
         val bytes = text.toByteArray(Charsets.UTF_8)
         try {
-            return byteArrayOf(VERSION) + iv + cipher.doFinal(bytes)
+            val envelope = ByteArray(1 + IV_BYTES + bytes.size + TAG_BITS / 8)
+            envelope[0] = VERSION
+            iv.copyInto(envelope, 1)
+            return cipher.finishClipboard(bytes, 0, envelope, 1 + IV_BYTES)
         } finally {
             bytes.fill(0)
         }
@@ -69,7 +72,7 @@ internal class ClipboardTextCrypto(private val key: SecretKey, purpose: Purpose 
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, sealed, 1, IV_BYTES))
         cipher.updateAAD(context(rowId))
-        val text = cipher.doFinal(sealed, 1 + IV_BYTES, sealed.size - 1 - IV_BYTES)
+        val text = cipher.finishClipboard(sealed, 1 + IV_BYTES, ByteArray(sealed.size - 1 - IV_BYTES - TAG_BITS / 8), 0)
         return try {
             text.toString(Charsets.UTF_8)
         } finally {
@@ -82,5 +85,27 @@ internal class ClipboardTextCrypto(private val key: SecretKey, purpose: Purpose 
         const val VERSION: Byte = 1
         const val IV_BYTES = 12
         const val TAG_BITS = 128
+    }
+}
+
+// Android 8 KeyStoreCryptoOperationChunkedStreamer.update can discard the middle
+// output of a call spanning >2 internal 64 KiB chunks. Feed bounded updates.
+// One IV, one AAD and one final tag per original v1 envelope. Never publish
+// partially decrypted data, including when the provider returns early output.
+internal fun Cipher.finishClipboard(input: ByteArray, start: Int, output: ByteArray, offset: Int): ByteArray {
+    val block = 32 * 1024
+    var read = start
+    var written = offset
+    try {
+        while (input.size - read > block) {
+            written += update(input, read, block, output, written)
+            read += block
+        }
+        written += doFinal(input, read, input.size - read, output, written)
+        if (written != output.size) throw GeneralSecurityException("Incomplete clipboard envelope")
+        return output
+    } catch (failure: Exception) {
+        output.fill(0)
+        throw failure
     }
 }
