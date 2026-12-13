@@ -176,6 +176,8 @@ run_platform_suite theme-photo-fit-instrumentation "$settings_test_class#backgro
     settings_failed=1
 run_platform_suite theme-photo-preview-instrumentation "$settings_test_class#settingsShowsCurrentBackgroundPreviewWithoutChangingTheSavedPhoto" 1 ||
     settings_failed=1
+run_platform_suite theme-bundled-instrumentation "$settings_test_class#twelveBundledNatiqPalettesAreDistinctReadableAndAvailableOffline" 1 ||
+    settings_failed=1
 share_failed=0
 run_platform_suite share-instrumentation helium314.keyboard.latin.NatiqClipboardSharePlatformTest 1 ||
     share_failed=1

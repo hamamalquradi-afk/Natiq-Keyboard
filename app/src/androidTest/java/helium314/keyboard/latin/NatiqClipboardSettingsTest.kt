@@ -16,6 +16,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.core.graphics.ColorUtils
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.common.AllColors
 import helium314.keyboard.latin.common.ColorType
@@ -46,6 +47,41 @@ class NatiqClipboardSettingsTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext
     private val automation = instrumentation.uiAutomation
+
+    @Test fun twelveBundledNatiqPalettesAreDistinctReadableAndAvailableOffline() {
+        val ids = KeyboardTheme.natiqBundledPaletteIds
+        assertEquals(12, ids.size)
+        assertEquals(12, ids.toSet().size)
+        assertTrue(ids.first() == KeyboardTheme.THEME_NATIQ)
+        val arabic = app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration).apply {
+            setLocale(java.util.Locale.forLanguageTag("ar"))
+        })
+        val english = app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration).apply {
+            setLocale(java.util.Locale.ENGLISH)
+        })
+        val colors = listOf(ColorType.MAIN_BACKGROUND, ColorType.KEY_BACKGROUND,
+            ColorType.FUNCTIONAL_KEY_BACKGROUND, ColorType.KEY_TEXT, ColorType.KEY_HINT_TEXT)
+        val combinations = hashSetOf<List<Int>>()
+        val day = KeyboardTheme.getAvailableDefaultColors(app.prefs(), false)
+        val night = KeyboardTheme.getAvailableDefaultColors(app.prefs(), true)
+        assertTrue(day.containsAll(ids) && night.containsAll(ids))
+        for (id in ids) {
+            val englishName = id.getStringResourceOrName("theme_name_", english)
+            val arabicName = id.getStringResourceOrName("theme_name_", arabic)
+            assertTrue("Localized name for $id", englishName != id && arabicName != id)
+            assertTrue("Arabic label for $id", arabicName.any { it in '\u0600'..'\u06ff' })
+            val daytime = KeyboardTheme.getPalettePreview(english, id, false)
+            val nighttime = KeyboardTheme.getPalettePreview(arabic, id, true)
+            assertTrue("Duplicate role colors for $id", combinations.add(colors.map(daytime::get)))
+            assertEquals(colors.map(daytime::get), colors.map(nighttime::get))
+            for (background in listOf(ColorType.KEY_BACKGROUND, ColorType.FUNCTIONAL_KEY_BACKGROUND)) {
+                assertTrue("$id key label contrast",
+                    ColorUtils.calculateContrast(daytime.get(ColorType.KEY_TEXT), daytime.get(background)) >= 4.5)
+                assertTrue("$id key hint contrast",
+                    ColorUtils.calculateContrast(daytime.get(ColorType.KEY_HINT_TEXT), daytime.get(background)) >= 4.5)
+            }
+        }
+    }
 
     @Test fun backgroundOpacityBlendsWithPaletteAndKeepsTheOriginalImage() {
         val prefs = app.prefs()

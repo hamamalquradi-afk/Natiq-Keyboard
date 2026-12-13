@@ -14,6 +14,7 @@ import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.AllColors
 import helium314.keyboard.latin.common.ColorType
@@ -32,6 +33,32 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.EnumMap
 import androidx.core.graphics.toColorInt
+
+// Original NATIQ color sets under this source file's license; no third-party artwork.
+private data class NatiqPalette(
+    val accent: String, val surface: String, val key: String,
+    val functional: String, val text: String, val hint: String,
+) {
+    fun colors(style: String, borders: Boolean, image: Drawable?) = DefaultColors(
+        style, borders, accent.toColorInt(), surface.toColorInt(), key.toColorInt(),
+        functional.toColorInt(), key.toColorInt(), text.toColorInt(), hint.toColorInt(),
+        keyboardBackground = image
+    )
+}
+
+private val natiqCreativePalettes = mapOf(
+    "natiq_aden_coast" to NatiqPalette("#42DBC9", "#102B34", "#214853", "#27565D", "#F0FFFC", "#D3ECEA"),
+    "natiq_coffee_dawn" to NatiqPalette("#A95B2A", "#F4E6D7", "#FFF8F0", "#EAC9AE", "#332014", "#633A27"),
+    "natiq_shibam_clay" to NatiqPalette("#F5BB7B", "#34251F", "#594235", "#6F4D34", "#FFF4E7", "#F2DDC3"),
+    "natiq_sanaa_indigo" to NatiqPalette("#ABB5FF", "#181C38", "#30375C", "#413F74", "#F4F2FF", "#DEDFFF"),
+    "natiq_palm_oasis" to NatiqPalette("#B3DA6B", "#1D2E24", "#334B32", "#43572B", "#F1F8DF", "#D7E7C2"),
+    "natiq_mint_paper" to NatiqPalette("#177962", "#E0F1E8", "#F3FCF8", "#C2E1D5", "#173A31", "#305C50"),
+    "natiq_sandstone" to NatiqPalette("#956623", "#EDE4C7", "#FFF8DE", "#E4D2A3", "#352A14", "#624C25"),
+    "natiq_obsidian" to NatiqPalette("#F1D16C", "#101114", "#272930", "#383742", "#F8F7FC", "#DADAE5"),
+    "natiq_rose_ink" to NatiqPalette("#C04665", "#F9DFE5", "#FFF3F6", "#F0BFCB", "#41182B", "#73314F"),
+    "natiq_copper_workshop" to NatiqPalette("#F6A56C", "#2E231D", "#453832", "#614536", "#FFF2E8", "#EDD7C6"),
+    "natiq_arctic_glass" to NatiqPalette("#26699A", "#DDECF7", "#F4FAFF", "#BED7ED", "#122E48", "#305572"),
+)
 
 class KeyboardTheme // Note: The themeId should be aligned with "themeId" attribute of Keyboard style in values/themes-<style>.xml.
 private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
@@ -66,6 +93,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         const val THEME_PINK = "pink"
         const val THEME_SAND = "sand"
         const val THEME_VIOLETTE = "violette"
+        internal val natiqBundledPaletteIds: List<String> get() = listOf(THEME_NATIQ) + natiqCreativePalettes.keys
+
         fun getAvailableDefaultColors(prefs: SharedPreferences, isNight: Boolean) = listOfNotNull(
             if (!isNight) THEME_LIGHT else null, THEME_DARK, THEME_NATIQ,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) THEME_DYNAMIC else null,
@@ -82,7 +111,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             THEME_OCEAN,
             if (!isNight) THEME_SAND else null,
             THEME_VIOLETTE
-        )
+        ) + if (BuildConfig.BUILD_TYPE == "preview") natiqCreativePalettes.keys.toList() else emptyList()
         val STYLES = arrayOf(STYLE_MATERIAL, STYLE_HOLO, STYLE_ROUNDED)
 
         // These should be aligned with Keyboard.themeId and Keyboard.Case.keyboardTheme
@@ -157,6 +186,9 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         ): Colors {
             val hasBorders = prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
             val backgroundImage = if (includeBackgroundImage) Settings.readUserBackgroundImage(context, isNight) else null
+            if (BuildConfig.BUILD_TYPE == "preview") natiqCreativePalettes[themeName]?.let {
+                return it.colors(themeStyle, hasBorders, backgroundImage)
+            }
             return when (themeName) {
                 THEME_DYNAMIC -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) DynamicColors(context, themeStyle, hasBorders, backgroundImage)

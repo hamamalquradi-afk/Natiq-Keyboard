@@ -1365,4 +1365,15 @@ New dictionary:
     <string name="natiq_theme_photo_crop_vertical">Vertical crop position</string>
     <string name="natiq_theme_photo_crop_from_left">%1$d%% from left</string>
     <string name="natiq_theme_photo_crop_from_top">%1$d%% from top</string>
+    <string name="theme_name_natiq_aden_coast">Aden Coast</string>
+    <string name="theme_name_natiq_coffee_dawn">Coffee Dawn</string>
+    <string name="theme_name_natiq_shibam_clay">Shibam Clay</string>
+    <string name="theme_name_natiq_sanaa_indigo">Sana’a Indigo</string>
+    <string name="theme_name_natiq_palm_oasis">Palm Oasis</string>
+    <string name="theme_name_natiq_mint_paper">Mint Paper</string>
+    <string name="theme_name_natiq_sandstone">Sandstone</string>
+    <string name="theme_name_natiq_obsidian">Obsidian</string>
+    <string name="theme_name_natiq_rose_ink">Rose Ink</string>
+    <string name="theme_name_natiq_copper_workshop">Copper Workshop</string>
+    <string name="theme_name_natiq_arctic_glass">Arctic Glass</string>
 </resources>

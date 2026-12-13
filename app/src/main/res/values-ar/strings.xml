@@ -609,4 +609,15 @@
     <string name="natiq_theme_photo_crop_vertical">موضع القص الرأسي</string>
     <string name="natiq_theme_photo_crop_from_left">%1$d٪ من اليسار</string>
     <string name="natiq_theme_photo_crop_from_top">%1$d٪ من الأعلى</string>
+    <string name="theme_name_natiq_aden_coast">ساحل عدن</string>
+    <string name="theme_name_natiq_coffee_dawn">صباح القهوة</string>
+    <string name="theme_name_natiq_shibam_clay">طين شبام</string>
+    <string name="theme_name_natiq_sanaa_indigo">نيلي صنعاء</string>
+    <string name="theme_name_natiq_palm_oasis">واحة النخيل</string>
+    <string name="theme_name_natiq_mint_paper">ورق النعناع</string>
+    <string name="theme_name_natiq_sandstone">حجر رملي</string>
+    <string name="theme_name_natiq_obsidian">السَّبَج</string>
+    <string name="theme_name_natiq_rose_ink">حبر الورد</string>
+    <string name="theme_name_natiq_copper_workshop">ورشة النحاس</string>
+    <string name="theme_name_natiq_arctic_glass">زجاج قطبي</string>
 </resources>
