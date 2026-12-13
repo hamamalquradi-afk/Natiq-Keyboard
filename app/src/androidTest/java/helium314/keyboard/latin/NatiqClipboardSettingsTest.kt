@@ -14,6 +14,7 @@ import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsActivity
+import helium314.keyboard.settings.dialogs.NatiqThemeSearch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -202,14 +203,7 @@ class NatiqClipboardSettingsTest {
         var settings: SettingsActivity? = null
         try {
             settings = launchSettings()
-            val appearance = app.getString(R.string.settings_screen_appearance)
-            val appearanceRow = awaitNode("Appearance settings action") {
-                label(it, appearance) && clickableAncestor(it) != null
-            }
-            tap(checkNotNull(clickableAncestor(appearanceRow)))
-            val palette = app.getString(R.string.theme_colors)
-            val paletteRow = scrollToPreference(palette)
-            tap(checkNotNull(clickableAncestor(paletteRow)))
+            openThemePicker()
             var previousQuery: String? = null
             fun setQuery(query: String) {
                 previousQuery?.let { previous ->
@@ -246,6 +240,73 @@ class NatiqClipboardSettingsTest {
             settings?.let { screen -> instrumentation.runOnMainSync { screen.finish() } }
             assertTrue(prefs.edit().remove(arKey).remove(enKey).commit())
         }
+    }
+
+    @Test fun settingsKeepsFavoriteThemesAcrossReopeningWithoutApplyingThem() {
+        val prefs = app.prefs()
+        val dayBefore = prefs.getString(Settings.PREF_THEME_COLORS, null)
+        val nightBefore = prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, null)
+        val previousFavorites = NatiqThemeSearch.loadFavorites(prefs)
+        val favorite = "NATIQ fixture favorite Cedar"
+        val unrelated = "NATIQ fixture unrelated Birch"
+        val favoriteKey = Settings.PREF_USER_COLORS_PREFIX + favorite
+        val unrelatedKey = Settings.PREF_USER_COLORS_PREFIX + unrelated
+        assertFalse(prefs.contains(favoriteKey) || prefs.contains(unrelatedKey))
+        assertFalse(favorite in previousFavorites || unrelated in previousFavorites)
+        assertTrue(prefs.edit().putString(favoriteKey, "{}").putString(unrelatedKey, "{}").commit())
+        var settings: SettingsActivity? = null
+        try {
+            settings = launchSettings()
+            openThemePicker()
+            fun openFavorites() {
+                val title = app.getString(R.string.natiq_theme_favorites)
+                val node = awaitNode("theme favorites filter") { label(it, title) }
+                tap(checkNotNull(clickableAncestor(node)))
+            }
+            fun favoriteAction(verb: Int) {
+                val description = app.getString(verb, favorite)
+                val node = scrollToPreference(description)
+                tap(checkNotNull(clickableAncestor(node)))
+            }
+            favoriteAction(R.string.natiq_theme_favorite)
+            val remove = app.getString(R.string.natiq_theme_unfavorite, favorite)
+            awaitNode("theme star now offers removal") { label(it, remove) }
+            assertEquals(previousFavorites + favorite, NatiqThemeSearch.loadFavorites(prefs))
+            openFavorites()
+            awaitSettled("favorite filter excludes the unrelated palette") { visible ->
+                visible.any { label(it, favorite) } && visible.none { label(it, unrelated) }
+            }
+
+            settings?.let { screen -> instrumentation.runOnMainSync { screen.finish() } }
+            settings = launchSettings()
+            openThemePicker()
+            openFavorites()
+            awaitSettled("favorite reloaded in a new settings activity") { visible ->
+                visible.any { label(it, favorite) } && visible.none { label(it, unrelated) }
+            }
+            favoriteAction(R.string.natiq_theme_unfavorite)
+            awaitSettled("removal clears the previously visible favorite") { visible ->
+                visible.none { label(it, favorite) || label(it, unrelated) }
+            }
+            assertEquals(previousFavorites, NatiqThemeSearch.loadFavorites(prefs))
+            assertEquals(dayBefore, prefs.getString(Settings.PREF_THEME_COLORS, null))
+            assertEquals(nightBefore, prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, null))
+        } finally {
+            settings?.let { screen -> instrumentation.runOnMainSync { screen.finish() } }
+            NatiqThemeSearch.saveFavorites(prefs, previousFavorites)
+            assertTrue(prefs.edit().remove(favoriteKey).remove(unrelatedKey).commit())
+        }
+    }
+
+    private fun openThemePicker() {
+        val appearance = app.getString(R.string.settings_screen_appearance)
+        val appearanceRow = awaitNode("Appearance settings action") {
+            label(it, appearance) && clickableAncestor(it) != null
+        }
+        tap(checkNotNull(clickableAncestor(appearanceRow)))
+        val palette = app.getString(R.string.theme_colors)
+        val paletteRow = scrollToPreference(palette)
+        tap(checkNotNull(clickableAncestor(paletteRow)))
     }
 
     private fun launchSettings(): SettingsActivity {
