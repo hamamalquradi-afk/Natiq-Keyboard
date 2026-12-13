@@ -99,7 +99,7 @@ printf 'show_ime_with_hard_keyboard=%s\n' "$show_ime" | tee -a "$dir/ime-selecti
 # Do not overlap cold-start instrumentation with its inactive-IME shutdown path.
 platform_failed=0
 run_platform_suite archive-art helium314.keyboard.latin.NatiqArchivePlatformTest 3 || platform_failed=1
-run_platform_suite offline-dictionaries helium314.keyboard.latin.NatiqDictionariesTest 1 || {
+run_platform_suite offline-dictionaries helium314.keyboard.latin.NatiqDictionariesTest 2 || {
     adb logcat -d -s NATIQ-DICT-QA:I DictionaryFactory:E DictionaryInfoUtils:E > "$dir/dictionary-diagnostics.txt"
     platform_failed=1
 }

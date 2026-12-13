@@ -329,7 +329,7 @@ class NatiqClipboardImeTest {
                     node.getChild(index)?.let(::focusedEditor)
                 }
             }
-            val editor = checkNotNull(automation.windows.firstNotNullOfOrNull { it.root?.let(::focusedEditor) })
+            val editor = checkNotNull(automation.currentFixtureWindows().firstNotNullOfOrNull { it.root?.let(::focusedEditor) })
             val selection = Bundle().apply {
                 putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
                 putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
@@ -414,7 +414,7 @@ class NatiqClipboardImeTest {
             var stableSince = 0L
             while (SystemClock.uptimeMillis() < deadline) {
                 val now = SystemClock.uptimeMillis()
-                val button = automation.windows.firstNotNullOfOrNull { window ->
+                val button = automation.currentFixtureWindows().firstNotNullOfOrNull { window ->
                     if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) null
                     else window.root?.takeIf { root ->
                         findNode(root) { it.packageName == app.packageName && it.text?.toString() == title } != null
@@ -462,7 +462,7 @@ class NatiqClipboardImeTest {
                 return (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let(::findEditor) }
             }
             waitFor("editable local emoji search") { it.packageName == app.packageName && it.isEditable }
-            val field = checkNotNull(automation.windows.firstNotNullOfOrNull { it.root?.let(::findEditor) })
+            val field = checkNotNull(automation.currentFixtureWindows().firstNotNullOfOrNull { it.root?.let(::findEditor) })
             val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, query) }
             assertTrue("Query entered in local emoji search", field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
         }
@@ -471,8 +471,15 @@ class NatiqClipboardImeTest {
         }) {
             it.packageName == app.packageName && it.text?.toString() == emoji
         })
-        fun hostText(expected: String) = waitFor("exact emoji result in the separate host editor") {
-            it.packageName == host && it.contentDescription == EDITOR && it.text?.toString() == expected
+        fun hostText(expected: String) {
+            waitFor("exact emoji result in the separate host editor", windowFilter = {
+                it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive && it.isFocused
+            }) {
+                it.packageName == host && it.contentDescription == EDITOR && it.isFocused &&
+                    it.text?.toString() == expected
+            }
+            // The editor can appear behind a closing Search activity before the IME accepts taps.
+            automation.waitForIdle(300, 8_000)
         }
         try {
             openSearch()
@@ -757,7 +764,7 @@ class NatiqClipboardImeTest {
         }) {
             it.packageName == app.packageName && it.contentDescription?.toString() == description
         }
-        val windowBounds = automation.windows.filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        val windowBounds = automation.currentFixtureWindows().filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
             .map { Rect().also(it::getBoundsInScreen) }
         assertTrue("Key $description at $bounds must land inside the on-screen keyboard: $windowBounds",
             windowBounds.any { it.contains(bounds.centerX(), bounds.centerY()) })
@@ -768,7 +775,7 @@ class NatiqClipboardImeTest {
         val menuKey = app.getString(R.string.natiq_layout_menu)
         val menuLabel = app.getString(label)
         val listId = app.resources.getResourceName(R.id.natiq_mode_choices)
-        fun menu(): AccessibilityNodeInfo? = automation.windows.firstNotNullOfOrNull { window ->
+        fun menu(): AccessibilityNodeInfo? = automation.currentFixtureWindows().firstNotNullOfOrNull { window ->
             if (window.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD) null
             else window.root?.let { root ->
                 findNode(root) { it.packageName == app.packageName && it.viewIdResourceName == listId }
@@ -874,7 +881,7 @@ class NatiqClipboardImeTest {
         }
         // Touch the real editor when the emulator has not opened the keyboard automatically.
         // The fixture resets its synthetic caret after that touch.
-        if (!automation.windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }) {
+        if (!automation.currentFixtureWindows().any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }) {
             tap(editorBounds)
         }
         waitFor("NATIQ input window", windowFilter = { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }) {
@@ -911,7 +918,7 @@ class NatiqClipboardImeTest {
             it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
         }) { it.viewIdResourceName?.endsWith(":id/clipboard_strip_scroll_view") == true }
         repeat(5) {
-            val button = automation.windows.asSequence()
+            val button = automation.currentFixtureWindows().asSequence()
                 .filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
                 .mapNotNull { it.root }
                 .mapNotNull { root ->
@@ -939,7 +946,7 @@ class NatiqClipboardImeTest {
     }
 
     private fun visibleImeBounds(matches: (AccessibilityNodeInfo) -> Boolean): Rect? =
-        automation.windows.asSequence().filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        automation.currentFixtureWindows().asSequence().filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
             .mapNotNull { window ->
                 window.root?.let { root -> find(root) { it.packageName == app.packageName && matches(it) } }
             }.firstOrNull()
@@ -986,7 +993,7 @@ class NatiqClipboardImeTest {
     ): Rect {
         val end = SystemClock.uptimeMillis() + 12_000
         while (SystemClock.uptimeMillis() < end) {
-            for (window in automation.windows) {
+            for (window in automation.currentFixtureWindows()) {
                 if (!windowFilter(window)) continue
                 val root = window.root ?: continue
                 find(root, matches)?.let { return it }
@@ -994,7 +1001,7 @@ class NatiqClipboardImeTest {
             SystemClock.sleep(100)
         }
         val visible = ArrayList<String>()
-        for (window in automation.windows) {
+        for (window in automation.currentFixtureWindows()) {
             window.root?.let { summarizeFixture(it, visible) }
         }
         if (diagnoseModes) {
@@ -1006,7 +1013,7 @@ class NatiqClipboardImeTest {
                 )).use { it.readBytes() }
             }
         }
-        throw AssertionError("No visible $label; windows=" + automation.windows.map { it.type } +
+        throw AssertionError("No visible $label; windows=" + automation.currentFixtureWindows().map { it.type } +
             "; fixture nodes=" + visible.joinToString())
     }
 
@@ -1044,7 +1051,7 @@ class NatiqClipboardImeTest {
             }
             for (index in 0 until node.childCount) node.getChild(index)?.let { collect(it, windowId) }
         }
-        for (window in automation.windows) {
+        for (window in automation.currentFixtureWindows()) {
             val bounds = Rect().also(window::getBoundsInScreen)
             android.util.Log.i("NatiqImeFixture",
                 "modes window=${window.id} type=${window.type} layer=${window.layer} " +
@@ -1093,4 +1100,12 @@ class NatiqClipboardImeTest {
             }
         }
     }
+}
+
+// Oreo retains stale child nodes after replacing a keyboard or Compose panel.
+// UiAutomation.setServiceInfo on API 26 clears AccessibilityInteractionClient's
+// cache. Reapply identical flags so every assertion reads the live window.
+internal fun android.app.UiAutomation.currentFixtureWindows(): List<AccessibilityWindowInfo> {
+    if (android.os.Build.VERSION.SDK_INT == 26) setServiceInfo(serviceInfo)
+    return windows
 }

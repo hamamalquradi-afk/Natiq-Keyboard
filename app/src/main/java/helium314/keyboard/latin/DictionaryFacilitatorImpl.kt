@@ -29,6 +29,7 @@ import helium314.keyboard.latin.dictionary.ExpandableBinaryDictionary
 import helium314.keyboard.latin.dictionary.UserBinaryDictionary
 import helium314.keyboard.latin.permissions.PermissionsUtil
 import helium314.keyboard.latin.personalization.UserHistoryDictionary
+import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
 import helium314.keyboard.latin.utils.Log
@@ -57,7 +58,7 @@ import java.util.concurrent.TimeUnit
  * a client for interacting with dictionaries.
  */
 class DictionaryFacilitatorImpl : DictionaryFacilitator {
-    private var dictionaryGroups = listOf(DictionaryGroup())
+    @Volatile private var dictionaryGroups = listOf(DictionaryGroup())
 
     @Volatile
     private var mLatchForWaitingLoadingMainDictionaries = CountDownLatch(0)
@@ -233,30 +234,38 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
     private fun asyncReloadUninitializedMainDictionaries(
         context: Context, locales: Collection<Locale>, listener: DictionaryInitializationListener?
     ) {
-        val latchForWaitingLoadingMainDictionary = CountDownLatch(1)
-        mLatchForWaitingLoadingMainDictionaries = latchForWaitingLoadingMainDictionary
+        // Capture the setting and the groups together under the caller's lock.
+        // SettingsValues can be absent during initialization or teardown.
+        val useEmojiDict = Settings.getValues()?.mSuggestEmojis
+            ?: context.prefs().getBoolean(Settings.PREF_SUGGEST_EMOJIS, Defaults.PREF_SUGGEST_EMOJIS)
+        val targets = dictionaryGroups
+        val pending = locales.mapNotNull { locale ->
+            findDictionaryGroupWithLocale(targets, locale)?.takeUnless {
+                it.getDict(Dictionary.TYPE_MAIN)?.isInitialized == true
+            }?.let { it to locale }
+        }
+        val ready = CountDownLatch(1)
+        mLatchForWaitingLoadingMainDictionaries = ready
         scope.launch {
+            val loaded = mutableMapOf<DictionaryGroup, Dictionary>()
             try {
-                val useEmojiDict = Settings.getValues().mSuggestEmojis
-                val dictGroupsWithNewMainDict = locales.mapNotNull {
-                    val dictionaryGroup = findDictionaryGroupWithLocale(dictionaryGroups, it)
-                    if (dictionaryGroup == null) {
-                        Log.w(TAG, "Expected a dictionary group for $it but none found")
-                        return@mapNotNull null // This should never happen
+                for ((group, locale) in pending) {
+                    synchronized(this@DictionaryFacilitatorImpl) {
+                        if (targets !== dictionaryGroups) return@launch
                     }
-                    if (dictionaryGroup.getDict(Dictionary.TYPE_MAIN)?.isInitialized == true) null
-                    else dictionaryGroup to DictionaryFactory.createMainDictionaryCollection(context, it, useEmojiDict)
+                    loaded[group] = DictionaryFactory.createMainDictionaryCollection(context, locale, useEmojiDict)
                 }
-                synchronized(this) {
-                    dictGroupsWithNewMainDict.forEach { (dictGroup, mainDict) ->
-                        dictGroup.setMainDict(mainDict)
-                    }
+                synchronized(this@DictionaryFacilitatorImpl) {
+                    if (targets !== dictionaryGroups) return@launch
+                    loaded.forEach { (group, dict) -> group.setMainDict(dict) }
+                    loaded.clear() // Ownership transferred to the live groups.
                 }
-
                 listener?.onUpdateMainDictionaryAvailability(hasAtLeastOneInitializedMainDictionary())
-                latchForWaitingLoadingMainDictionary.countDown()
             } catch (e: Throwable) {
                 Log.e(TAG, "could not initialize main dictionaries for $locales", e)
+            } finally {
+                ready.countDown()
+                loaded.values.forEach { it.close() }
             }
         }
     }
@@ -702,7 +711,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 /** A group of dictionaries that work together for a single language. */
 private class DictionaryGroup(
     val locale: Locale = Locale(""),
-    private var mainDict: Dictionary? = null,
+    @Volatile private var mainDict: Dictionary? = null,
     subDicts: Map<String, ExpandableBinaryDictionary> = emptyMap(),
     context: Context? = null
 ) {

@@ -899,6 +899,8 @@ class NatiqClipboardSettingsTest {
 
     private fun openClipboardSettings() {
         awaitNode("settings home") { label(it, app.getString(R.string.ime_settings)) }
+        // Do not send navigation actions to the initial, still transitioning Compose tree.
+        automation.waitForIdle(300, 8_000)
         val preferences = app.getString(R.string.settings_screen_preferences)
         val preferencesControl = awaitNode("clickable Preferences menu in Settings home") { node ->
             label(node, preferences) && clickableAncestor(node) != null
@@ -1057,7 +1059,7 @@ class NatiqClipboardSettingsTest {
             if (node.isVisibleToUser) add(node)
             for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)
         }
-        automation.windows.filter { window ->
+        automation.currentFixtureWindows().filter { window ->
             window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
         }.forEach { it.root?.let(::visit) }
     }

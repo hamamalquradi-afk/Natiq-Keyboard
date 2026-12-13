@@ -15,6 +15,28 @@ import org.junit.Test
 import java.util.Locale
 
 class NatiqDictionariesTest {
+    @Test fun replacingOrClosingAPendingDictionaryCannotRepublishTheOldLanguage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = DictionaryFacilitatorImpl()
+        fun load(locale: Locale) {
+            manager.resetDictionaries(context, locale, false, false, false, true, "natiq_qa_", null)
+        }
+        try {
+            load(Locale.US)
+            val arabic = Locale.forLanguageTag("ar-YE")
+            load(arabic)
+            manager.waitForLoadingMainDictionaries(15, java.util.concurrent.TimeUnit.SECONDS)
+            assertEquals(arabic, manager.getMainLocale())
+            assertTrue(manager.hasAtLeastOneInitializedMainDictionary())
+            load(Locale.UK)
+        } finally {
+            manager.closeDictionaries()
+        }
+        manager.waitForLoadingMainDictionaries(15, java.util.concurrent.TimeUnit.SECONDS)
+        assertFalse(manager.isActive())
+        assertFalse(manager.hasAtLeastOneInitializedMainDictionary())
+    }
+
     @Test fun bundledDictionariesLoadAndReturnRealSuggestionsOffline() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val proximity = ProximityInfo(1, 1, 100, 100, 10, 10, emptyList(), TouchPositionCorrection())
