@@ -456,6 +456,9 @@ class NatiqClipboardImeTest {
                     it.contentDescription?.toString() == app.getString(R.string.spoken_description_action_previous)
             })
             hostText(PREFIX + emoji + SUFFIX)
+            tapKey(app.getString(R.string.spoken_description_to_alpha))
+            keyBounds(app.getString(R.string.natiq_layout_menu))
+            hostText(PREFIX + emoji + SUFFIX)
         } finally {
             helium314.keyboard.keyboard.emoji.NatiqEmojiFavorites.save(prefs, previous)
         }
@@ -793,15 +796,10 @@ class NatiqClipboardImeTest {
             tap(it)
             assertMainKeyboard()
         }
-        val searchKey = app.getString(R.string.spoken_description_search)
-        if (visibleImeBounds { it.contentDescription == searchKey } != null) {
-            // A previous failed emoji case must not strand later cases in its palette.
-            visibleImeBounds {
-                it.contentDescription == app.getString(R.string.spoken_description_to_alpha)
-            }?.let {
-                tap(it)
-                assertMainKeyboard()
-            }
+        if (visibleImeBounds { it.viewIdResourceName?.endsWith(":id/emoji_tab_strip") == true } != null) {
+            // Recover the normal keyboard if a previous assertion left the emoji palette open.
+            tapKey(app.getString(R.string.spoken_description_to_alpha))
+            keyBounds(app.getString(R.string.natiq_layout_menu))
         }
         return host
     }
