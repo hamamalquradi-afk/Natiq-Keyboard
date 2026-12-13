@@ -626,12 +626,15 @@ class AllColors(private val colorMap: EnumMap<ColorType, Int>, override val them
 }
 
 /** Keep the selected palette behind the photo, rather than exposing the editor below the IME. */
-private fun withCustomBackgroundAppearance(view: View, photo: Drawable, @ColorInt palette: Int): Drawable {
-    val width = view.width
-    val height = view.height
+private fun withCustomBackgroundAppearance(view: View, photo: Drawable, @ColorInt palette: Int): Drawable =
+    renderCustomBackgroundPhoto(view.context, photo, view.width, view.height, palette)
+
+internal fun renderCustomBackgroundPhoto(
+    context: Context, photo: Drawable, width: Int, height: Int, @ColorInt palette: Int
+): Drawable {
     if (width <= 0 || height <= 0) return photo
-    if (BuildConfig.BUILD_TYPE != "preview") return photo.toBitmap(width, height).toDrawable(view.context.resources)
-    val prefs = view.context.prefs()
+    if (BuildConfig.BUILD_TYPE != "preview") return photo.toBitmap(width, height).toDrawable(context.resources)
+    val prefs = context.prefs()
     val opacity = prefs.getInt(Settings.PREF_NATIQ_BACKGROUND_OPACITY, Settings.NATIQ_BACKGROUND_OPACITY_DEFAULT)
         .coerceIn(0, 100)
     val brightness = prefs.getInt(Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS, Settings.NATIQ_BACKGROUND_BRIGHTNESS_DEFAULT)
@@ -643,7 +646,7 @@ private fun withCustomBackgroundAppearance(view: View, photo: Drawable, @ColorIn
             fit == Settings.NATIQ_BACKGROUND_FIT_CROP)) {
         scaleKeyboardPhoto(photo.bitmap, width, height, crop = fit == Settings.NATIQ_BACKGROUND_FIT_CROP)
     } else photo.toBitmap(width, height)
-    val drawable = overlay.toDrawable(view.context.resources).mutate()
+    val drawable = overlay.toDrawable(context.resources).mutate()
     if (brightness != Settings.NATIQ_BACKGROUND_BRIGHTNESS_DEFAULT) {
         val scale = brightness / 100f
         drawable.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(scale, scale, scale, 1f) })

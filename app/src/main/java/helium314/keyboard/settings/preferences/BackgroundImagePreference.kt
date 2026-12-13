@@ -2,28 +2,42 @@
 package helium314.keyboard.settings.preferences
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
+import android.graphics.drawable.BitmapDrawable
 import android.os.Build
 import android.system.ErrnoException
 import android.system.Os
 import androidx.annotation.RequiresApi
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.KeyboardTheme
+import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.common.ColorType
+import helium314.keyboard.latin.common.renderCustomBackgroundPhoto
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.IntentUtils
@@ -119,14 +133,18 @@ fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
         )
     }
     if (showSelectionDialog) {
+        val currentFile = getFile()
         ConfirmationDialog(
             onDismissRequest = { showSelectionDialog = false },
-            title = { Text(stringResource(R.string.customize_background_image)) },
+            title = { Text(setting.title) },
+            content = if (BuildConfig.BUILD_TYPE == "preview") {
+                { BackgroundPhotoPreview(currentFile, isNight, isLandscape) }
+            } else null,
             confirmButtonText = stringResource(R.string.button_load_custom),
             onConfirmed = { launcher.launch(intent) },
             neutralButtonText = stringResource(R.string.delete),
             onNeutral = {
-                getFile().delete()
+                currentFile.delete()
                 Settings.clearCachedBackgroundImages()
                 KeyboardSwitcher.getInstance().setThemeNeedsReload()
                 showSelectionDialog = false
@@ -135,6 +153,62 @@ fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
     }
     if (showErrorDialog) {
         InfoDialog(stringResource(R.string.file_read_error)) { showErrorDialog = false }
+    }
+}
+
+@Composable
+private fun BackgroundPhotoPreview(file: File, night: Boolean, landscape: Boolean) {
+    val context = LocalContext.current
+    val prefs = context.prefs()
+    val theme = if (night) prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)
+        ?: Defaults.PREF_THEME_COLORS_NIGHT
+    else prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) ?: Defaults.PREF_THEME_COLORS
+    val palette = remember(context, theme, night) {
+        KeyboardTheme.getPalettePreview(Settings.getDayNightContext(context, night), theme, night)
+            .get(ColorType.MAIN_BACKGROUND)
+    }
+    val photo by produceState<Bitmap?>(null, file, landscape, palette) {
+        value = withContext(Dispatchers.IO) { renderSavedBackgroundPreview(context, file, landscape, palette) }
+    }
+    val preview = photo
+    if (preview != null) {
+        Image(
+            bitmap = preview.asImageBitmap(),
+            contentDescription = stringResource(R.string.natiq_theme_background_preview),
+            modifier = Modifier.fillMaxWidth().aspectRatio(preview.width.toFloat() / preview.height),
+        )
+    }
+}
+
+internal fun renderSavedBackgroundPreview(
+    context: Context, file: File, landscape: Boolean, palette: Int
+): Bitmap? {
+    if (!file.isFile || file.length() > BACKGROUND_BYTE_LIMIT) return null
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        val largestAxis = maxOf(bounds.outWidth, bounds.outHeight)
+        if (largestAxis !in 1..BACKGROUND_AXIS_LIMIT || minOf(bounds.outWidth, bounds.outHeight) < 1) return null
+        var sample = 1
+        while ((largestAxis + sample - 1) / sample > 1024) sample *= 2
+        val photo = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: return null
+        try {
+            val width = 480
+            val height = if (landscape) 126 else 206
+            val drawable = renderCustomBackgroundPhoto(context, BitmapDrawable(context.resources, photo),
+                width, height, palette)
+            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { rendered ->
+                drawable.setBounds(0, 0, width, height)
+                drawable.draw(Canvas(rendered))
+            }
+        } finally {
+            photo.recycle()
+        }
+    } catch (_: IllegalArgumentException) {
+        null
+    } catch (_: SecurityException) {
+        null
     }
 }
 

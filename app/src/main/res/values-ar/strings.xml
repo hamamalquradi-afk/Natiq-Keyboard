@@ -601,4 +601,5 @@
     <string name="natiq_theme_photo_stretch">ملء بالتمديد</string>
     <string name="natiq_theme_photo_contain">عرض الصورة كاملة</string>
     <string name="natiq_theme_photo_crop">ملء بالقص من الوسط</string>
+    <string name="natiq_theme_background_preview">معاينة صورة خلفية لوحة المفاتيح الحالية</string>
 </resources>

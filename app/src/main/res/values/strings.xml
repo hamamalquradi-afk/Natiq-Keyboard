@@ -1357,4 +1357,5 @@ New dictionary:
     <string name="natiq_theme_photo_stretch">Stretch to fill</string>
     <string name="natiq_theme_photo_contain">Fit entire photo</string>
     <string name="natiq_theme_photo_crop">Fill by cropping the center</string>
+    <string name="natiq_theme_background_preview">Current keyboard background preview</string>
 </resources>

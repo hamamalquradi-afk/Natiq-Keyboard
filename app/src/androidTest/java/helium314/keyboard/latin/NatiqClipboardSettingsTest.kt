@@ -27,6 +27,7 @@ import helium314.keyboard.latin.utils.getStringResourceOrName
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.dialogs.NatiqThemeSearch
 import helium314.keyboard.settings.preferences.replaceBackgroundImage
+import helium314.keyboard.settings.preferences.renderSavedBackgroundPreview
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,6 +88,69 @@ class NatiqClipboardSettingsTest {
             edit.apply()
             rendered.recycle()
             original.recycle()
+        }
+    }
+
+    @Test fun settingsShowsCurrentBackgroundPreviewWithoutChangingTheSavedPhoto() {
+        val prefs = app.prefs()
+        val dayNight = Settings.PREF_THEME_DAY_NIGHT
+        val fit = Settings.PREF_NATIQ_BACKGROUND_FIT
+        val oldDayNight = if (prefs.contains(dayNight)) prefs.getBoolean(dayNight, false) else null
+        val opacity = Settings.PREF_NATIQ_BACKGROUND_OPACITY
+        val brightness = Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS
+        val oldFit = prefs.getString(fit, null)
+        val oldOpacity = if (prefs.contains(opacity)) prefs.getInt(opacity, 100) else null
+        val oldBrightness = if (prefs.contains(brightness)) prefs.getInt(brightness, 100) else null
+        val file = Settings.getCustomBackgroundFile(app, false, false)
+        assertFalse("The disposable fixture must not have an existing background to overwrite", file.exists())
+        val photo = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        val png = ByteArrayOutputStream().use {
+            photo.eraseColor(Color.GREEN)
+            assertTrue(photo.compress(Bitmap.CompressFormat.PNG, 100, it))
+            it.toByteArray()
+        }
+        photo.recycle()
+        val settings = launchSettings()
+        try {
+            assertTrue(replaceBackgroundImage(file) { png.inputStream() })
+            assertTrue(prefs.edit().putBoolean(dayNight, false)
+                .putString(fit, Settings.NATIQ_BACKGROUND_FIT_CONTAIN).remove(opacity).remove(brightness).commit())
+            val preview = checkNotNull(renderSavedBackgroundPreview(app, file, false, Color.MAGENTA))
+            val widePreview = checkNotNull(renderSavedBackgroundPreview(app, file, true, Color.MAGENTA))
+            try {
+                assertEquals(Color.MAGENTA, preview.getPixel(0, 0))
+                assertEquals(Color.GREEN, preview.getPixel(preview.width / 2, preview.height / 2))
+                assertEquals(Color.MAGENTA, widePreview.getPixel(0, 0))
+                assertEquals(Color.GREEN, widePreview.getPixel(widePreview.width / 2, widePreview.height / 2))
+                assertTrue(widePreview.height < preview.height)
+            } finally {
+                preview.recycle()
+                widePreview.recycle()
+            }
+            openAppearance()
+            val title = app.getString(R.string.customize_background_image)
+            val row = scrollToPreference(title)
+            val action = checkNotNull(clickableAncestor(row))
+            if (!action.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(action)
+            val description = app.getString(R.string.natiq_theme_background_preview)
+            awaitNode("visible saved keyboard background thumbnail") { it.contentDescription?.toString() == description }
+            assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+            awaitSettled("closed thumbnail while keeping Appearance visible") { visible ->
+                visible.none { it.contentDescription?.toString() == description } &&
+                    visible.any { label(it, app.getString(R.string.settings_screen_appearance)) }
+            }
+            assertArrayEquals(png, file.readBytes())
+            assertEquals(Settings.NATIQ_BACKGROUND_FIT_CONTAIN, prefs.getString(fit, null))
+        } finally {
+            instrumentation.runOnMainSync { settings.finish() }
+            val edit = prefs.edit()
+            if (oldDayNight == null) edit.remove(dayNight) else edit.putBoolean(dayNight, oldDayNight)
+            if (oldFit == null) edit.remove(fit) else edit.putString(fit, oldFit)
+            if (oldOpacity == null) edit.remove(opacity) else edit.putInt(opacity, oldOpacity)
+            if (oldBrightness == null) edit.remove(brightness) else edit.putInt(brightness, oldBrightness)
+            edit.apply()
+            file.delete()
+            Settings.clearCachedBackgroundImages()
         }
     }
 
