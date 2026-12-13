@@ -27,6 +27,7 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.getStringResourceOrName
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.dialogs.NatiqThemeSearch
+import helium314.keyboard.settings.dialogs.NatiqThemeSearch.Category
 import helium314.keyboard.settings.preferences.replaceBackgroundImage
 import helium314.keyboard.settings.preferences.installStagedBackground
 import helium314.keyboard.settings.preferences.stageBackgroundImage
@@ -65,6 +66,19 @@ class NatiqClipboardSettingsTest {
         val day = KeyboardTheme.getAvailableDefaultColors(app.prefs(), false)
         val night = KeyboardTheme.getAvailableDefaultColors(app.prefs(), true)
         assertTrue(day.containsAll(ids) && night.containsAll(ids))
+        val grouped = mapOf(Category.NATURE to 3, Category.HERITAGE to 5, Category.MINIMAL to 4)
+        assertEquals(12, grouped.entries.sumOf { (category, size) ->
+            val matches = ids.count { NatiqThemeSearch.inCategory(category, it, isCustom = false) }
+            assertEquals(size, matches)
+            matches
+        })
+        assertTrue(ids.all { id -> grouped.keys.count { NatiqThemeSearch.inCategory(it, id, false) } == 1 })
+        assertTrue(NatiqThemeSearch.inCategory(Category.ALL, KeyboardTheme.THEME_DARK, false))
+        assertFalse(NatiqThemeSearch.inCategory(Category.NATURE, KeyboardTheme.THEME_DARK, false))
+        assertTrue(NatiqThemeSearch.inCategory(Category.CUSTOM, "saved user palette", true))
+        assertFalse(NatiqThemeSearch.inCategory(Category.CUSTOM, "natiq_aden_coast", false))
+        assertTrue(NatiqThemeSearch.matches("ساحل", "ساحل عدن", "natiq_aden_coast") &&
+            NatiqThemeSearch.inCategory(Category.NATURE, "natiq_aden_coast", false))
         for (id in ids) {
             val englishName = id.getStringResourceOrName("theme_name_", english)
             val arabicName = id.getStringResourceOrName("theme_name_", arabic)

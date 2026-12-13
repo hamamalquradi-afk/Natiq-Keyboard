@@ -1376,4 +1376,10 @@ New dictionary:
     <string name="theme_name_natiq_rose_ink">Rose Ink</string>
     <string name="theme_name_natiq_copper_workshop">Copper Workshop</string>
     <string name="theme_name_natiq_arctic_glass">Arctic Glass</string>
+    <string name="natiq_theme_categories">Categories</string>
+    <string name="natiq_theme_category_all">All themes</string>
+    <string name="natiq_theme_category_nature">Nature</string>
+    <string name="natiq_theme_category_heritage">Heritage</string>
+    <string name="natiq_theme_category_minimal">Minimal</string>
+    <string name="natiq_theme_category_custom">My themes</string>
 </resources>

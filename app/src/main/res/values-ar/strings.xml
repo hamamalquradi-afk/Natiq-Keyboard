@@ -620,4 +620,10 @@
     <string name="theme_name_natiq_rose_ink">حبر الورد</string>
     <string name="theme_name_natiq_copper_workshop">ورشة النحاس</string>
     <string name="theme_name_natiq_arctic_glass">زجاج قطبي</string>
+    <string name="natiq_theme_categories">الفئات</string>
+    <string name="natiq_theme_category_all">كل الثيمات</string>
+    <string name="natiq_theme_category_nature">الطبيعة</string>
+    <string name="natiq_theme_category_heritage">التراث</string>
+    <string name="natiq_theme_category_minimal">البساطة</string>
+    <string name="natiq_theme_category_custom">ثيماتي</string>
 </resources>

@@ -7,6 +7,29 @@ import java.util.Locale
 
 /** Filter locally without changing theme identifiers or displayed names. */
 internal object NatiqThemeSearch {
+    enum class Category { ALL, NATURE, HERITAGE, MINIMAL, CUSTOM }
+
+    private val categories = mapOf(
+        "natiq_aden_coast" to Category.NATURE,
+        "natiq_palm_oasis" to Category.NATURE,
+        "natiq_arctic_glass" to Category.NATURE,
+        "natiq_sanaa_indigo" to Category.HERITAGE,
+        "natiq_shibam_clay" to Category.HERITAGE,
+        "natiq_coffee_dawn" to Category.HERITAGE,
+        "natiq_sandstone" to Category.HERITAGE,
+        "natiq_copper_workshop" to Category.HERITAGE,
+        "natiq_preview" to Category.MINIMAL,
+        "natiq_obsidian" to Category.MINIMAL,
+        "natiq_rose_ink" to Category.MINIMAL,
+        "natiq_mint_paper" to Category.MINIMAL,
+    )
+
+    fun inCategory(category: Category, id: String, isCustom: Boolean): Boolean = when (category) {
+        Category.ALL -> true
+        Category.CUSTOM -> isCustom
+        else -> !isCustom && categories[id] == category
+    }
+
     private const val PREF_FAVORITE_THEMES = "natiq_favorite_color_themes"
 
     fun loadFavorites(prefs: SharedPreferences): Set<String> =

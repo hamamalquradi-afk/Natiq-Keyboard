@@ -7,9 +7,12 @@ import android.content.Intent
 import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,6 +26,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -88,6 +93,14 @@ import kotlinx.serialization.json.Json
 import java.util.EnumMap
 import androidx.core.content.edit
 
+private fun NatiqThemeSearch.Category.labelRes(): Int = when (this) {
+    NatiqThemeSearch.Category.ALL -> R.string.natiq_theme_category_all
+    NatiqThemeSearch.Category.NATURE -> R.string.natiq_theme_category_nature
+    NatiqThemeSearch.Category.HERITAGE -> R.string.natiq_theme_category_heritage
+    NatiqThemeSearch.Category.MINIMAL -> R.string.natiq_theme_category_minimal
+    NatiqThemeSearch.Category.CUSTOM -> R.string.natiq_theme_category_custom
+}
+
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ColorThemePickerDialog(
@@ -122,20 +135,23 @@ fun ColorThemePickerDialog(
     var previewTheme by remember { mutableStateOf<String?>(null) }
     var previewMode by remember { mutableStateOf(false) }
     var favoritesOnly by remember { mutableStateOf(false) }
+    var category by remember { mutableStateOf(NatiqThemeSearch.Category.ALL) }
+    var categoryMenuOpen by remember { mutableStateOf(false) }
     var favorites by remember { mutableStateOf(NatiqThemeSearch.loadFavorites(prefs)) }
     fun updateFavorite(item: String) {
         favorites = NatiqThemeSearch.toggleFavorite(favorites, item)
         NatiqThemeSearch.saveFavorites(prefs, favorites)
     }
     val colors = listOf("") + userColors + defaultColors
-    val visibleColors = if (query.isBlank() && !favoritesOnly) colors else colors.filter { item ->
-        item.isNotEmpty() && (!favoritesOnly || item in favorites) && NatiqThemeSearch.matches(
-            query, item.getStringResourceOrName("theme_name_", ctx), item
-        )
+    val filtering = query.isNotBlank() || favoritesOnly || category != NatiqThemeSearch.Category.ALL
+    val visibleColors = if (!filtering) colors else colors.filter { item ->
+        item.isNotEmpty() && (!favoritesOnly || item in favorites) &&
+            NatiqThemeSearch.inCategory(category, item, item in userColors && item !in defaultColors) &&
+            NatiqThemeSearch.matches(query, item.getStringResourceOrName("theme_name_", ctx), item)
     }
     val state = rememberLazyListState()
-    LaunchedEffect(selectedColor, query, favoritesOnly) {
-        if (query.isNotBlank() || favoritesOnly) {
+    LaunchedEffect(selectedColor, query, favoritesOnly, category) {
+        if (filtering) {
             if (visibleColors.isNotEmpty()) state.scrollToItem(0)
         } else {
             val index = colors.indexOf(selectedColor)
@@ -177,7 +193,11 @@ fun ColorThemePickerDialog(
                             } else null,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             FilterChip(
                                 selected = favoritesOnly,
                                 onClick = { favoritesOnly = !favoritesOnly },
@@ -188,6 +208,27 @@ fun ColorThemePickerDialog(
                                 onClick = { previewMode = !previewMode },
                                 label = { Text(stringResource(R.string.natiq_theme_preview)) },
                             )
+                            Box {
+                                FilterChip(
+                                    selected = category != NatiqThemeSearch.Category.ALL,
+                                    onClick = { categoryMenuOpen = true },
+                                    label = { Text(stringResource(
+                                        if (category == NatiqThemeSearch.Category.ALL) R.string.natiq_theme_categories
+                                        else category.labelRes()
+                                    )) },
+                                )
+                                DropdownMenu(expanded = categoryMenuOpen, onDismissRequest = { categoryMenuOpen = false }) {
+                                    for (entry in NatiqThemeSearch.Category.entries) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(entry.labelRes())) },
+                                            onClick = {
+                                                category = entry
+                                                categoryMenuOpen = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                     if (visibleColors.isEmpty()) {
