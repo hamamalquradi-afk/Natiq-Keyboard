@@ -5,7 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -114,6 +118,7 @@ fun ColorThemePickerDialog(
 
     val searchEnabled = BuildConfig.BUILD_TYPE == "preview"
     var query by remember { mutableStateOf("") }
+    var previewTheme by remember { mutableStateOf<String?>(null) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var favorites by remember { mutableStateOf(NatiqThemeSearch.loadFavorites(prefs)) }
     fun updateFavorite(item: String) {
@@ -187,12 +192,19 @@ fun ColorThemePickerDialog(
                                 if (item == "") {
                                     AddColorRow(onDismissRequest, userColors, targetScreen, setting.key)
                                 } else {
-                                    ColorItemRow(
-                                        onDismissRequest, item, item == selectedColor, item in userColors,
-                                        targetScreen, setting.key, item in favorites,
-                                        if (searchEnabled) ({ updateFavorite(item) }) else null,
-                                        onDeleted = { if (searchEnabled && item in favorites) updateFavorite(item) },
-                                    )
+                                    Column {
+                                        ColorItemRow(
+                                            onDismissRequest, item, item == selectedColor, item in userColors,
+                                            targetScreen, setting.key, item in favorites,
+                                            if (searchEnabled) ({ updateFavorite(item) }) else null,
+                                            onDeleted = { if (searchEnabled && item in favorites) updateFavorite(item) },
+                                        )
+                                        if (searchEnabled) {
+                                            TextButton(onClick = { previewTheme = item }) {
+                                                Text(stringResource(R.string.natiq_theme_preview))
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -201,6 +213,46 @@ fun ColorThemePickerDialog(
             }
         },
     )
+    previewTheme?.let { selected ->
+        val palette = remember(selected, isNight, ctx) { KeyboardTheme.getPalettePreview(ctx, selected, isNight) }
+        ThreeButtonAlertDialog(
+            onDismissRequest = { previewTheme = null },
+            title = { Text(stringResource(R.string.natiq_theme_preview_title, selected.getStringResourceOrName("theme_name_", ctx))) },
+            content = {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(Color(palette.get(ColorType.MAIN_BACKGROUND)), RoundedCornerShape(8.dp))
+                        .padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (letter in listOf("أ", "ب", "ت", "A", "B", "C")) {
+                            Text(
+                                letter,
+                                color = Color(palette.get(ColorType.KEY_TEXT)),
+                                modifier = Modifier
+                                    .background(Color(palette.get(ColorType.KEY_BACKGROUND)), RoundedCornerShape(5.dp))
+                                    .padding(horizontal = 6.dp, vertical = 7.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.natiq_theme_preview_sample),
+                        color = Color(palette.get(ColorType.FUNCTIONAL_KEY_TEXT)),
+                        modifier = Modifier.fillMaxWidth()
+                            .background(Color(palette.get(ColorType.FUNCTIONAL_KEY_BACKGROUND)), RoundedCornerShape(5.dp))
+                            .padding(8.dp),
+                    )
+                }
+            },
+            confirmButtonText = stringResource(R.string.natiq_theme_apply),
+            onConfirmed = {
+                prefs.edit { putString(setting.key, selected) }
+                KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                onDismissRequest()
+            },
+        )
+    }
     var errorDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val loadFilePicker = filePicker { uri ->

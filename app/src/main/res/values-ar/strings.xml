@@ -587,4 +587,8 @@
     <string name="natiq_theme_favorites">المفضّلة</string>
     <string name="natiq_theme_favorite">إضافة %1$s إلى المفضّلة</string>
     <string name="natiq_theme_unfavorite">إزالة %1$s من المفضّلة</string>
+    <string name="natiq_theme_preview">معاينة الألوان</string>
+    <string name="natiq_theme_preview_title">معاينة: %1$s</string>
+    <string name="natiq_theme_preview_sample">عينة من ألوان المفاتيح</string>
+    <string name="natiq_theme_apply">تطبيق الألوان</string>
 </resources>

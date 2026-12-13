@@ -1343,4 +1343,8 @@ New dictionary:
     <string name="natiq_theme_favorites">Favorites</string>
     <string name="natiq_theme_favorite">Add %1$s to favorites</string>
     <string name="natiq_theme_unfavorite">Remove %1$s from favorites</string>
+    <string name="natiq_theme_preview">Preview colors</string>
+    <string name="natiq_theme_preview_title">Preview: %1$s</string>
+    <string name="natiq_theme_preview_sample">Sample key colors</string>
+    <string name="natiq_theme_apply">Apply colors</string>
 </resources>
