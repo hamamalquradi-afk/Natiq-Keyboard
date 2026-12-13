@@ -715,29 +715,60 @@ class NatiqClipboardImeTest {
         return bounds
     }
     private fun selectMode(label: Int) {
-        tapKey(app.getString(R.string.natiq_layout_menu))
+        val menuKey = app.getString(R.string.natiq_layout_menu)
         val menuLabel = app.getString(label)
+        val listId = app.resources.getResourceName(R.id.natiq_mode_choices)
+        fun menu(): AccessibilityNodeInfo? = automation.windows.firstNotNullOfOrNull { window ->
+            if (window.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD) null
+            else window.root?.let { root ->
+                findNode(root) { it.packageName == app.packageName && it.viewIdResourceName == listId }
+            }
+        }
         fun mode(node: AccessibilityNodeInfo) =
             node.packageName == app.packageName && node.text?.toString() == menuLabel
-        fun findModeList(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-            if (node.packageName == app.packageName && node.isVisibleToUser &&
-                node.className?.toString() == "android.widget.ListView" && node.isScrollable) return node
-            return (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let(::findModeList) }
-        }
+
+        tapKey(menuKey)
+        val firstOpen = SystemClock.uptimeMillis() + 1_000
+        var menuWasVisible = false
+        var retriedOpen = false
         var scrolls = 0
-        val deadline = SystemClock.uptimeMillis() + 2_000
+        var nextScroll = firstOpen
+        val deadline = SystemClock.uptimeMillis() + 9_000
         while (SystemClock.uptimeMillis() < deadline) {
-            visibleImeBounds(::mode)?.let { tap(it); return }
-            if (scrolls < 2) {
-                val list = automation.windows.firstNotNullOfOrNull { window ->
-                    if (window.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) window.root?.let(::findModeList)
-                    else null
+            val now = SystemClock.uptimeMillis()
+            val list = menu()
+            if (list != null) {
+                menuWasVisible = true
+                findNode(list, ::mode)?.let { row ->
+                    // Dispatch the Android ListView row's accessibility click when exposed.
+                    // Older versions without the action still use a real touch inside the list.
+                    if (AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK in row.actionList &&
+                        row.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+                    val rowBounds = Rect().also(row::getBoundsInScreen)
+                    val listBounds = Rect().also(list::getBoundsInScreen)
+                    if (rowBounds.intersect(listBounds)) {
+                        tap(rowBounds)
+                        return
+                    }
                 }
-                if (list?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true) scrolls++
+                if (now >= nextScroll && scrolls < 3 && list.isScrollable &&
+                    list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
+                    scrolls++
+                    nextScroll = now + 350
+                }
+            } else if (!menuWasVisible && !retriedOpen && now >= firstOpen) {
+                // Retry opening only if it never appeared and the keyboard's same menu key is still visible.
+                visibleImeBounds { it.contentDescription?.toString() == menuKey }?.let { bounds ->
+                    retriedOpen = true
+                    tap(bounds)
+                }
             }
-            SystemClock.sleep(150)
+            SystemClock.sleep(100)
         }
-        tap(waitFor("keyboard mode $menuLabel", diagnoseModes = true, matches = ::mode))
+        // Keep the original failure diagnostics, without accepting a row from a different panel.
+        tap(waitFor("keyboard mode $menuLabel", diagnoseModes = true) { node ->
+            mode(node) && generateSequence(node.parent) { it.parent }.any { it.viewIdResourceName == listId }
+        })
     }
 
     private fun prepareClipboard(): ClipboardDao {

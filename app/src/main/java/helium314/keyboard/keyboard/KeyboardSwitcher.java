@@ -474,6 +474,7 @@ public final class KeyboardSwitcher {
         }
         final var colors = Settings.getValues().mColors;
         final ListView choices = new ListView(mThemeContext);
+        choices.setId(R.id.natiq_mode_choices);
         choices.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);
         choices.setBackgroundColor(colors.get(ColorType.MAIN_BACKGROUND) | 0xFF000000);
         choices.setFocusable(false);
