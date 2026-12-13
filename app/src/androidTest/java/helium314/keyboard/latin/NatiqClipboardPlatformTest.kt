@@ -160,7 +160,7 @@ class NatiqClipboardPlatformTest {
         val untouched = "نص اصطناعي آخر / unselected"
         check(!app.getDatabasePath(name).exists())
         try {
-            val folder = Database(app, name).use { db ->
+            val folder = Database(app, name).withDatabase { db ->
                 val dao = ClipboardDao(db, AndroidClipboardKeyProvider)
                 dao.addClip(206, true, moved)
                 dao.addClip(207, false, untouched)
@@ -179,7 +179,7 @@ class NatiqClipboardPlatformTest {
                 }
                 folder
             }
-            Database(app, name).use { db ->
+            Database(app, name).withDatabase { db ->
                 val dao = ClipboardDao(db, AndroidClipboardKeyProvider)
                 assertEquals(listOf(folder), dao.folders())
                 val rows = dao.textHistorySnapshot()
@@ -204,7 +204,7 @@ class NatiqClipboardPlatformTest {
         val name = "natiq-clipboard-long-fixture.db"
         check(!app.getDatabasePath(name).exists())
         try {
-            val rowId = Database(app, name).use { db ->
+            val rowId = Database(app, name).withDatabase { db ->
                 val dao = ClipboardDao(db, AndroidClipboardKeyProvider)
                 dao.addClip(206, true, text)
                 val row = dao.textHistorySnapshot().single()
@@ -219,7 +219,7 @@ class NatiqClipboardPlatformTest {
                 }
                 row.entry.id
             }
-            Database(app, name).use { reopened ->
+            Database(app, name).withDatabase { reopened ->
                 val row = checkNotNull(ClipboardDao(reopened, AndroidClipboardKeyProvider).findById(rowId))
                 assertTrue("Clipboard text changed after SQLite reopen", row.text == text)
                 assertTrue(row.isPinned)
@@ -237,7 +237,7 @@ class NatiqClipboardPlatformTest {
         fun fixture(number: Int) = "NATIQ capacity $number • ناطق"
         check(!app.getDatabasePath(name).exists())
         try {
-            Database(app, name).use { db ->
+            Database(app, name).withDatabase { db ->
                 val dao = ClipboardDao(db, AndroidClipboardKeyProvider)
                 for (i in 0 until total) dao.addClip(firstTimestamp + i, false, fixture(i))
                 assertEquals(total, dao.getAll().size)
@@ -251,7 +251,7 @@ class NatiqClipboardPlatformTest {
                     assertEquals(total, cursor.getInt(3))
                 }
             }
-            Database(app, name).use { db ->
+            Database(app, name).withDatabase { db ->
                 val rows = ClipboardDao(db, AndroidClipboardKeyProvider).textHistorySnapshot()
                 assertEquals(total, rows.size)
                 rows.forEachIndexed { index, row ->
@@ -270,7 +270,7 @@ class NatiqClipboardPlatformTest {
         val name = "natiq-clipboard-full-fixture.db"
         check(!app.getDatabasePath(name).exists())
         try {
-            Database(app, name).use { db ->
+            Database(app, name).withDatabase { db ->
                 val dao = ClipboardDao(db, AndroidClipboardKeyProvider)
                 dao.addClip(1, true, "Pinned control")
                 dao.addClip(2, false, "Recent control")
@@ -300,7 +300,7 @@ class NatiqClipboardPlatformTest {
                 }
                 dao.addClip(4, false, "Recovered")
             }
-            Database(app, name).use { db ->
+            Database(app, name).withDatabase { db ->
                 val restored = ClipboardDao(db, AndroidClipboardKeyProvider).textHistorySnapshot()
                 assertEquals(listOf("Pinned control", "Recent control", "Recovered"),
                     restored.map { it.text }.sorted())
@@ -318,7 +318,24 @@ class NatiqClipboardPlatformTest {
         assertTrue("Denial should have an error and no image bytes", error.isNotEmpty() && bytes.isEmpty())
     }
 
+    // SQLiteOpenHelper did not implement AutoCloseable on Android 8.
+    private inline fun <T> Database.withDatabase(block: (Database) -> T): T =
+        try { block(this) } finally { close() }
+
     private fun executeShell(command: String): Pair<ByteArray, ByteArray> {
+        if (android.os.Build.VERSION.SDK_INT < 31) {
+            fun stdout(cmd: String) = ParcelFileDescriptor.AutoCloseInputStream(
+                instrumentation.uiAutomation.executeShellCommand(cmd)
+            ).use { it.readBytes() }
+            // Runtime.exec splits on whitespace. Pass the fixed test command as positional
+            // arguments, keeping the script one token and synthetic binary output intact.
+            val err = "/data/local/tmp/natiq-${java.util.UUID.randomUUID()}.err"
+            return try {
+                stdout("sh -c (\"\$@\")2>$err sh $command") to stdout("cat $err")
+            } finally {
+                stdout("rm -f $err")
+            }
+        }
         val pipes = instrumentation.uiAutomation.executeShellCommandRwe(command)
         pipes[1].close()
         val output = ParcelFileDescriptor.AutoCloseInputStream(pipes[0]).use { it.readBytes() }

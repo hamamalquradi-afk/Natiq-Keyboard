@@ -97,14 +97,15 @@ printf 'show_ime_with_hard_keyboard=%s\n' "$show_ime" | tee -a "$dir/ime-selecti
 
 # These tests run with NATIQ configured as the active keyboard, as during normal use.
 # Do not overlap cold-start instrumentation with its inactive-IME shutdown path.
-run_platform_suite archive-art helium314.keyboard.latin.NatiqArchivePlatformTest 3
+platform_failed=0
+run_platform_suite archive-art helium314.keyboard.latin.NatiqArchivePlatformTest 3 || platform_failed=1
 run_platform_suite offline-dictionaries helium314.keyboard.latin.NatiqDictionariesTest 1 || {
     adb logcat -d -s NATIQ-DICT-QA:I DictionaryFactory:E DictionaryInfoUtils:E > "$dir/dictionary-diagnostics.txt"
-    exit 1
+    platform_failed=1
 }
 adb logcat -d -s NATIQ-DICT-QA:I > "$dir/dictionary-timings.txt"
-run_platform_suite instrumentation helium314.keyboard.latin.NatiqClipboardPlatformTest 8
-run_platform_suite writing-instrumentation helium314.keyboard.latin.NatiqWritingPlatformTest 2
+run_platform_suite instrumentation helium314.keyboard.latin.NatiqClipboardPlatformTest 8 || platform_failed=1
+run_platform_suite writing-instrumentation helium314.keyboard.latin.NatiqWritingPlatformTest 2 || platform_failed=1
 
 # A fresh disposable emulator has no device credential. Prevent screen timeout
 # during the touch suite and dismiss only the ordinary platform lockscreen.
@@ -212,4 +213,4 @@ fi
 if [[ "$credential_status" == FAIL ]]; then
     echo '::warning::Optional clipboard device credential verification failed; check its separate evidence.'
 fi
-[[ "$ime_failed" -eq 0 && "$settings_failed" -eq 0 && "$share_failed" -eq 0 ]]
+[[ "$platform_failed" -eq 0 && "$ime_failed" -eq 0 && "$settings_failed" -eq 0 && "$share_failed" -eq 0 ]]

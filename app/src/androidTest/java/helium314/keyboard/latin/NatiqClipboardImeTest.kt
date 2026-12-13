@@ -64,6 +64,10 @@ private fun sha256(bytes: ByteArray) = NatiqClipboardTestEditor.toHex(
 
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class NatiqClipboardImeTest {
+    private fun fixtureState(node: AccessibilityNodeInfo) =
+        if (android.os.Build.VERSION.SDK_INT >= 30) node.stateDescription
+        else node.extras.getCharSequence(NatiqClipboardTestEditor.STATE_KEY)
+
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext
     private val automation = instrumentation.uiAutomation
@@ -86,7 +90,7 @@ class NatiqClipboardImeTest {
             startFixture(host, "--es $COPY_CASE ordinary")
             waitFor("native editor verified its synthetic Android clipboard") {
                 it.packageName == host && it.contentDescription == EDITOR &&
-                    it.stateDescription?.toString() == COPY_OK + "ordinary"
+                    fixtureState(it)?.toString() == COPY_OK + "ordinary"
             }
             assertEquals(CAPTURE_CONTROL, systemText())
 
@@ -205,7 +209,7 @@ class NatiqClipboardImeTest {
             // wrap-content tile's height. Touch the settled, visible part of the card.
             tap(waitForStableImageTile(imageLabel))
             waitFor("identical PNG received through native EditText") {
-                it.packageName == host && it.contentDescription == EDITOR && it.stateDescription?.toString() == expectedDigest
+                it.packageName == host && it.contentDescription == EDITOR && fixtureState(it)?.toString() == expectedDigest
             }
             waitFor("host text unchanged after image receipt") {
                 it.packageName == host && it.contentDescription == EDITOR &&
@@ -383,7 +387,7 @@ class NatiqClipboardImeTest {
                 visibleImeBounds { it.text?.toString() == decoration } == null)
             tap(typing)
         } finally {
-            if (clipboard.primaryClip?.getItemAt(0)?.text?.toString() == decorated) clipboard.clearPrimaryClip()
+            if (clipboard.primaryClip?.getItemAt(0)?.text?.toString() == decorated) helium314.keyboard.compat.ClipboardManagerCompat.clearPrimaryClip(clipboard)
             dao.getAll().filter { it.text == decorated }.forEach { dao.deleteUnpinnedEntry(it) }
         }
     }
@@ -700,7 +704,7 @@ class NatiqClipboardImeTest {
             startFixture(host, "--es $COPY_CASE $kind")
             waitFor("separate editor verified its synthetic system copy") {
                 it.packageName == host && it.contentDescription == EDITOR &&
-                    it.stateDescription?.toString() == COPY_OK + kind
+                    fixtureState(it)?.toString() == COPY_OK + kind
             }
         }
         fun awaitCapture(expected: String) {
@@ -853,7 +857,7 @@ class NatiqClipboardImeTest {
             it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
         }) {
             it.packageName == host && it.contentDescription == EDITOR && it.isFocused &&
-                it.stateDescription?.toString() == (if (imageCase) WAITING else PLAIN) &&
+                fixtureState(it)?.toString() == (if (imageCase) WAITING else PLAIN) &&
                 it.text?.toString() == prefix + SUFFIX &&
                 it.textSelectionStart == prefix.length && it.textSelectionEnd == prefix.length
         }

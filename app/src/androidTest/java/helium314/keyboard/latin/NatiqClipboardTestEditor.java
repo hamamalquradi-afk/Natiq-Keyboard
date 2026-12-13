@@ -8,6 +8,11 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.inputmethod.InputConnectionWrapper;
+import android.view.inputmethod.InputContentInfo;
 import android.os.PersistableBundle;
 import android.text.InputType;
 import android.util.Log;
@@ -54,7 +59,7 @@ public final class NatiqClipboardTestEditor extends Activity {
     private final Runnable requestImeIfStillHidden = () -> {
         if (editor == null || !editor.hasWindowFocus() || !editor.hasFocus()) return;
         final WindowInsets insets = editor.getRootWindowInsets();
-        if (insets != null && insets.isVisible(WindowInsets.Type.ime())) return;
+        if (Build.VERSION.SDK_INT >= 30 && insets != null && insets.isVisible(WindowInsets.Type.ime())) return;
         final InputMethodManager imm = getSystemService(InputMethodManager.class);
         if (!imm.isActive(editor) || !imm.isAcceptingText()) {
             Log.i(TRACE, "fixture fallback skipped; editor connection no longer active");
@@ -68,7 +73,7 @@ public final class NatiqClipboardTestEditor extends Activity {
         public void run() {
             if (editor == null || !editor.hasWindowFocus() || !editor.hasFocus() || !waitingForActiveEditor) return;
             final WindowInsets insets = editor.getRootWindowInsets();
-            if (insets != null && insets.isVisible(WindowInsets.Type.ime())) {
+            if (Build.VERSION.SDK_INT >= 30 && insets != null && insets.isVisible(WindowInsets.Type.ime())) {
                 waitingForActiveEditor = false;
                 return;
             }
@@ -84,7 +89,7 @@ public final class NatiqClipboardTestEditor extends Activity {
                 return;
             }
             waitingForActiveEditor = false;
-            final WindowInsetsController controller = editor.getWindowInsetsController();
+            final WindowInsetsController controller = Build.VERSION.SDK_INT >= 30 ? editor.getWindowInsetsController() : null;
             if (controller != null) {
                 controller.show(WindowInsets.Type.ime());
                 // An insets show can be lost while control transfers on a cold start.
@@ -152,9 +157,50 @@ public final class NatiqClipboardTestEditor extends Activity {
         if (readBack != null && readBack.getItemCount() == 1 && text.contentEquals(readBack.getItemAt(0).getText())) {
             final PersistableBundle extras = readBack.getDescription().getExtras();
             if (marked == (extras != null && extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))) {
-                source.setStateDescription(COPY_OK + copyCase);
+                publishState(source, COPY_OK + copyCase);
                 Log.i(TRACE, "synthetic clip acknowledged; sensitive=" + marked);
             }
+        }
+    }
+
+    static final String STATE_KEY = "natiq.fixture.state";
+    private String fixtureState;
+
+    private void publishState(EditText source, String value) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            source.setStateDescription(value);
+        } else {
+            fixtureState = value;
+            source.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+        }
+    }
+
+    private boolean receiveImage(Uri uri) {
+        try (InputStream stream = getContentResolver().openInputStream(uri)) {
+            if (stream == null) {
+                publishState(editor, "No provider data");
+                return false;
+            }
+            final byte[] data = new byte[4097];
+            int size = 0;
+            while (size < data.length) {
+                final int n = stream.read(data, size, data.length - size);
+                if (n <= 0) break;
+                size += n;
+            }
+            if (size > 4096) {
+                publishState(editor, "Unexpected fixture image size");
+                return false;
+            }
+            final MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digest.update(data, 0, size);
+            publishState(editor, toHex(digest.digest()));
+            Log.i(TRACE, "native receiver byte count=" + size);
+            return true;
+        } catch (Exception e) {
+            publishState(editor, "No provider data");
+            Log.w(TRACE, "native receiver read failed: " + e.getClass().getSimpleName());
+            return false;
         }
     }
 
@@ -167,10 +213,32 @@ public final class NatiqClipboardTestEditor extends Activity {
         cancelImeRequests();
         editor = new EditText(this) {
             @Override
+            public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(info);
+                if (Build.VERSION.SDK_INT < 30) info.getExtras().putCharSequence(STATE_KEY, fixtureState);
+            }
+
+            @Override
             public InputConnection onCreateInputConnection(final EditorInfo info) {
                 final InputConnection connection = super.onCreateInputConnection(info);
                 Log.i(TRACE, "native editor connection=" + (connection != null) + ", image/png=" +
                         (info.contentMimeTypes != null && Arrays.asList(info.contentMimeTypes).contains("image/png")));
+                if (imageCase && connection != null && Build.VERSION.SDK_INT < 31) {
+                    info.contentMimeTypes = new String[] { "image/png" };
+                    return new InputConnectionWrapper(connection, false) {
+                        @Override
+                        public boolean commitContent(InputContentInfo content, int flags, Bundle opts) {
+                            if (!content.getDescription().hasMimeType("image/png")) return false;
+                            boolean grant = (flags & INPUT_CONTENT_GRANT_READ_URI_PERMISSION) != 0;
+                            if (grant) content.requestPermission();
+                            try {
+                                return receiveImage(content.getContentUri());
+                            } finally {
+                                if (grant) content.releasePermission();
+                            }
+                        }
+                    };
+                }
                 return connection;
             }
         };
@@ -190,8 +258,8 @@ public final class NatiqClipboardTestEditor extends Activity {
             }
             return false;
         });
-        editor.setStateDescription(imageCase ? WAITING : PLAIN);
-        if (imageCase) {
+        publishState(editor, imageCase ? WAITING : PLAIN);
+        if (imageCase && Build.VERSION.SDK_INT >= 31) {
             editor.setOnReceiveContentListener(new String[] { "image/png" }, (view, payload) -> {
                 final ClipData clip = payload.getClip();
                 final Uri uri = clip.getItemCount() == 1 ? clip.getItemAt(0).getUri() : null;
@@ -199,32 +267,7 @@ public final class NatiqClipboardTestEditor extends Activity {
                 if (payload.getSource() != ContentInfo.SOURCE_INPUT_METHOD || uri == null) {
                     return payload;
                 }
-                try (InputStream stream = getContentResolver().openInputStream(uri)) {
-                    if (stream == null) {
-                        editor.setStateDescription("No provider data");
-                        return payload;
-                    }
-                    final byte[] data = new byte[4097];
-                    int size = 0;
-                    while (size < data.length) {
-                        final int n = stream.read(data, size, data.length - size);
-                        if (n <= 0) break;
-                        size += n;
-                    }
-                    if (size > 4096) {
-                        editor.setStateDescription("Unexpected fixture image size");
-                        return payload;
-                    }
-                    final MessageDigest digest = MessageDigest.getInstance("SHA-256");
-                    digest.update(data, 0, size);
-                    editor.setStateDescription(toHex(digest.digest()));
-                    Log.i(TRACE, "native receiver byte count=" + size);
-                    return null;
-                } catch (Exception e) {
-                    editor.setStateDescription("No provider data");
-                    Log.w(TRACE, "native receiver read failed: " + e.getClass().getSimpleName());
-                    return payload;
-                }
+                return receiveImage(uri) ? null : payload;
             });
         }
         editor.setMinLines(2);
