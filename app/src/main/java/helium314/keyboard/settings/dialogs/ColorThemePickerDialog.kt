@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -267,31 +269,27 @@ private fun ColorItemRow(
 ) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
+    val apply = {
+        onDismissRequest()
+        prefs.edit { putString(prefKey, item) }
+        KeyboardSwitcher.getInstance().setThemeNeedsReload()
+    }
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .clickable {
-                onDismissRequest()
-                prefs.edit {putString(prefKey, item)}
-                KeyboardSwitcher.getInstance().setThemeNeedsReload()
-            }
-            .padding(start = 6.dp)
-            .heightIn(min = 40.dp)
+        modifier = Modifier.padding(start = 6.dp).heightIn(min = 48.dp),
     ) {
-        RadioButton(
-            selected = isSelected,
-            onClick = {
-                onDismissRequest()
-                prefs.edit { putString(prefKey, item) }
-                KeyboardSwitcher.getInstance().setThemeNeedsReload()
-            }
-        )
-        Text(
-            text = item.getStringResourceOrName("theme_name_", ctx),
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
+        // Keep apply and secondary actions in sibling semantics nodes.
+        Row(
+            modifier = Modifier.weight(1f).selectable(selected = isSelected, role = Role.RadioButton, onClick = apply),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(selected = isSelected, onClick = null, modifier = Modifier.padding(end = 6.dp))
+            Text(
+                text = item.getStringResourceOrName("theme_name_", ctx),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
         if (onFavorite != null) {
             val description = stringResource(
                 if (isFavorite) R.string.natiq_theme_unfavorite else R.string.natiq_theme_favorite,

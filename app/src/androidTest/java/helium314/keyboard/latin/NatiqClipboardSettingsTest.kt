@@ -321,6 +321,17 @@ class NatiqClipboardSettingsTest {
         val palette = app.getString(R.string.theme_colors)
         val paletteRow = scrollToPreference(palette)
         tap(checkNotNull(clickableAncestor(paletteRow)))
+        val deadline = SystemClock.uptimeMillis() + 1_500
+        while (SystemClock.uptimeMillis() < deadline && nodes().none(::canSetText)) {
+            SystemClock.sleep(100)
+        }
+        // Retry only the actual palette action if the Appearance screen is still active.
+        if (nodes().none(::canSetText) && nodes().any { label(it, appearance) }) {
+            nodes().firstOrNull { label(it, palette) }
+                ?.let(::clickableAncestor)
+                ?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        }
+        awaitNode("editable theme search in the opened palette dialog", ::canSetText)
     }
 
     private fun launchSettings(): SettingsActivity {
