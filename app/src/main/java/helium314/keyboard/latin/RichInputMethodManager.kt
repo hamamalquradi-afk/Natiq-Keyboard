@@ -34,7 +34,7 @@ class RichInputMethodManager private constructor() {
     private lateinit var imm: InputMethodManager
     private lateinit var inputMethodInfoCache: InputMethodInfoCache
     private lateinit var currentRichInputMethodSubtype: RichInputMethodSubtype
-    private val scope = CoroutineScope(Dispatchers.Default)
+    internal val scope = CoroutineScope(Dispatchers.Default)
 
     private val isInitializedInternal get() = this::imm.isInitialized
 
@@ -208,7 +208,7 @@ class RichInputMethodManager private constructor() {
     }
 
     private fun initInternal(ctx: Context) {
-        if (isInitializedInternal) {
+        if (isInitializedInternal && context === ctx) {
             return
         }
         imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager

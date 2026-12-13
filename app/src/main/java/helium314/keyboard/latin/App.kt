@@ -17,7 +17,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-class App : Application() {
+open class App : Application() {
+    internal val startupScope = CoroutineScope(Dispatchers.Default)
+
     override fun onCreate() {
         super.onCreate()
         DebugFlags.init(this)
@@ -25,8 +27,7 @@ class App : Application() {
         Settings.init(this)
         SubtypeSettings.init(this)
 
-        val scope = CoroutineScope(Dispatchers.Default)
-        scope.launch { // do some uncritical work in background for faster startup
+        startupScope.launch { // do some uncritical work in background for faster startup
             SupportedEmojis.load(this@App)
             LayoutUtilsCustom.removeMissingLayouts(this@App)
             val packageInfo = packageManager.getPackageInfo(packageName, 0)
@@ -43,7 +44,7 @@ class App : Application() {
         if (BuildConfig.DEBUG) // do this on every debug apk start because we may work on adding a new toolbar key
             upgradeToolbarPrefs(prefs())
         if (BuildConfig.NATIQ) {
-            scope.launch(Dispatchers.IO) { transferOldPinnedClips(this@App) }
+            startupScope.launch(Dispatchers.IO) { transferOldPinnedClips(this@App) }
         } else transferOldPinnedClips(this)
         app = this
         Defaults.initDynamicDefaults(this)

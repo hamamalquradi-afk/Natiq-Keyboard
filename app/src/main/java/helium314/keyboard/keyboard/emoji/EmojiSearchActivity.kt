@@ -143,6 +143,13 @@ class EmojiSearchActivity : ComponentActivity() {
     private var imeClosePending = false
     private val closer = Runnable {
         imeClosePending = false
+        // Favorites changes panel height. A transient position during relayout
+        // is not a keyboard dismissal. Recheck the actual IME insets at expiry.
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            window.decorView.rootWindowInsets?.let {
+                imeVisible = it.isVisible(android.view.WindowInsets.Type.ime())
+            }
+        }
         if (!isFinishing && !isDestroyed && imeOpened && (!imeVisible || !isAlphaKeyboard())) {
             imeClosed = !imeVisible
             cancel(if (imeClosed) "keyboard_hidden" else "different_keyboard_mode")

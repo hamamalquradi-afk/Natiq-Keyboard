@@ -441,6 +441,11 @@ class NatiqClipboardImeTest {
             throw AssertionError("No stable visible control in the emoji search activity: $control")
         }
         fun openFavorites() {
+            // The title and tabs are published before the new Search IME takes focus.
+            waitFor("focused emoji search editor before selecting favorites", windowFilter = {
+                it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused
+            }) { it.packageName == app.packageName && it.isEditable && it.isFocused }
+            automation.waitForIdle(300, 8_000)
             activateSearchControl(R.string.natiq_emoji_favorites)
             waitFor("favorites selected in the emoji search activity") {
                 it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.natiq_emoji_search)

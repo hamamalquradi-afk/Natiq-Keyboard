@@ -27,7 +27,9 @@ object DebugFlags {
 
     fun init(context: Context) {
         DEBUG_ENABLED = context.prefs().getBoolean(DebugSettings.PREF_DEBUG_MODE, Defaults.PREF_DEBUG_MODE)
-        CrashReportExceptionHandler(context.applicationContext).install()
+        // NATIQ must not persist raw exception messages or recent log lines in external
+        // or device-protected storage. Leave Android's uncaught handler in charge.
+        if (!BuildConfig.NATIQ) CrashReportExceptionHandler(context.applicationContext).install()
     }
 }
 
