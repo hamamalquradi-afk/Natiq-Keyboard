@@ -278,7 +278,8 @@ class NatiqClipboardSettingsTest {
                 // Confirm the named action is accessible, not just clickable by a test ID.
                 val control = checkNotNull(clickableAncestor(node))
                 assertTrue("Theme star must expose its localized action",
-                    label(node, expectedLabel) || label(control, expectedLabel))
+                    label(node, expectedLabel) || label(control, expectedLabel) ||
+                        (0 until control.childCount).any { i -> control.getChild(i)?.let { label(it, expectedLabel) } == true })
                 tap(control)
             }
             val search = awaitNode("theme search before selecting a favorite") { canSetText(it) }

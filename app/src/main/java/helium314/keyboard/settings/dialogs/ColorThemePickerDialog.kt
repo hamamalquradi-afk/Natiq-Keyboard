@@ -74,7 +74,10 @@ import helium314.keyboard.settings.filePicker
 import helium314.keyboard.latin.utils.previewDark
 import helium314.keyboard.settings.screens.SaveThoseColors
 import helium314.keyboard.settings.contentTextDirectionStyle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.util.EnumMap
@@ -201,10 +204,17 @@ fun ColorThemePickerDialog(
     var errorDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val loadFilePicker = filePicker { uri ->
-        ctx.getActivity()?.contentResolver?.openInputStream(uri)?.use {
-            val text = it.reader().readText()
-            // theme not added when done without coroutine (maybe prefs listener is not yet registered?)
-            scope.launch { errorDialog = !loadColorString(text, prefs) }
+        scope.launch {
+            errorDialog = !withContext(Dispatchers.IO) {
+                try {
+                    val text = ctx.contentResolver.openInputStream(uri)?.use(NatiqThemeImport::readUtf8)
+                    text != null && loadColorString(text, prefs)
+                } catch (_: IOException) {
+                    false
+                } catch (_: SecurityException) {
+                    false
+                }
+            }
         }
     }
     if (showLoadDialog) {
@@ -229,7 +239,12 @@ fun ColorThemePickerDialog(
                 val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 val clip = cm.primaryClip?.takeIf { it.itemCount > 0 } ?: return@ConfirmationDialog
                 val text = clip.getItemAt(0).text
-                errorDialog = !loadColorString(text.toString(), prefs)
+                scope.launch {
+                    errorDialog = !withContext(Dispatchers.IO) {
+                        val bounded = NatiqThemeImport.fromClipboard(text)
+                        bounded != null && loadColorString(bounded, prefs)
+                    }
+                }
             },
             neutralButtonText = stringResource(R.string.paste)
         )
@@ -304,11 +319,15 @@ private fun ColorItemRow(
             )
             IconButton(
                 onClick = onFavorite,
-                modifier = Modifier
-                    .testTag(if (isFavorite) "natiq_theme_remove_favorite" else "natiq_theme_add_favorite")
-                    .semantics { contentDescription = description },
+                modifier = Modifier.testTag(
+                    if (isFavorite) "natiq_theme_remove_favorite" else "natiq_theme_add_favorite"
+                ),
             ) {
-                Text(if (isFavorite) "★" else "☆", Modifier.clearAndSetSemantics {})
+                Icon(
+                    painter = painterResource(if (isFavorite) R.drawable.natiq_theme_star else R.drawable.natiq_theme_star_outline),
+                    contentDescription = description,
+                    tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                )
             }
         }
         if (isUser) {
