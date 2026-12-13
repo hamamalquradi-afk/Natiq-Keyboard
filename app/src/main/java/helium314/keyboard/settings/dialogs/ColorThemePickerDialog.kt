@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -128,22 +129,31 @@ fun ColorThemePickerDialog(
             CompositionLocalProvider(
                 LocalTextStyle provides MaterialTheme.typography.bodyLarge
             ) {
-                if (searchEnabled) {
-                    TextField(
-                        value = query,
-                        onValueChange = { query = it.take(128) },
-                        label = { Text(stringResource(R.string.natiq_theme_search)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (visibleColors.isEmpty()) Text(stringResource(R.string.natiq_theme_no_results))
-                LazyColumn(state = state) {
-                    items(visibleColors) { item ->
-                        if (item == "") {
-                            AddColorRow(onDismissRequest, userColors, targetScreen, setting.key)
-                        } else {
-                            ColorItemRow(onDismissRequest, item, item == selectedColor, item in userColors, targetScreen, setting.key)
+                // The shared dialog provides a Box: keep the list below, not on top of, search.
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (searchEnabled) {
+                        TextField(
+                            value = query,
+                            onValueChange = { query = it.take(128) },
+                            label = { Text(stringResource(R.string.natiq_theme_search)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (visibleColors.isEmpty()) {
+                        Text(stringResource(R.string.natiq_theme_no_results))
+                    } else {
+                        LazyColumn(
+                            state = state,
+                            modifier = Modifier.weight(1f, fill = false),
+                        ) {
+                            items(visibleColors) { item ->
+                                if (item == "") {
+                                    AddColorRow(onDismissRequest, userColors, targetScreen, setting.key)
+                                } else {
+                                    ColorItemRow(onDismissRequest, item, item == selectedColor, item in userColors, targetScreen, setting.key)
+                                }
+                            }
                         }
                     }
                 }
