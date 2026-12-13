@@ -265,13 +265,27 @@ class NatiqClipboardSettingsTest {
             }
             fun favoriteAction(verb: Int) {
                 val description = app.getString(verb, favorite)
-                val node = scrollToPreference(description)
-                tap(checkNotNull(clickableAncestor(node)))
+                val node = awaitNode("favorite action on the matching palette") {
+                    label(it, description) && it.isClickable
+                }
+                tap(node)
+            }
+            val search = awaitNode("theme search before selecting a favorite") { canSetText(it) }
+            enterText(search, "fixture favorite Cedar")
+            awaitSettled("one exact row before toggling its favorite") { visible ->
+                visible.any { label(it, favorite) } && visible.none { label(it, unrelated) }
             }
             favoriteAction(R.string.natiq_theme_favorite)
             val remove = app.getString(R.string.natiq_theme_unfavorite, favorite)
-            awaitNode("theme star now offers removal") { label(it, remove) }
+            awaitNode("theme star now offers removal") { label(it, remove) && it.isClickable }
             assertEquals(previousFavorites + favorite, NatiqThemeSearch.loadFavorites(prefs))
+
+            val clear = app.getString(R.string.natiq_theme_search_clear)
+            val clearButton = awaitNode("clear theme search before testing the independent filter") { label(it, clear) }
+            tap(checkNotNull(clickableAncestor(clearButton)))
+            awaitSettled("the unrelated palette is visible before enabling favorites") { visible ->
+                visible.any { label(it, unrelated) }
+            }
             openFavorites()
             awaitSettled("favorite filter excludes the unrelated palette") { visible ->
                 visible.any { label(it, favorite) } && visible.none { label(it, unrelated) }

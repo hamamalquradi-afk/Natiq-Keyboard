@@ -39,6 +39,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -296,8 +297,11 @@ private fun ColorItemRow(
                 if (isFavorite) R.string.natiq_theme_unfavorite else R.string.natiq_theme_favorite,
                 item.getStringResourceOrName("theme_name_", ctx),
             )
-            IconButton(onClick = onFavorite) {
-                Text(if (isFavorite) "★" else "☆", Modifier.clearAndSetSemantics { contentDescription = description })
+            IconButton(
+                onClick = onFavorite,
+                modifier = Modifier.semantics { contentDescription = description },
+            ) {
+                Text(if (isFavorite) "★" else "☆", Modifier.clearAndSetSemantics {})
             }
         }
         if (isUser) {
