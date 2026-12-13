@@ -597,4 +597,8 @@
     <string name="natiq_theme_background_opacity">عتامة صورة الخلفية</string>
     <string name="natiq_theme_background_percent">%1$d٪</string>
     <string name="natiq_theme_background_brightness">سطوع صورة الخلفية</string>
+    <string name="natiq_theme_photo_fit">ملاءمة صورة الخلفية</string>
+    <string name="natiq_theme_photo_stretch">ملء بالتمديد</string>
+    <string name="natiq_theme_photo_contain">عرض الصورة كاملة</string>
+    <string name="natiq_theme_photo_crop">ملء بالقص من الوسط</string>
 </resources>

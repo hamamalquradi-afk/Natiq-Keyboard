@@ -77,6 +77,7 @@ fun AppearanceScreen(
         if (BuildConfig.BUILD_TYPE == "preview") NATIQ_RESTORE_THEME else null,
         if (BuildConfig.BUILD_TYPE == "preview") Settings.PREF_NATIQ_BACKGROUND_OPACITY else null,
         if (BuildConfig.BUILD_TYPE == "preview") Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS else null,
+        if (BuildConfig.BUILD_TYPE == "preview") Settings.PREF_NATIQ_BACKGROUND_FIT else null,
         R.string.settings_category_miscellaneous,
         Settings.PREF_ENABLE_SPLIT_KEYBOARD,
         if (prefs.getBoolean(Settings.PREF_ENABLE_SPLIT_KEYBOARD_LANDSCAPE, Defaults.PREF_ENABLE_SPLIT_KEYBOARD)
@@ -110,6 +111,19 @@ fun AppearanceScreen(
 }
 
 fun createAppearanceSettings(context: Context) = listOfNotNull(
+    if (BuildConfig.BUILD_TYPE == "preview") Setting(
+        context, Settings.PREF_NATIQ_BACKGROUND_FIT, R.string.natiq_theme_photo_fit
+    ) { setting ->
+        ListPreference(
+            setting,
+            listOf(
+                stringResource(R.string.natiq_theme_photo_stretch) to Settings.NATIQ_BACKGROUND_FIT_STRETCH,
+                stringResource(R.string.natiq_theme_photo_contain) to Settings.NATIQ_BACKGROUND_FIT_CONTAIN,
+                stringResource(R.string.natiq_theme_photo_crop) to Settings.NATIQ_BACKGROUND_FIT_CROP,
+            ),
+            Settings.NATIQ_BACKGROUND_FIT_STRETCH,
+        ) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+    } else null,
     if (BuildConfig.BUILD_TYPE == "preview") Setting(
         context, Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS, R.string.natiq_theme_background_brightness
     ) { setting ->

@@ -1353,4 +1353,8 @@ New dictionary:
     <string name="natiq_theme_background_opacity">Background photo opacity</string>
     <string name="natiq_theme_background_percent">%1$d%%</string>
     <string name="natiq_theme_background_brightness">Background photo brightness</string>
+    <string name="natiq_theme_photo_fit">Background photo sizing</string>
+    <string name="natiq_theme_photo_stretch">Stretch to fill</string>
+    <string name="natiq_theme_photo_contain">Fit entire photo</string>
+    <string name="natiq_theme_photo_crop">Fill by cropping the center</string>
 </resources>

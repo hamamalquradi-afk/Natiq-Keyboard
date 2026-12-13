@@ -6,11 +6,16 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.content.res.TypedArray
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
 import android.graphics.PorterDuff
+import android.graphics.RectF
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
@@ -361,8 +366,10 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
             MAIN_BACKGROUND -> {
                 if (keyboardBackground != null) {
                     if (!backgroundSetupDone) {
-                        val scaled = keyboardBackground!!.toBitmap(view.width, view.height).toDrawable(view.context.resources)
-                        keyboardBackground = if (hasCustomBackground) withCustomBackgroundAppearance(view, scaled, background) else scaled
+                        val source = keyboardBackground!!
+                        keyboardBackground = if (hasCustomBackground) {
+                            withCustomBackgroundAppearance(view, source, background)
+                        } else source.toBitmap(view.width, view.height).toDrawable(view.context.resources)
                         backgroundSetupDone = true
                     }
                     view.background = keyboardBackground
@@ -548,8 +555,10 @@ class DefaultColors (
             MAIN_BACKGROUND -> {
                 if (keyboardBackground != null) {
                     if (!backgroundSetupDone) {
-                        val scaled = keyboardBackground!!.toBitmap(view.width, view.height).toDrawable(view.context.resources)
-                        keyboardBackground = if (hasCustomBackground) withCustomBackgroundAppearance(view, scaled, background) else scaled
+                        val source = keyboardBackground!!
+                        keyboardBackground = if (hasCustomBackground) {
+                            withCustomBackgroundAppearance(view, source, background)
+                        } else source.toBitmap(view.width, view.height).toDrawable(view.context.resources)
                         backgroundSetupDone = true
                     }
                     view.background = keyboardBackground
@@ -601,8 +610,7 @@ class AllColors(private val colorMap: EnumMap<ColorType, Int>, override val them
             MAIN_BACKGROUND -> {
                 if (keyboardBackground != null) {
                     if (!backgroundSetupDone) {
-                        val scaled = keyboardBackground!!.toBitmap(view.width, view.height).toDrawable(view.context.resources)
-                        keyboardBackground = withCustomBackgroundAppearance(view, scaled, get(MAIN_BACKGROUND))
+                        keyboardBackground = withCustomBackgroundAppearance(view, keyboardBackground!!, get(MAIN_BACKGROUND))
                         backgroundSetupDone = true
                     }
                     view.background = keyboardBackground
@@ -619,24 +627,44 @@ class AllColors(private val colorMap: EnumMap<ColorType, Int>, override val them
 
 /** Keep the selected palette behind the photo, rather than exposing the editor below the IME. */
 private fun withCustomBackgroundAppearance(view: View, photo: Drawable, @ColorInt palette: Int): Drawable {
-    if (BuildConfig.BUILD_TYPE != "preview") return photo
+    val width = view.width
+    val height = view.height
+    if (width <= 0 || height <= 0) return photo
+    if (BuildConfig.BUILD_TYPE != "preview") return photo.toBitmap(width, height).toDrawable(view.context.resources)
     val prefs = view.context.prefs()
     val opacity = prefs.getInt(Settings.PREF_NATIQ_BACKGROUND_OPACITY, Settings.NATIQ_BACKGROUND_OPACITY_DEFAULT)
         .coerceIn(0, 100)
     val brightness = prefs.getInt(Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS, Settings.NATIQ_BACKGROUND_BRIGHTNESS_DEFAULT)
         .coerceIn(Settings.NATIQ_BACKGROUND_BRIGHTNESS_MIN, Settings.NATIQ_BACKGROUND_BRIGHTNESS_MAX)
-    if (opacity == 100 && brightness == Settings.NATIQ_BACKGROUND_BRIGHTNESS_DEFAULT) return photo
+    val fit = prefs.getString(Settings.PREF_NATIQ_BACKGROUND_FIT, Settings.NATIQ_BACKGROUND_FIT_STRETCH)
     val base = ColorDrawable(ColorUtils.setAlphaComponent(palette, 255))
     if (opacity == 0) return base
-
-    val overlay = photo.mutate()
+    val overlay = if (photo is BitmapDrawable && (fit == Settings.NATIQ_BACKGROUND_FIT_CONTAIN ||
+            fit == Settings.NATIQ_BACKGROUND_FIT_CROP)) {
+        scaleKeyboardPhoto(photo.bitmap, width, height, crop = fit == Settings.NATIQ_BACKGROUND_FIT_CROP)
+    } else photo.toBitmap(width, height)
+    val drawable = overlay.toDrawable(view.context.resources).mutate()
     if (brightness != Settings.NATIQ_BACKGROUND_BRIGHTNESS_DEFAULT) {
         val scale = brightness / 100f
-        overlay.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(scale, scale, scale, 1f) })
+        drawable.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(scale, scale, scale, 1f) })
     }
-    if (opacity == 100) return overlay
-    overlay.alpha = (opacity * 255 + 50) / 100
-    return LayerDrawable(arrayOf(base, overlay))
+    if (opacity == 100 && fit != Settings.NATIQ_BACKGROUND_FIT_CONTAIN) return drawable
+    drawable.alpha = (opacity * 255 + 50) / 100
+    return LayerDrawable(arrayOf(base, drawable))
+}
+
+private fun scaleKeyboardPhoto(photo: Bitmap, width: Int, height: Int, crop: Boolean): Bitmap {
+    val sx = width.toFloat() / photo.width
+    val sy = height.toFloat() / photo.height
+    val scale = if (crop) maxOf(sx, sy) else minOf(sx, sy)
+    val scaledWidth = photo.width * scale
+    val scaledHeight = photo.height * scale
+    val left = (width - scaledWidth) / 2
+    val top = (height - scaledHeight) / 2
+    return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { result ->
+        Canvas(result).drawBitmap(photo, null, RectF(left, top, left + scaledWidth, top + scaledHeight),
+            Paint(Paint.FILTER_BITMAP_FLAG))
+    }
 }
 
 private fun colorFilter(color: Int, mode: BlendModeCompat = BlendModeCompat.MODULATE): ColorFilter {

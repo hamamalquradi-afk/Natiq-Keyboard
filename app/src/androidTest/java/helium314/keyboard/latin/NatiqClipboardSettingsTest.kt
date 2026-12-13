@@ -90,6 +90,71 @@ class NatiqClipboardSettingsTest {
         }
     }
 
+    @Test fun backgroundSizingFitsAndCropsWithoutStretchingEitherOrientation() {
+        val prefs = app.prefs()
+        val fitKey = Settings.PREF_NATIQ_BACKGROUND_FIT
+        val opacityKey = Settings.PREF_NATIQ_BACKGROUND_OPACITY
+        val brightnessKey = Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS
+        val oldFit = prefs.getString(fitKey, null)
+        val oldOpacity = if (prefs.contains(opacityKey)) prefs.getInt(opacityKey, 100) else null
+        val oldBrightness = if (prefs.contains(brightnessKey)) prefs.getInt(brightnessKey, 100) else null
+        val palette = EnumMap<ColorType, Int>(ColorType::class.java).apply {
+            put(ColorType.MAIN_BACKGROUND, Color.MAGENTA)
+        }
+        fun verify(photoIsWide: Boolean) {
+            val side = 30
+            val thin = 10
+            val photo = Bitmap.createBitmap(if (photoIsWide) side else thin,
+                if (photoIsWide) thin else side, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(photo)
+            photo.eraseColor(Color.RED)
+            canvas.save()
+            if (photoIsWide) canvas.clipRect(10, 0, 20, 10) else canvas.clipRect(0, 10, 10, 20)
+            canvas.drawColor(Color.GREEN)
+            canvas.restore()
+            val width = if (photoIsWide) 10 else 14
+            val height = if (photoIsWide) 14 else 10
+            val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            fun render(mode: String?): Triple<Int, Int, Int> {
+                val edit = prefs.edit()
+                if (mode == null) edit.remove(fitKey) else edit.putString(fitKey, mode)
+                assertTrue(edit.commit())
+                assertEquals(mode, app.prefs().getString(fitKey, null))
+                instrumentation.runOnMainSync {
+                    image.eraseColor(Color.TRANSPARENT)
+                    val view = View(app)
+                    view.layout(0, 0, width, height)
+                    AllColors(palette, KeyboardTheme.STYLE_MATERIAL, false, BitmapDrawable(app.resources, photo))
+                        .setBackground(view, ColorType.MAIN_BACKGROUND)
+                    view.draw(Canvas(image))
+                }
+                return Triple(image.getPixel(0, 0), image.getPixel(width / 2, height / 2),
+                    if (photoIsWide) image.getPixel(0, height / 2) else image.getPixel(width / 2, 0))
+            }
+            try {
+                assertEquals(Triple(Color.RED, Color.GREEN, Color.RED), render(null))
+                assertEquals(Triple(Color.RED, Color.GREEN, Color.RED), render("unknown"))
+                assertEquals(Triple(Color.MAGENTA, Color.GREEN, Color.RED), render(Settings.NATIQ_BACKGROUND_FIT_CONTAIN))
+                assertEquals(Triple(Color.GREEN, Color.GREEN, Color.GREEN), render(Settings.NATIQ_BACKGROUND_FIT_CROP))
+                assertEquals(Color.RED, photo.getPixel(0, 0))
+            } finally {
+                image.recycle()
+                photo.recycle()
+            }
+        }
+        try {
+            assertTrue(prefs.edit().remove(opacityKey).remove(brightnessKey).commit())
+            verify(photoIsWide = true)
+            verify(photoIsWide = false)
+        } finally {
+            val edit = prefs.edit()
+            if (oldFit == null) edit.remove(fitKey) else edit.putString(fitKey, oldFit)
+            if (oldOpacity == null) edit.remove(opacityKey) else edit.putInt(opacityKey, oldOpacity)
+            if (oldBrightness == null) edit.remove(brightnessKey) else edit.putInt(brightnessKey, oldBrightness)
+            edit.apply()
+        }
+    }
+
     @Test fun backgroundBrightnessCombinesWithOpacityWithoutEditingTheImage() {
         val prefs = app.prefs()
         val brightnessKey = Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS
