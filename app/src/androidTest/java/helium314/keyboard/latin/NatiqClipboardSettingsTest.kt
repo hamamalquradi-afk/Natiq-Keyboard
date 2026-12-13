@@ -373,12 +373,75 @@ class NatiqClipboardSettingsTest {
         }
     }
 
-    private fun openThemePicker() {
+    @Test fun settingsRestoresOnlyConfirmedNatiqAppearanceDefaults() {
+        val prefs = app.prefs()
+        val day = Settings.PREF_THEME_COLORS
+        val night = Settings.PREF_THEME_COLORS_NIGHT
+        val shape = Settings.PREF_THEME_STYLE
+        val borders = Settings.PREF_THEME_KEY_BORDERS
+        val custom = Settings.PREF_USER_COLORS_PREFIX + "Synthetic reset fixture"
+        val fontSize = Settings.PREF_FONT_SCALE
+        val oldDay = prefs.getString(day, null)
+        val oldNight = prefs.getString(night, null)
+        val oldShape = prefs.getString(shape, null)
+        val oldBorders = prefs.getBoolean(borders, Defaults.PREF_THEME_KEY_BORDERS)
+        val oldFont = prefs.getFloat(fontSize, Defaults.PREF_FONT_SCALE)
+        val hadBorders = prefs.contains(borders)
+        val hadFont = prefs.contains(fontSize)
+        assertFalse(prefs.contains(custom))
+        assertTrue(prefs.edit().putString(day, KeyboardTheme.THEME_LIGHT)
+            .putString(night, KeyboardTheme.THEME_DARK).putString(shape, KeyboardTheme.STYLE_HOLO)
+            .putBoolean(borders, false).putFloat(fontSize, 1.1f).putString(custom, "{}").commit())
+        val settings = launchSettings()
+        try {
+            openAppearance()
+            val reset = app.getString(R.string.natiq_theme_restore_defaults)
+            val details = app.getString(R.string.natiq_theme_restore_details)
+            fun openReset() {
+                tap(checkNotNull(clickableAncestor(scrollToPreference(reset))))
+                awaitNode("explicit appearance reset confirmation") { label(it, details) }
+            }
+            openReset()
+            tapLabel("cancel appearance reset", app.getString(android.R.string.cancel))
+            awaitSettled("confirmation dismissed without removing preferences") { visible ->
+                visible.none { label(it, details) } && prefs.contains(day) && prefs.contains(night)
+            }
+            assertEquals(KeyboardTheme.THEME_LIGHT, prefs.getString(day, null))
+            assertEquals(KeyboardTheme.STYLE_HOLO, prefs.getString(shape, null))
+            openReset()
+            tapLabel("confirm reset only for palette and shape", app.getString(R.string.natiq_theme_restore_confirm))
+            awaitSettled("all and only chosen appearance keys reset") {
+                listOf(day, night, shape, borders).none { key -> prefs.contains(key) }
+            }
+            assertEquals(KeyboardTheme.THEME_NATIQ, prefs.getString(day, Defaults.PREF_THEME_COLORS))
+            assertEquals(KeyboardTheme.THEME_NATIQ, prefs.getString(night, Defaults.PREF_THEME_COLORS_NIGHT))
+            assertEquals(KeyboardTheme.STYLE_ROUNDED, prefs.getString(shape, Defaults.PREF_THEME_STYLE))
+            assertTrue(prefs.getBoolean(borders, Defaults.PREF_THEME_KEY_BORDERS))
+            assertEquals("{}", prefs.getString(custom, null))
+            assertEquals(1.1f, prefs.getFloat(fontSize, 0f), 0.001f)
+        } finally {
+            instrumentation.runOnMainSync { settings.finish() }
+            val edit = prefs.edit().remove(custom)
+            if (oldDay == null) edit.remove(day) else edit.putString(day, oldDay)
+            if (oldNight == null) edit.remove(night) else edit.putString(night, oldNight)
+            if (oldShape == null) edit.remove(shape) else edit.putString(shape, oldShape)
+            if (hadBorders) edit.putBoolean(borders, oldBorders) else edit.remove(borders)
+            if (hadFont) edit.putFloat(fontSize, oldFont) else edit.remove(fontSize)
+            assertTrue(edit.commit())
+        }
+    }
+
+    private fun openAppearance() {
         val appearance = app.getString(R.string.settings_screen_appearance)
         val appearanceRow = awaitNode("Appearance settings action") {
             label(it, appearance) && clickableAncestor(it) != null
         }
         tap(checkNotNull(clickableAncestor(appearanceRow)))
+    }
+
+    private fun openThemePicker() {
+        openAppearance()
+        val appearance = app.getString(R.string.settings_screen_appearance)
         val palette = app.getString(R.string.theme_colors)
         val paletteRow = scrollToPreference(palette)
         tap(checkNotNull(clickableAncestor(paletteRow)))

@@ -1347,4 +1347,7 @@ New dictionary:
     <string name="natiq_theme_preview_title">Preview: %1$s</string>
     <string name="natiq_theme_preview_sample">Sample key colors</string>
     <string name="natiq_theme_apply">Apply colors</string>
+    <string name="natiq_theme_restore_defaults">Restore NATIQ colors and key style</string>
+    <string name="natiq_theme_restore_details">This restores the default day and night colors, key style, and borders. Saved themes, images, and other settings stay unchanged.</string>
+    <string name="natiq_theme_restore_confirm">Restore defaults</string>
 </resources>

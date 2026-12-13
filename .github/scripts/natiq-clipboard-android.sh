@@ -163,6 +163,8 @@ run_platform_suite theme-favorites-instrumentation "$settings_test_class#setting
     settings_failed=1
 run_platform_suite theme-preview-instrumentation "$settings_test_class#settingsPreviewsPaletteBeforeExplicitlyApplyingIt" 1 ||
     settings_failed=1
+run_platform_suite theme-reset-instrumentation "$settings_test_class#settingsRestoresOnlyConfirmedNatiqAppearanceDefaults" 1 ||
+    settings_failed=1
 share_failed=0
 run_platform_suite share-instrumentation helium314.keyboard.latin.NatiqClipboardSharePlatformTest 1 ||
     share_failed=1

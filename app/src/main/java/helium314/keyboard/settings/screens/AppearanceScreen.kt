@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -18,6 +19,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
+import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.utils.Log
@@ -46,6 +48,8 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.FoldableUtils
 import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
 
+private const val NATIQ_RESTORE_THEME = "natiq_restore_default_theme"
+
 @Composable
 fun AppearanceScreen(
     onClickBack: () -> Unit,
@@ -70,6 +74,7 @@ fun AppearanceScreen(
         Settings.PREF_NAVBAR_COLOR,
         SettingsWithoutKey.BACKGROUND_IMAGE,
         SettingsWithoutKey.BACKGROUND_IMAGE_LANDSCAPE,
+        if (BuildConfig.BUILD_TYPE == "preview") NATIQ_RESTORE_THEME else null,
         R.string.settings_category_miscellaneous,
         Settings.PREF_ENABLE_SPLIT_KEYBOARD,
         if (prefs.getBoolean(Settings.PREF_ENABLE_SPLIT_KEYBOARD_LANDSCAPE, Defaults.PREF_ENABLE_SPLIT_KEYBOARD)
@@ -102,7 +107,30 @@ fun AppearanceScreen(
     )
 }
 
-fun createAppearanceSettings(context: Context) = listOf(
+fun createAppearanceSettings(context: Context) = listOfNotNull(
+    if (BuildConfig.BUILD_TYPE == "preview") Setting(context, NATIQ_RESTORE_THEME, R.string.natiq_theme_restore_defaults) { setting ->
+        val prefs = LocalContext.current.prefs()
+        var confirming by rememberSaveable { mutableStateOf(false) }
+        Preference(name = setting.title, onClick = { confirming = true })
+        if (confirming) {
+            ThreeButtonAlertDialog(
+                onDismissRequest = { confirming = false },
+                onConfirmed = {
+                    prefs.edit {
+                        remove(Settings.PREF_THEME_COLORS)
+                        remove(Settings.PREF_THEME_COLORS_NIGHT)
+                        remove(Settings.PREF_THEME_STYLE)
+                        remove(Settings.PREF_THEME_KEY_BORDERS)
+                    }
+                    KeyboardIconsSet.needsReload = true
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                },
+                title = { Text(setting.title) },
+                content = { Text(stringResource(R.string.natiq_theme_restore_details)) },
+                confirmButtonText = stringResource(R.string.natiq_theme_restore_confirm),
+            )
+        }
+    } else null,
     Setting(context, Settings.PREF_THEME_STYLE, R.string.theme_style) { setting ->
         val ctx = LocalContext.current
         val prefs = ctx.prefs()
