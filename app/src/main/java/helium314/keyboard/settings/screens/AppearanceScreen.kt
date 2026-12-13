@@ -60,6 +60,8 @@ fun AppearanceScreen(
     if ((b?.value ?: 0) < 0)
         Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
     val dayNightMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT)
+    val croppingPhoto = BuildConfig.BUILD_TYPE == "preview" &&
+        prefs.getString(Settings.PREF_NATIQ_BACKGROUND_FIT, Settings.NATIQ_BACKGROUND_FIT_STRETCH) == Settings.NATIQ_BACKGROUND_FIT_CROP
     val items = listOf(
         R.string.settings_screen_theme,
         Settings.PREF_THEME_STYLE,
@@ -78,6 +80,8 @@ fun AppearanceScreen(
         if (BuildConfig.BUILD_TYPE == "preview") Settings.PREF_NATIQ_BACKGROUND_OPACITY else null,
         if (BuildConfig.BUILD_TYPE == "preview") Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS else null,
         if (BuildConfig.BUILD_TYPE == "preview") Settings.PREF_NATIQ_BACKGROUND_FIT else null,
+        if (croppingPhoto) Settings.PREF_NATIQ_BACKGROUND_CROP_X else null,
+        if (croppingPhoto) Settings.PREF_NATIQ_BACKGROUND_CROP_Y else null,
         R.string.settings_category_miscellaneous,
         Settings.PREF_ENABLE_SPLIT_KEYBOARD,
         if (prefs.getBoolean(Settings.PREF_ENABLE_SPLIT_KEYBOARD_LANDSCAPE, Defaults.PREF_ENABLE_SPLIT_KEYBOARD)
@@ -110,7 +114,26 @@ fun AppearanceScreen(
     )
 }
 
+@Composable
+private fun BackgroundCropPosition(setting: Setting, @androidx.annotation.StringRes positionLabel: Int) {
+    SliderPreference(
+        name = setting.title,
+        key = setting.key,
+        description = { stringResource(positionLabel, it) },
+        default = Settings.NATIQ_BACKGROUND_CROP_CENTER,
+        range = 0f..100f,
+        stepSize = 5,
+        onConfirmed = { KeyboardSwitcher.getInstance().setThemeNeedsReload() },
+    )
+}
+
 fun createAppearanceSettings(context: Context) = listOfNotNull(
+    if (BuildConfig.BUILD_TYPE == "preview") Setting(
+        context, Settings.PREF_NATIQ_BACKGROUND_CROP_X, R.string.natiq_theme_photo_crop_horizontal
+    ) { BackgroundCropPosition(it, R.string.natiq_theme_photo_crop_from_left) } else null,
+    if (BuildConfig.BUILD_TYPE == "preview") Setting(
+        context, Settings.PREF_NATIQ_BACKGROUND_CROP_Y, R.string.natiq_theme_photo_crop_vertical
+    ) { BackgroundCropPosition(it, R.string.natiq_theme_photo_crop_from_top) } else null,
     if (BuildConfig.BUILD_TYPE == "preview") Setting(
         context, Settings.PREF_NATIQ_BACKGROUND_FIT, R.string.natiq_theme_photo_fit
     ) { setting ->

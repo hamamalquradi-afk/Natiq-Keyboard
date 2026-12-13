@@ -1356,9 +1356,13 @@ New dictionary:
     <string name="natiq_theme_photo_fit">Background photo sizing</string>
     <string name="natiq_theme_photo_stretch">Stretch to fill</string>
     <string name="natiq_theme_photo_contain">Fit entire photo</string>
-    <string name="natiq_theme_photo_crop">Fill by cropping the center</string>
+    <string name="natiq_theme_photo_crop">Crop to fill</string>
     <string name="natiq_theme_background_preview">Current keyboard background preview</string>
     <string name="natiq_theme_background_preview_new">Preview new background photo</string>
     <string name="natiq_theme_background_apply_unavailable">Preparing preview. If it does not appear, cancel and choose another photo.</string>
     <string name="natiq_theme_background_apply">Apply photo</string>
+    <string name="natiq_theme_photo_crop_horizontal">Horizontal crop position</string>
+    <string name="natiq_theme_photo_crop_vertical">Vertical crop position</string>
+    <string name="natiq_theme_photo_crop_from_left">%1$d%% from left</string>
+    <string name="natiq_theme_photo_crop_from_top">%1$d%% from top</string>
 </resources>

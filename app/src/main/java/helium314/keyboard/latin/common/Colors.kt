@@ -644,7 +644,12 @@ internal fun renderCustomBackgroundPhoto(
     if (opacity == 0) return base
     val overlay = if (photo is BitmapDrawable && (fit == Settings.NATIQ_BACKGROUND_FIT_CONTAIN ||
             fit == Settings.NATIQ_BACKGROUND_FIT_CROP)) {
-        scaleKeyboardPhoto(photo.bitmap, width, height, crop = fit == Settings.NATIQ_BACKGROUND_FIT_CROP)
+        val crop = fit == Settings.NATIQ_BACKGROUND_FIT_CROP
+        val alignmentX = if (crop) prefs.getInt(Settings.PREF_NATIQ_BACKGROUND_CROP_X, Settings.NATIQ_BACKGROUND_CROP_CENTER)
+            .coerceIn(0, 100) / 100f else 0.5f
+        val alignmentY = if (crop) prefs.getInt(Settings.PREF_NATIQ_BACKGROUND_CROP_Y, Settings.NATIQ_BACKGROUND_CROP_CENTER)
+            .coerceIn(0, 100) / 100f else 0.5f
+        scaleKeyboardPhoto(photo.bitmap, width, height, crop, alignmentX, alignmentY)
     } else photo.toBitmap(width, height)
     val drawable = overlay.toDrawable(context.resources).mutate()
     if (brightness != Settings.NATIQ_BACKGROUND_BRIGHTNESS_DEFAULT) {
@@ -656,14 +661,16 @@ internal fun renderCustomBackgroundPhoto(
     return LayerDrawable(arrayOf(base, drawable))
 }
 
-private fun scaleKeyboardPhoto(photo: Bitmap, width: Int, height: Int, crop: Boolean): Bitmap {
+private fun scaleKeyboardPhoto(
+    photo: Bitmap, width: Int, height: Int, crop: Boolean, alignmentX: Float, alignmentY: Float
+): Bitmap {
     val sx = width.toFloat() / photo.width
     val sy = height.toFloat() / photo.height
     val scale = if (crop) maxOf(sx, sy) else minOf(sx, sy)
     val scaledWidth = photo.width * scale
     val scaledHeight = photo.height * scale
-    val left = (width - scaledWidth) / 2
-    val top = (height - scaledHeight) / 2
+    val left = (width - scaledWidth) * alignmentX
+    val top = (height - scaledHeight) * alignmentY
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { result ->
         Canvas(result).drawBitmap(photo, null, RectF(left, top, left + scaledWidth, top + scaledHeight),
             Paint(Paint.FILTER_BITMAP_FLAG))

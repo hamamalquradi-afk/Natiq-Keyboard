@@ -65,6 +65,9 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String NATIQ_BACKGROUND_FIT_STRETCH = "stretch";
     public static final String NATIQ_BACKGROUND_FIT_CONTAIN = "contain";
     public static final String NATIQ_BACKGROUND_FIT_CROP = "crop";
+    public static final String PREF_NATIQ_BACKGROUND_CROP_X = "natiq_background_crop_x";
+    public static final String PREF_NATIQ_BACKGROUND_CROP_Y = "natiq_background_crop_y";
+    public static final int NATIQ_BACKGROUND_CROP_CENTER = 50;
     public static final String PREF_ICON_STYLE = "icon_style";
     public static final String PREF_ACCENT_SHIFTED_ICON = "accent_shifted_icon";
     public static final String PREF_THEME_COLORS = "theme_colors";

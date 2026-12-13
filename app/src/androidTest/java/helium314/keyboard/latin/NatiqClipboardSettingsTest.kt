@@ -161,6 +161,10 @@ class NatiqClipboardSettingsTest {
         val fitKey = Settings.PREF_NATIQ_BACKGROUND_FIT
         val opacityKey = Settings.PREF_NATIQ_BACKGROUND_OPACITY
         val brightnessKey = Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS
+        val xKey = Settings.PREF_NATIQ_BACKGROUND_CROP_X
+        val yKey = Settings.PREF_NATIQ_BACKGROUND_CROP_Y
+        val oldX = if (prefs.contains(xKey)) prefs.getInt(xKey, 50) else null
+        val oldY = if (prefs.contains(yKey)) prefs.getInt(yKey, 50) else null
         val oldFit = prefs.getString(fitKey, null)
         val oldOpacity = if (prefs.contains(opacityKey)) prefs.getInt(opacityKey, 100) else null
         val oldBrightness = if (prefs.contains(brightnessKey)) prefs.getInt(brightnessKey, 100) else null
@@ -177,6 +181,10 @@ class NatiqClipboardSettingsTest {
             canvas.save()
             if (photoIsWide) canvas.clipRect(10, 0, 20, 10) else canvas.clipRect(0, 10, 10, 20)
             canvas.drawColor(Color.GREEN)
+            canvas.restore()
+            canvas.save()
+            if (photoIsWide) canvas.clipRect(20, 0, 30, 10) else canvas.clipRect(0, 20, 10, 30)
+            canvas.drawColor(Color.BLUE)
             canvas.restore()
             val width = if (photoIsWide) 10 else 14
             val height = if (photoIsWide) 14 else 10
@@ -202,14 +210,21 @@ class NatiqClipboardSettingsTest {
                 assertEquals(Triple(Color.RED, Color.GREEN, Color.RED), render("unknown"))
                 assertEquals(Triple(Color.MAGENTA, Color.GREEN, Color.RED), render(Settings.NATIQ_BACKGROUND_FIT_CONTAIN))
                 assertEquals(Triple(Color.GREEN, Color.GREEN, Color.GREEN), render(Settings.NATIQ_BACKGROUND_FIT_CROP))
+                val travel = if (photoIsWide) xKey else yKey
+                assertTrue(prefs.edit().putInt(travel, -1).commit())
+                assertEquals(Triple(Color.RED, Color.RED, Color.RED), render(Settings.NATIQ_BACKGROUND_FIT_CROP))
+                assertTrue(prefs.edit().putInt(travel, 101).commit())
+                assertEquals(Triple(Color.BLUE, Color.BLUE, Color.BLUE), render(Settings.NATIQ_BACKGROUND_FIT_CROP))
+                assertEquals(Triple(Color.MAGENTA, Color.GREEN, Color.RED), render(Settings.NATIQ_BACKGROUND_FIT_CONTAIN))
                 assertEquals(Color.RED, photo.getPixel(0, 0))
             } finally {
+                prefs.edit().remove(xKey).remove(yKey).apply()
                 image.recycle()
                 photo.recycle()
             }
         }
         try {
-            assertTrue(prefs.edit().remove(opacityKey).remove(brightnessKey).commit())
+            assertTrue(prefs.edit().remove(opacityKey).remove(brightnessKey).remove(xKey).remove(yKey).commit())
             verify(photoIsWide = true)
             verify(photoIsWide = false)
         } finally {
@@ -217,6 +232,8 @@ class NatiqClipboardSettingsTest {
             if (oldFit == null) edit.remove(fitKey) else edit.putString(fitKey, oldFit)
             if (oldOpacity == null) edit.remove(opacityKey) else edit.putInt(opacityKey, oldOpacity)
             if (oldBrightness == null) edit.remove(brightnessKey) else edit.putInt(brightnessKey, oldBrightness)
+            if (oldX == null) edit.remove(xKey) else edit.putInt(xKey, oldX)
+            if (oldY == null) edit.remove(yKey) else edit.putInt(yKey, oldY)
             edit.apply()
         }
     }
