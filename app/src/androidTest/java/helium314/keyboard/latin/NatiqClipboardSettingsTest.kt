@@ -11,6 +11,8 @@ import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -183,6 +185,56 @@ class NatiqClipboardSettingsTest {
         } finally {
             dao.deleteUnpinnedEntry(selected.entry)
             dao.deleteUnpinnedEntry(unrelated.entry)
+        }
+    }
+
+    @Test fun settingsFiltersInstalledThemesWithoutChangingCurrentTheme() {
+        val prefs = app.prefs()
+        val dayBefore = prefs.getString(Settings.PREF_THEME_COLORS, null)
+        val nightBefore = prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, null)
+        val arabic = "بَنَفْسَجِيّ تحقق محلي"
+        val english = "NATIQ Theme Local Orchard"
+        val arKey = Settings.PREF_USER_COLORS_PREFIX + arabic
+        val enKey = Settings.PREF_USER_COLORS_PREFIX + english
+        assertFalse(prefs.contains(arKey) || prefs.contains(enKey))
+        // Seed only synthetic, non-selected palettes on the disposable emulator.
+        assertTrue(prefs.edit().putString(arKey, "{}").putString(enKey, "{}").commit())
+        var settings: SettingsActivity? = null
+        try {
+            settings = launchSettings()
+            val appearance = app.getString(R.string.settings_screen_appearance)
+            val appearanceRow = awaitNode("Appearance settings action") {
+                label(it, appearance) && clickableAncestor(it) != null
+            }
+            tap(checkNotNull(clickableAncestor(appearanceRow)))
+            val palette = app.getString(R.string.theme_colors)
+            val paletteRow = scrollToPreference(palette)
+            tap(checkNotNull(clickableAncestor(paletteRow)))
+            fun setQuery(query: String) {
+                val field = awaitNode("editable theme search") { canSetText(it) }
+                enterText(field, query)
+                awaitNode("theme search field reflects entered query") {
+                    canSetText(it) && it.text?.toString() == query
+                }
+            }
+            setQuery("بنفسجي")
+            awaitSettled("only the matching Arabic palette") { visible ->
+                visible.any { label(it, arabic) } && visible.none { label(it, english) }
+            }
+            setQuery("OrCHaRd")
+            awaitSettled("only the matching English palette") { visible ->
+                visible.any { label(it, english) } && visible.none { label(it, arabic) }
+            }
+            setQuery("natiq-empty-theme-test-483ac")
+            val noResults = app.getString(R.string.natiq_theme_no_results)
+            awaitSettled("no matches and no stale previous rows") { visible ->
+                visible.any { label(it, noResults) } && visible.none { label(it, arabic) || label(it, english) }
+            }
+            assertEquals(dayBefore, prefs.getString(Settings.PREF_THEME_COLORS, null))
+            assertEquals(nightBefore, prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, null))
+        } finally {
+            settings?.let { screen -> instrumentation.runOnMainSync { screen.finish() } }
+            assertTrue(prefs.edit().remove(arKey).remove(enKey).commit())
         }
     }
 
