@@ -2,10 +2,13 @@
 package helium314.keyboard.settings.preferences
 
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
-import android.net.Uri
+import android.graphics.ImageDecoder
+import android.os.Build
+import android.system.ErrnoException
+import android.system.Os
+import androidx.annotation.RequiresApi
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Text
@@ -13,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -20,7 +24,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.R
-import helium314.keyboard.latin.common.FileUtils
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.IntentUtils
@@ -33,6 +36,10 @@ import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import helium314.keyboard.settings.dialogs.InfoDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
 
 @Composable
 fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
@@ -48,22 +55,39 @@ fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
     val dayNightPref = ctx.prefs().getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT)
     if (!dayNightPref)
         isNight = false
-    val scope = rememberCoroutineScope { Dispatchers.IO }
+    val scope = rememberCoroutineScope()
+    var importing by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
         val uri = result.data?.data ?: return@rememberLauncherForActivityResult
+        if (importing) return@rememberLauncherForActivityResult
+        val destination = getFile()
         showSelectionDialog = false
         showDayNightDialog = false
-        scope.launch(Dispatchers.IO) {
-            if (!setBackgroundImage(ctx, uri, isNight, isLandscape))
-                showErrorDialog = true
+        importing = true
+        scope.launch {
+            try {
+                val installed = withContext(Dispatchers.IO) {
+                    val replaced = replaceBackgroundImage(destination) {
+                        ctx.contentResolver.openInputStream(uri)
+                    }
+                    // Invalidate even if the picker screen went away while reading the document.
+                    if (replaced) Settings.clearCachedBackgroundImages()
+                    replaced
+                }
+                if (installed) KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                else showErrorDialog = true
+            } finally {
+                importing = false
+            }
         }
     }
     val intent = IntentUtils.getResolvableTypeIntent(ctx, "image/*")
         .setAction(Intent.ACTION_OPEN_DOCUMENT)
     Preference(
         name = setting.title,
-        onClick = {
+        onClick = click@{
+            if (importing) return@click
             if (dayNightPref) {
                 showDayNightDialog = true
             } else if (!getFile().exists()) {
@@ -114,16 +138,72 @@ fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
     }
 }
 
-private fun setBackgroundImage(ctx: Context, uri: Uri, isNight: Boolean, isLandscape: Boolean): Boolean {
-    val imageFile = Settings.getCustomBackgroundFile(ctx, isNight, isLandscape)
-    FileUtils.copyContentUriToNewFile(uri, ctx, imageFile)
-    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+private const val BACKGROUND_BYTE_LIMIT = 16L * 1024 * 1024
+private const val BACKGROUND_PIXEL_LIMIT = 16_000_000L
+private const val BACKGROUND_AXIS_LIMIT = 8192
+private const val VALIDATION_AXIS_LIMIT = 2048
+
+/** Stage beside the live image so the last valid background survives failed imports. */
+internal fun replaceBackgroundImage(destination: File, openSource: () -> InputStream?): Boolean {
+    val directory = destination.parentFile ?: return false
+    var pending: File? = null
     try {
-        BitmapFactory.decodeFile(imageFile.absolutePath)
-    } catch (_: Exception) {
-        imageFile.delete()
+        val source = openSource() ?: return false
+        source.use { input ->
+            val staged = File.createTempFile("natiq-background-", ".tmp", directory)
+            pending = staged
+            staged.outputStream().buffered().use { output ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (count == 0) return false
+                    total += count
+                    if (total > BACKGROUND_BYTE_LIMIT) return false
+                    output.write(buffer, 0, count)
+                }
+            }
+        }
+        val staged = checkNotNull(pending)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(staged.absolutePath, bounds)
+        val width = bounds.outWidth
+        val height = bounds.outHeight
+        if (width !in 1..BACKGROUND_AXIS_LIMIT || height !in 1..BACKGROUND_AXIS_LIMIT ||
+            width.toLong() * height > BACKGROUND_PIXEL_LIMIT) return false
+
+        var sample = 1
+        while ((maxOf(width, height) + sample - 1) / sample > VALIDATION_AXIS_LIMIT) sample *= 2
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            validateBackgroundImage(staged, sample)
+        } else {
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            val decoded = BitmapFactory.decodeFile(staged.absolutePath, options) ?: return false
+            decoded.recycle()
+        }
+
+        // POSIX rename replaces the old file atomically within this private directory.
+        Os.rename(staged.absolutePath, destination.absolutePath)
+        return true
+    } catch (_: IOException) {
         return false
+    } catch (_: SecurityException) {
+        return false
+    } catch (_: ErrnoException) {
+        return false
+    } catch (_: IllegalArgumentException) {
+        return false
+    } finally {
+        pending?.delete()
     }
-    Settings.clearCachedBackgroundImages()
-    return true
+}
+
+@RequiresApi(Build.VERSION_CODES.P)
+private fun validateBackgroundImage(file: File, sample: Int) {
+    ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, _, _ ->
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        decoder.setTargetSampleSize(sample)
+        decoder.setOnPartialImageListener { false }
+    }.recycle()
 }

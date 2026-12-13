@@ -3,6 +3,8 @@ package helium314.keyboard.latin
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.SystemClock
@@ -18,16 +20,83 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.getStringResourceOrName
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.dialogs.NatiqThemeSearch
+import helium314.keyboard.settings.preferences.replaceBackgroundImage
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.InputStream
+import java.util.UUID
 
 /** Exercises the production settings UI with disposable bilingual fixtures. */
 class NatiqClipboardSettingsTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext
     private val automation = instrumentation.uiAutomation
+
+    @Test fun backgroundImportKeepsExistingImageUnlessReplacementIsValid() {
+        val dir = File(app.cacheDir, "natiq-bg-test-" + UUID.randomUUID())
+        assertTrue(dir.mkdir())
+        val target = File(dir, "custom_background_image")
+        fun png(width: Int, color: Int): ByteArray {
+            val pixels = Bitmap.createBitmap(width, 2, Bitmap.Config.ARGB_8888)
+            try {
+                pixels.eraseColor(color)
+                return ByteArrayOutputStream().use {
+                    assertTrue(pixels.compress(Bitmap.CompressFormat.PNG, 100, it))
+                    it.toByteArray()
+                }
+            } finally {
+                pixels.recycle()
+            }
+        }
+        try {
+            val first = png(6, 0xff445566.toInt())
+            val second = png(8, 0xff776655.toInt())
+            assertTrue(replaceBackgroundImage(target) { first.inputStream() })
+            assertArrayEquals(first, target.readBytes())
+
+            fun assertRejected(open: () -> InputStream?) {
+                assertFalse(replaceBackgroundImage(target, open))
+                assertArrayEquals(first, target.readBytes())
+                assertEquals(listOf(target.name), dir.list()?.toList())
+            }
+            assertRejected { null }
+            assertRejected { throw SecurityException("fixture URI access revoked") }
+            assertRejected { "invalid picture".byteInputStream() }
+            assertRejected { second.copyOf(45).inputStream() }
+            assertRejected { png(8193, 0xff776655.toInt()).inputStream() }
+            assertRejected {
+                object : InputStream() {
+                    private var remaining = 16 * 1024 * 1024 + 1
+                    override fun read(): Int = if (remaining-- > 0) 0 else -1
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        if (remaining == 0) return -1
+                        val count = minOf(remaining, len)
+                        b.fill(0, off, off + count)
+                        remaining -= count
+                        return count
+                    }
+                }
+            }
+
+            assertTrue(replaceBackgroundImage(target) { second.inputStream() })
+            assertArrayEquals(second, target.readBytes())
+            assertEquals(listOf(target.name), dir.list()?.toList())
+            val decoded = checkNotNull(BitmapFactory.decodeFile(target.absolutePath))
+            try {
+                assertEquals(8, decoded.width)
+                assertEquals(0xff776655.toInt(), decoded.getPixel(0, 0))
+            } finally {
+                decoded.recycle()
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 
     @Test fun settingsSearchShowsOnlyMatchingArabicAndEnglishClipboardRows() {
         val dao = checkNotNull(ClipboardDao.getInstance(app))

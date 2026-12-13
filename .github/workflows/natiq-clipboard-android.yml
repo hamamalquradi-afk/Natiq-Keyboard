@@ -18,6 +18,7 @@ on:
       - 'app/src/androidTest/**/NatiqClipboardSettingsTest.kt'
       - 'app/src/main/java/helium314/keyboard/settings/dialogs/ColorThemePickerDialog.kt'
       - 'app/src/main/java/helium314/keyboard/settings/dialogs/NatiqThemeSearch.kt'
+      - 'app/src/main/java/helium314/keyboard/settings/preferences/BackgroundImagePreference.kt'
       - 'app/src/androidTest/**/NatiqClipboardTestEditor.java'
       - 'app/src/androidTest/**/NatiqClipboardSharePlatformTest.kt'
       - 'app/src/androidTest/**/NatiqClipboardTestShareReceiver.java'
