@@ -263,21 +263,31 @@ class NatiqClipboardSettingsTest {
                 val node = awaitNode("theme favorites filter") { label(it, title) }
                 tap(checkNotNull(clickableAncestor(node)))
             }
-            fun favoriteAction(verb: Int) {
-                val description = app.getString(verb, favorite)
-                val node = awaitNode("favorite action on the matching palette") {
-                    label(it, description) && it.isClickable
+            fun favoriteControl(remove: Boolean): AccessibilityNodeInfo {
+                val direction = if (remove) "remove" else "add"
+                val id = "natiq_theme_${direction}_favorite"
+                return awaitNode("separate theme favorite control: $direction") {
+                    it.viewIdResourceName == id && clickableAncestor(it) != null
                 }
-                tap(node)
+            }
+            fun favoriteAction(remove: Boolean) {
+                val node = favoriteControl(remove)
+                val expectedLabel = app.getString(
+                    if (remove) R.string.natiq_theme_unfavorite else R.string.natiq_theme_favorite, favorite
+                )
+                // Confirm the named action is accessible, not just clickable by a test ID.
+                val control = checkNotNull(clickableAncestor(node))
+                assertTrue("Theme star must expose its localized action",
+                    label(node, expectedLabel) || label(control, expectedLabel))
+                tap(control)
             }
             val search = awaitNode("theme search before selecting a favorite") { canSetText(it) }
             enterText(search, "fixture favorite Cedar")
             awaitSettled("one exact row before toggling its favorite") { visible ->
                 visible.any { label(it, favorite) } && visible.none { label(it, unrelated) }
             }
-            favoriteAction(R.string.natiq_theme_favorite)
-            val remove = app.getString(R.string.natiq_theme_unfavorite, favorite)
-            awaitNode("theme star now offers removal") { label(it, remove) && it.isClickable }
+            favoriteAction(remove = false)
+            favoriteControl(remove = true)
             assertEquals(previousFavorites + favorite, NatiqThemeSearch.loadFavorites(prefs))
 
             val clear = app.getString(R.string.natiq_theme_search_clear)
@@ -298,7 +308,7 @@ class NatiqClipboardSettingsTest {
             awaitSettled("favorite reloaded in a new settings activity") { visible ->
                 visible.any { label(it, favorite) } && visible.none { label(it, unrelated) }
             }
-            favoriteAction(R.string.natiq_theme_unfavorite)
+            favoriteAction(remove = true)
             awaitSettled("removal clears the previously visible favorite") { visible ->
                 visible.none { label(it, favorite) || label(it, unrelated) }
             }

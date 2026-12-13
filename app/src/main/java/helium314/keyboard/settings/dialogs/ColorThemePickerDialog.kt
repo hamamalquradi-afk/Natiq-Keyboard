@@ -34,13 +34,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
@@ -77,6 +80,7 @@ import kotlinx.serialization.json.Json
 import java.util.EnumMap
 import androidx.core.content.edit
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ColorThemePickerDialog(
     onDismissRequest: () -> Unit,
@@ -143,7 +147,10 @@ fun ColorThemePickerDialog(
                 LocalTextStyle provides MaterialTheme.typography.bodyLarge
             ) {
                 // The shared dialog provides a Box: keep the list below, not on top of, search.
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.semantics { testTagsAsResourceId = searchEnabled },
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     if (searchEnabled) {
                         TextField(
                             value = query,
@@ -297,7 +304,9 @@ private fun ColorItemRow(
             )
             IconButton(
                 onClick = onFavorite,
-                modifier = Modifier.semantics { contentDescription = description },
+                modifier = Modifier
+                    .testTag(if (isFavorite) "natiq_theme_remove_favorite" else "natiq_theme_add_favorite")
+                    .semantics { contentDescription = description },
             ) {
                 Text(if (isFavorite) "★" else "☆", Modifier.clearAndSetSemantics {})
             }
