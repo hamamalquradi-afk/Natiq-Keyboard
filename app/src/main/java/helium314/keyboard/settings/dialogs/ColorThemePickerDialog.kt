@@ -11,6 +11,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -26,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -87,7 +88,7 @@ import kotlinx.serialization.json.Json
 import java.util.EnumMap
 import androidx.core.content.edit
 
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ColorThemePickerDialog(
     onDismissRequest: () -> Unit,
@@ -119,6 +120,7 @@ fun ColorThemePickerDialog(
     val searchEnabled = BuildConfig.BUILD_TYPE == "preview"
     var query by remember { mutableStateOf("") }
     var previewTheme by remember { mutableStateOf<String?>(null) }
+    var previewMode by remember { mutableStateOf(false) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var favorites by remember { mutableStateOf(NatiqThemeSearch.loadFavorites(prefs)) }
     fun updateFavorite(item: String) {
@@ -175,11 +177,18 @@ fun ColorThemePickerDialog(
                             } else null,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        FilterChip(
-                            selected = favoritesOnly,
-                            onClick = { favoritesOnly = !favoritesOnly },
-                            label = { Text(stringResource(R.string.natiq_theme_favorites)) },
-                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(
+                                selected = favoritesOnly,
+                                onClick = { favoritesOnly = !favoritesOnly },
+                                label = { Text(stringResource(R.string.natiq_theme_favorites)) },
+                            )
+                            FilterChip(
+                                selected = previewMode,
+                                onClick = { previewMode = !previewMode },
+                                label = { Text(stringResource(R.string.natiq_theme_preview)) },
+                            )
+                        }
                     }
                     if (visibleColors.isEmpty()) {
                         Text(stringResource(R.string.natiq_theme_no_results))
@@ -192,19 +201,13 @@ fun ColorThemePickerDialog(
                                 if (item == "") {
                                     AddColorRow(onDismissRequest, userColors, targetScreen, setting.key)
                                 } else {
-                                    Column {
-                                        ColorItemRow(
-                                            onDismissRequest, item, item == selectedColor, item in userColors,
-                                            targetScreen, setting.key, item in favorites,
-                                            if (searchEnabled) ({ updateFavorite(item) }) else null,
-                                            onDeleted = { if (searchEnabled && item in favorites) updateFavorite(item) },
-                                        )
-                                        if (searchEnabled) {
-                                            TextButton(onClick = { previewTheme = item }) {
-                                                Text(stringResource(R.string.natiq_theme_preview))
-                                            }
-                                        }
-                                    }
+                                    ColorItemRow(
+                                        onDismissRequest, item, item == selectedColor, item in userColors,
+                                        targetScreen, setting.key, item in favorites,
+                                        if (searchEnabled) ({ updateFavorite(item) }) else null,
+                                        onDeleted = { if (searchEnabled && item in favorites) updateFavorite(item) },
+                                        onPreview = if (previewMode) ({ previewTheme = item }) else null,
+                                    )
                                 }
                             }
                         }
@@ -340,6 +343,7 @@ private fun AddColorRow(onDismissRequest: () -> Unit, userColors: Collection<Str
 private fun ColorItemRow(
     onDismissRequest: () -> Unit, item: String, isSelected: Boolean, isUser: Boolean, targetScreen: String,
     prefKey: String, isFavorite: Boolean, onFavorite: (() -> Unit)?, onDeleted: () -> Unit,
+    onPreview: (() -> Unit)?,
 ) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
@@ -355,7 +359,7 @@ private fun ColorItemRow(
     ) {
         // Keep apply and secondary actions in sibling semantics nodes.
         Row(
-            modifier = Modifier.weight(1f).selectable(selected = isSelected, role = Role.RadioButton, onClick = apply),
+            modifier = Modifier.weight(1f).selectable(selected = isSelected, role = Role.RadioButton, onClick = onPreview ?: apply),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = isSelected, onClick = null, modifier = Modifier.padding(end = 6.dp))

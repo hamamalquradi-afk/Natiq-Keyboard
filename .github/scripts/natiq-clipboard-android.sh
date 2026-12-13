@@ -161,6 +161,8 @@ run_platform_suite themes-instrumentation "$settings_test_class#settingsFiltersI
     settings_failed=1
 run_platform_suite theme-favorites-instrumentation "$settings_test_class#settingsKeepsFavoriteThemesAcrossReopeningWithoutApplyingThem" 1 ||
     settings_failed=1
+run_platform_suite theme-preview-instrumentation "$settings_test_class#settingsPreviewsPaletteBeforeExplicitlyApplyingIt" 1 ||
+    settings_failed=1
 share_failed=0
 run_platform_suite share-instrumentation helium314.keyboard.latin.NatiqClipboardSharePlatformTest 1 ||
     share_failed=1

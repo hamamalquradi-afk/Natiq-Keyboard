@@ -10,9 +10,12 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
+import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.latin.utils.getStringResourceOrName
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.dialogs.NatiqThemeSearch
 import org.junit.Assert.assertEquals
@@ -320,6 +323,53 @@ class NatiqClipboardSettingsTest {
             settings?.let { screen -> instrumentation.runOnMainSync { screen.finish() } }
             NatiqThemeSearch.saveFavorites(prefs, previousFavorites)
             assertTrue(prefs.edit().remove(favoriteKey).remove(unrelatedKey).commit())
+        }
+    }
+
+    @Test fun settingsPreviewsPaletteBeforeExplicitlyApplyingIt() {
+        val prefs = app.prefs()
+        val key = Settings.PREF_THEME_COLORS
+        val originalDay = prefs.getString(key, null)
+        val originalNight = prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, null)
+        val effectiveDay = originalDay ?: Defaults.PREF_THEME_COLORS
+        val choice = if (effectiveDay == KeyboardTheme.THEME_NATIQ) KeyboardTheme.THEME_DARK else KeyboardTheme.THEME_NATIQ
+        val choiceName = choice.getStringResourceOrName("theme_name_", app)
+        val settings = launchSettings()
+        try {
+            openThemePicker()
+            val field = awaitNode("editable theme search before preview") { canSetText(it) }
+            enterText(field, choice)
+            val chip = app.getString(R.string.natiq_theme_preview)
+            val control = awaitNode("palette preview mode") { label(it, chip) }
+            tap(checkNotNull(clickableAncestor(control)))
+
+            fun preview() {
+                val theme = awaitNode("palette to preview") { label(it, choiceName) && clickableAncestor(it) != null }
+                tap(checkNotNull(clickableAncestor(theme)))
+                awaitNode("sample renders in palette preview") { label(it, app.getString(R.string.natiq_theme_preview_sample)) }
+                assertEquals(originalDay, prefs.getString(key, null))
+                assertEquals(originalNight, prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, null))
+            }
+            preview()
+            val cancel = app.getString(android.R.string.cancel)
+            tapLabel("cancel palette preview", cancel)
+            val sample = app.getString(R.string.natiq_theme_preview_sample)
+            awaitSettled("returned to palette picker without applying") { visible ->
+                visible.any(::canSetText) && visible.none { label(it, sample) }
+            }
+            assertEquals(originalDay, prefs.getString(key, null))
+
+            preview()
+            val apply = app.getString(R.string.natiq_theme_apply)
+            val applyButton = awaitNode("explicit apply palette action") { label(it, apply) && clickableAncestor(it) != null }
+            tap(checkNotNull(clickableAncestor(applyButton)))
+            awaitSettled("only explicit apply updates the palette") { prefs.getString(key, null) == choice }
+            assertEquals(originalNight, prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, null))
+        } finally {
+            instrumentation.runOnMainSync { settings.finish() }
+            val editor = prefs.edit()
+            if (originalDay == null) editor.remove(key) else editor.putString(key, originalDay)
+            assertTrue(editor.commit())
         }
     }
 
