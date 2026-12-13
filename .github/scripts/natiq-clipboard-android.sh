@@ -138,6 +138,7 @@ if [[ "$ime_failed" -ne 0 ]]; then
             rm -f "$dir/ime-modes-failure.png"
         adb shell rm -f /data/local/tmp/natiq-modes-failure.png
     fi
+    adb logcat -d -s emoji-search:D > "$dir/emoji-search-lifecycle.txt"
     adb logcat -b crash -d > "$dir/ime-fixture-crash.txt"
     # Preserve foreground window/lockscreen state, not editor text or a screen image.
     adb shell dumpsys window | tr -d '\r' |

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
+import android.os.Looper
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import androidx.activity.ComponentActivity
@@ -138,11 +139,28 @@ class EmojiSearchActivity : ComponentActivity() {
     private var imeVisible = false
     private var imeClosed = false
 
+    private val imeCloseHandler = Handler(Looper.getMainLooper())
+    private var imeClosePending = false
     private val closer = Runnable {
-        if (!imeVisible) {
-            Log.d(TAG, "IME closed")
-            imeClosed = true
-            cancel()
+        imeClosePending = false
+        if (!isFinishing && !isDestroyed && imeOpened && (!imeVisible || !isAlphaKeyboard())) {
+            imeClosed = !imeVisible
+            cancel(if (imeClosed) "keyboard_hidden" else "different_keyboard_mode")
+        }
+    }
+
+    private fun clearPendingImeClose() {
+        if (imeClosePending) imeCloseHandler.removeCallbacks(closer)
+        imeClosePending = false
+    }
+
+    private fun reconcileImeState() {
+        if (imeVisible && isAlphaKeyboard()) {
+            if (firstSearchDone) imeOpened = true
+            clearPendingImeClose()
+        } else if (imeOpened && !imeClosePending) {
+            // Ignore brief relayout and keyboard-state transitions when the search panel changes height.
+            imeClosePending = imeCloseHandler.postDelayed(closer, IME_STATE_SETTLE_MS)
         }
     }
 
@@ -160,7 +178,7 @@ class EmojiSearchActivity : ComponentActivity() {
             LocalContext.current.setTheme(KeyboardTheme.getKeyboardTheme(this).mStyleId)
             Surface(modifier = Modifier.fillMaxSize(), color = Color(0x80000000)) {
                 var heightDp by remember { mutableStateOf(0.dp) }
-                Column(modifier = Modifier.fillMaxSize().clickable(onClick = { cancel() })
+                Column(modifier = Modifier.fillMaxSize().clickable(onClick = { cancel("outside_tap") })
                     .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets(bottom = heightDp))),
                     verticalArrangement = Arrangement.Bottom
                 ) {
@@ -172,24 +190,13 @@ class EmojiSearchActivity : ComponentActivity() {
                             imeVisible = bottom < screenHeight - 100
                             Log.d(TAG, "imeVisible: $imeVisible, firstSearchDone: $firstSearchDone, imeOpened: $imeOpened, " +
                                 "bottom: $bottom, keyboardState: ${KeyboardSwitcher.getInstance().keyboardSwitchState}")
-                            if (imeOpened && !imeVisible) {
-                                Handler(this@EmojiSearchActivity.mainLooper).postDelayed(closer, 200)
-                            }
-                            if (imeOpened && !isAlphaKeyboard()) {
-                                cancel()
-                                return@onGloballyPositioned
-                            }
-                            if (imeVisible && firstSearchDone && isAlphaKeyboard()) {
-                                Log.d(TAG, "IME opened in onGloballyPositioned")
-                                imeOpened = true
-                                Handler(this@EmojiSearchActivity.mainLooper).removeCallbacks(closer)
-                            }
+                            reconcileImeState()
                             heightPx = it.size.height
                             heightDp = with(localDensity) { it.size.height.toDp() }
                         }) {
                         val fontFamily = remember { KeyboardTypeface.customFontFamily() }
                         Row(modifier = Modifier.fillMaxWidth().height(30.dp)) {
-                            IconButton(onClick = { cancel() }) {
+                            IconButton(onClick = { cancel("back_button") }) {
                                 Icon(painter = painterResource(R.drawable.ic_arrow_back),
                                     stringResource(R.string.spoken_description_action_previous),
                                     tint = Color(colors.get(ColorType.EMOJI_KEY_TEXT)))
@@ -323,6 +330,7 @@ class EmojiSearchActivity : ComponentActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        clearPendingImeClose()
         init()
         imeVisible = false
         imeOpened = false
@@ -331,7 +339,8 @@ class EmojiSearchActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        Log.d(TAG, "search ending. Selected emoji: ${pressedKey?.let { getEmoji(it) }}. imeClosed: $imeClosed")
+        clearPendingImeClose()
+        Log.d(TAG, "search ending; imeClosed=$imeClosed")
         val intent = Intent(EMOJI_SEARCH_DONE_ACTION).setPackage(packageName)
             .putExtra(IME_CLOSED_KEY, imeClosed)
             .putExtra(EMOJI_SESSION_KEY, getIntent().getLongExtra(EMOJI_SESSION_KEY, -1L))
@@ -341,6 +350,11 @@ class EmojiSearchActivity : ComponentActivity() {
         }
         sendBroadcast(intent)
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        clearPendingImeClose()
+        super.onDestroy()
     }
 
     private fun getEmoji(key: Key): String? = if (key.code == KeyCode.MULTIPLE_CODE_POINTS)
@@ -418,7 +432,7 @@ class EmojiSearchActivity : ComponentActivity() {
     private fun search(text: String) {
         initDictionaryFacilitator(this)
         if (dictionaryFacilitator == null && BuildConfig.BUILD_TYPE != "preview") {
-            cancel()
+            cancel("dictionary_unavailable")
             return
         }
 
@@ -454,13 +468,11 @@ class EmojiSearchActivity : ComponentActivity() {
 
         searchText = text
         firstSearchDone = true
-        if (imeVisible && !imeOpened) {
-            Log.d(TAG, "IME opened in search")
-            imeOpened = true
-        }
+        reconcileImeState()
     }
 
-    private fun cancel() {
+    private fun cancel(reason: String) {
+        Log.d(TAG, "closing search: $reason")
         finish()
     }
 
@@ -468,6 +480,7 @@ class EmojiSearchActivity : ComponentActivity() {
     data class PrivateImeOptions(val height: Int)
 
     companion object {
+        private const val IME_STATE_SETTLE_MS = 400L
         const val EMOJI_SEARCH_DONE_ACTION: String = "EMOJI_SEARCH_DONE"
         const val IME_CLOSED_KEY: String = "IME_CLOSED"
         const val EMOJI_KEY: String = "EMOJI"

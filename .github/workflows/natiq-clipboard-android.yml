@@ -15,6 +15,7 @@ on:
       - 'app/src/main/java/helium314/keyboard/latin/LatinIME.java'
       - 'app/src/main/java/helium314/keyboard/latin/KeyboardWrapperView.kt'
       - 'app/src/androidTest/**/NatiqClipboardImeTest.kt'
+      - 'app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiSearchActivity.kt'
       - 'app/src/androidTest/**/NatiqClipboardSettingsTest.kt'
       - 'app/src/main/java/helium314/keyboard/settings/dialogs/ColorThemePickerDialog.kt'
       - 'app/src/main/java/helium314/keyboard/settings/dialogs/NatiqThemeSearch.kt'
