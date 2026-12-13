@@ -1960,13 +1960,71 @@ public class LatinIME extends InputMethodService implements
         startActivity(intent);
     }
 
+    // A Preview result belongs only to the editor that opened its search.
+    private long mEmojiSearchGeneration;
+    private PreviewEmojiEditor mPreviewEmojiEditor;
+
+    private record PreviewEmojiEditor(long generation, String packageName, int fieldId,
+            String fieldName, int start, int end, android.os.IBinder token) {}
+
     public void launchEmojiSearch() {
         Log.d(EmojiSearchActivityKt.TAG, "before activity launch");
-        startActivity(new Intent().setClass(this, EmojiSearchActivity.class)
-                          .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+        final Intent intent = new Intent().setClass(this, EmojiSearchActivity.class)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+        if ("preview".equals(BuildConfig.BUILD_TYPE)) {
+            final EditorInfo editor = getCurrentInputEditorInfo();
+            final android.view.inputmethod.InputBinding binding = getCurrentInputBinding();
+            if (editor == null || binding == null || editor.packageName == null || isEmojiSearch()) return;
+            final long generation = ++mEmojiSearchGeneration;
+            mPreviewEmojiEditor = new PreviewEmojiEditor(generation, editor.packageName,
+                    editor.fieldId, editor.fieldName, mInputLogic.mConnection.getExpectedSelectionStart(),
+                    mInputLogic.mConnection.getExpectedSelectionEnd(), binding.getConnectionToken());
+            intent.putExtra(EmojiSearchActivity.EMOJI_SESSION_KEY, generation);
+        }
+        startActivity(intent);
+    }
+
+    private void finishPreviewEmojiSearch(PreviewEmojiEditor origin, @Nullable String emoji,
+            boolean imeClosed, int attemptsRemaining) {
+        if (origin.generation() != mEmojiSearchGeneration) return;
+        final EditorInfo current = getCurrentInputEditorInfo();
+        if (current != null && !isEmojiSearch()) {
+            // Never target a different app, input binding or field that took focus in the meantime.
+            final android.view.inputmethod.InputBinding binding = getCurrentInputBinding();
+            if (!origin.packageName().equals(current.packageName) || origin.fieldId() != current.fieldId
+                    || !android.text.TextUtils.equals(origin.fieldName(), current.fieldName)) return;
+            if (binding != null && !java.util.Objects.equals(origin.token(), binding.getConnectionToken())) return;
+            if (binding != null && getCurrentInputConnection() != null && isInputViewShown()) {
+                if (imeClosed && emoji == null) {
+                    requestHideSelf(0);
+                    return;
+                }
+                if (emoji != null) {
+                    final int start = mInputLogic.mConnection.getExpectedSelectionStart();
+                    final int end = mInputLogic.mConnection.getExpectedSelectionEnd();
+                    if (origin.start() < 0 || origin.end() < 0 || start != origin.start() || end != origin.end()) return;
+                    // Commit the explicit Unicode sequence without triggering automatic spacing.
+                    onTextInputInternal(emoji, true);
+                }
+                mKeyboardSwitcher.setEmojiKeyboard();
+                return;
+            }
+        }
+        // Activity.onStop can precede the host IME reconnection. This never retries an insertion.
+        if (attemptsRemaining > 0) mHandler.postDelayed(
+                () -> finishPreviewEmojiSearch(origin, emoji, imeClosed, attemptsRemaining - 1), 75);
     }
 
     private void onEmojiSearchDone(Intent intent) {
+        if ("preview".equals(BuildConfig.BUILD_TYPE)) {
+            final PreviewEmojiEditor origin = mPreviewEmojiEditor;
+            if (origin == null || intent == null
+                    || !EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION.equals(intent.getAction())
+                    || origin.generation() != intent.getLongExtra(EmojiSearchActivity.EMOJI_SESSION_KEY, -1)) return;
+            mPreviewEmojiEditor = null; // Consume the explicit result at most once.
+            finishPreviewEmojiSearch(origin, getSelectedEmoji(intent), isImeClosed(intent), 8);
+            return;
+        }
         Log.d(EmojiSearchActivityKt.TAG, "after activity closing. isEmojiSearch: " + isEmojiSearch() + ". Intent: " + intent +
                 (intent != null ? ". imeClosed: " + isImeClosed(intent) + ". selected emoji: " + getSelectedEmoji(intent) : ""));
         if (intent != null && EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION.equals(intent.getAction()) && ! isEmojiSearch()) {

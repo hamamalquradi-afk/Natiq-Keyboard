@@ -334,6 +334,7 @@ class EmojiSearchActivity : ComponentActivity() {
         Log.d(TAG, "search ending. Selected emoji: ${pressedKey?.let { getEmoji(it) }}. imeClosed: $imeClosed")
         val intent = Intent(EMOJI_SEARCH_DONE_ACTION).setPackage(packageName)
             .putExtra(IME_CLOSED_KEY, imeClosed)
+            .putExtra(EMOJI_SESSION_KEY, getIntent().getLongExtra(EMOJI_SESSION_KEY, -1L))
         (directEmoji ?: pressedKey?.let(::getEmoji))?.let { emoji ->
             intent.putExtra(EMOJI_KEY, emoji)
             RecentEmojis.add(emoji)
@@ -470,6 +471,7 @@ class EmojiSearchActivity : ComponentActivity() {
         const val EMOJI_SEARCH_DONE_ACTION: String = "EMOJI_SEARCH_DONE"
         const val IME_CLOSED_KEY: String = "IME_CLOSED"
         const val EMOJI_KEY: String = "EMOJI"
+        const val EMOJI_SESSION_KEY: String = "EMOJI_SESSION"
         private const val PRIVATE_IME_OPTIONS_PREFIX: String = "helium314.keyboard.keyboard.emoji.search"
         private var dictionaryFacilitator: SingleDictionaryFacilitator? = null
         private var searchText: String = ""

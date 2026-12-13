@@ -793,6 +793,16 @@ class NatiqClipboardImeTest {
             tap(it)
             assertMainKeyboard()
         }
+        val searchKey = app.getString(R.string.spoken_description_search)
+        if (visibleImeBounds { it.contentDescription == searchKey } != null) {
+            // A previous failed emoji case must not strand later cases in its palette.
+            visibleImeBounds {
+                it.contentDescription == app.getString(R.string.spoken_description_to_alpha)
+            }?.let {
+                tap(it)
+                assertMainKeyboard()
+            }
+        }
         return host
     }
 
