@@ -5,14 +5,20 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import helium314.keyboard.keyboard.KeyboardTheme
+import helium314.keyboard.latin.common.AllColors
+import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -29,6 +35,7 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
+import java.util.EnumMap
 import java.util.UUID
 
 /** Exercises the production settings UI with disposable bilingual fixtures. */
@@ -36,6 +43,52 @@ class NatiqClipboardSettingsTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext
     private val automation = instrumentation.uiAutomation
+
+    @Test fun backgroundOpacityBlendsWithPaletteAndKeepsTheOriginalImage() {
+        val prefs = app.prefs()
+        val key = Settings.PREF_NATIQ_BACKGROUND_OPACITY
+        val old = if (prefs.contains(key)) prefs.getInt(key, 100) else null
+        val original = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        val rendered = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        original.eraseColor(Color.RED)
+        val palette = EnumMap<ColorType, Int>(ColorType::class.java)
+        palette[ColorType.MAIN_BACKGROUND] = Color.BLUE
+        fun render(value: Int?): Int {
+            val edit = prefs.edit()
+            if (value == null) edit.remove(key) else edit.putInt(key, value)
+            assertTrue(edit.commit())
+            if (value != null) assertEquals(value, app.prefs().getInt(key, -1))
+            instrumentation.runOnMainSync {
+                rendered.eraseColor(Color.TRANSPARENT)
+                val view = View(app)
+                view.layout(0, 0, 8, 8)
+                val colors = AllColors(palette, KeyboardTheme.STYLE_MATERIAL, false,
+                    BitmapDrawable(app.resources, original))
+                colors.setBackground(view, ColorType.MAIN_BACKGROUND)
+                view.draw(Canvas(rendered))
+            }
+            return rendered.getPixel(4, 4)
+        }
+        try {
+            assertEquals(Color.RED, render(null))
+            assertEquals(Color.BLUE, render(0))
+            val half = render(50)
+            assertEquals(255, Color.alpha(half))
+            assertTrue(Color.red(half) in 126..129)
+            assertEquals(0, Color.green(half))
+            assertTrue(Color.blue(half) in 126..129)
+            assertEquals(Color.RED, render(100))
+            assertEquals(Color.BLUE, render(-1))
+            assertEquals(Color.RED, render(101))
+            assertEquals(Color.RED, original.getPixel(4, 4))
+        } finally {
+            val edit = prefs.edit()
+            if (old == null) edit.remove(key) else edit.putInt(key, old)
+            edit.apply()
+            rendered.recycle()
+            original.recycle()
+        }
+    }
 
     @Test fun backgroundImportKeepsExistingImageUnlessReplacementIsValid() {
         val dir = File(app.cacheDir, "natiq-bg-test-" + UUID.randomUUID())

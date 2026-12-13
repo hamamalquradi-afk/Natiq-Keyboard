@@ -75,6 +75,7 @@ fun AppearanceScreen(
         SettingsWithoutKey.BACKGROUND_IMAGE,
         SettingsWithoutKey.BACKGROUND_IMAGE_LANDSCAPE,
         if (BuildConfig.BUILD_TYPE == "preview") NATIQ_RESTORE_THEME else null,
+        if (BuildConfig.BUILD_TYPE == "preview") Settings.PREF_NATIQ_BACKGROUND_OPACITY else null,
         R.string.settings_category_miscellaneous,
         Settings.PREF_ENABLE_SPLIT_KEYBOARD,
         if (prefs.getBoolean(Settings.PREF_ENABLE_SPLIT_KEYBOARD_LANDSCAPE, Defaults.PREF_ENABLE_SPLIT_KEYBOARD)
@@ -108,6 +109,19 @@ fun AppearanceScreen(
 }
 
 fun createAppearanceSettings(context: Context) = listOfNotNull(
+    if (BuildConfig.BUILD_TYPE == "preview") Setting(
+        context, Settings.PREF_NATIQ_BACKGROUND_OPACITY, R.string.natiq_theme_background_opacity
+    ) { setting ->
+        SliderPreference(
+            name = setting.title,
+            key = setting.key,
+            description = { stringResource(R.string.natiq_theme_background_opacity_value, it) },
+            default = Settings.NATIQ_BACKGROUND_OPACITY_DEFAULT,
+            range = 0f..100f,
+            stepSize = 5,
+            onConfirmed = { KeyboardSwitcher.getInstance().setThemeNeedsReload() },
+        )
+    } else null,
     if (BuildConfig.BUILD_TYPE == "preview") Setting(context, NATIQ_RESTORE_THEME, R.string.natiq_theme_restore_defaults) { setting ->
         val prefs = LocalContext.current.prefs()
         var confirming by rememberSaveable { mutableStateOf(false) }

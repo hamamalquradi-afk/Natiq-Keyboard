@@ -19,6 +19,8 @@ on:
       - 'app/src/main/java/helium314/keyboard/settings/dialogs/ColorThemePickerDialog.kt'
       - 'app/src/main/java/helium314/keyboard/settings/dialogs/NatiqThemeSearch.kt'
       - 'app/src/main/java/helium314/keyboard/settings/preferences/BackgroundImagePreference.kt'
+      - 'app/src/main/java/helium314/keyboard/settings/screens/AppearanceScreen.kt'
+      - 'app/src/main/java/helium314/keyboard/latin/common/Colors.kt'
       - 'app/src/androidTest/**/NatiqClipboardTestEditor.java'
       - 'app/src/androidTest/**/NatiqClipboardSharePlatformTest.kt'
       - 'app/src/androidTest/**/NatiqClipboardTestShareReceiver.java'

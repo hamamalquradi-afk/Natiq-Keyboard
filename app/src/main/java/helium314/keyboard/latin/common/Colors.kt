@@ -9,7 +9,9 @@ import android.content.res.TypedArray
 import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.PorterDuff
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.View
@@ -25,6 +27,7 @@ import androidx.core.graphics.drawable.toBitmap
 import helium314.keyboard.keyboard.KeyboardTheme.Companion.STYLE_HOLO
 import helium314.keyboard.keyboard.KeyboardTheme.Companion.STYLE_MATERIAL
 import helium314.keyboard.latin.common.ColorType.*
+import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.adjustLuminosityAndKeepAlpha
 import helium314.keyboard.latin.utils.brighten
@@ -89,6 +92,8 @@ interface Colors {
 
 @RequiresApi(Build.VERSION_CODES.S)
 class DynamicColors(context: Context, override val themeStyle: String, override val hasKeyBorders: Boolean, private var keyboardBackground: Drawable? = null) : Colors {
+
+    private val hasCustomBackground = keyboardBackground != null
 
     private val isNight = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
@@ -354,7 +359,8 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
             MAIN_BACKGROUND -> {
                 if (keyboardBackground != null) {
                     if (!backgroundSetupDone) {
-                        keyboardBackground = keyboardBackground!!.toBitmap(view.width, view.height).toDrawable(view.context.resources)
+                        val scaled = keyboardBackground!!.toBitmap(view.width, view.height).toDrawable(view.context.resources)
+                        keyboardBackground = if (hasCustomBackground) withCustomBackgroundOpacity(view, scaled, background) else scaled
                         backgroundSetupDone = true
                     }
                     view.background = keyboardBackground
@@ -382,6 +388,7 @@ class DefaultColors (
     private val gesture: Int = accent,
     private var keyboardBackground: Drawable? = null,
 ) : Colors {
+    private val hasCustomBackground = keyboardBackground != null
     private val navBar: Int
     /** brightened or darkened variant of [background], to be used if exact background color would be
      *  bad contrast, e.g. popup keys popup or no border space bar */
@@ -539,7 +546,8 @@ class DefaultColors (
             MAIN_BACKGROUND -> {
                 if (keyboardBackground != null) {
                     if (!backgroundSetupDone) {
-                        keyboardBackground = keyboardBackground!!.toBitmap(view.width, view.height).toDrawable(view.context.resources)
+                        val scaled = keyboardBackground!!.toBitmap(view.width, view.height).toDrawable(view.context.resources)
+                        keyboardBackground = if (hasCustomBackground) withCustomBackgroundOpacity(view, scaled, background) else scaled
                         backgroundSetupDone = true
                     }
                     view.background = keyboardBackground
@@ -591,7 +599,8 @@ class AllColors(private val colorMap: EnumMap<ColorType, Int>, override val them
             MAIN_BACKGROUND -> {
                 if (keyboardBackground != null) {
                     if (!backgroundSetupDone) {
-                        keyboardBackground = keyboardBackground!!.toBitmap(view.width, view.height).toDrawable(view.context.resources)
+                        val scaled = keyboardBackground!!.toBitmap(view.width, view.height).toDrawable(view.context.resources)
+                        keyboardBackground = withCustomBackgroundOpacity(view, scaled, get(MAIN_BACKGROUND))
                         backgroundSetupDone = true
                     }
                     view.background = keyboardBackground
@@ -604,6 +613,17 @@ class AllColors(private val colorMap: EnumMap<ColorType, Int>, override val them
     }
 
     private fun getColorFilter(color: ColorType) = colorFilters.getOrPut(color) { colorFilter(get(color)) }
+}
+
+/** Keep the selected palette behind the photo, rather than exposing the editor below the IME. */
+private fun withCustomBackgroundOpacity(view: View, photo: Drawable, @ColorInt palette: Int): Drawable {
+    if (BuildConfig.BUILD_TYPE != "preview") return photo
+    val opacity = view.context.prefs().getInt(Settings.PREF_NATIQ_BACKGROUND_OPACITY, Settings.NATIQ_BACKGROUND_OPACITY_DEFAULT).coerceIn(0, 100)
+    if (opacity == 100) return photo
+    val base = ColorDrawable(ColorUtils.setAlphaComponent(palette, 255))
+    if (opacity == 0) return base
+    val overlay = photo.mutate().apply { alpha = (opacity * 255 + 50) / 100 }
+    return LayerDrawable(arrayOf(base, overlay))
 }
 
 private fun colorFilter(color: Int, mode: BlendModeCompat = BlendModeCompat.MODULATE): ColorFilter {
