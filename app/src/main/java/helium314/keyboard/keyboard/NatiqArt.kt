@@ -157,13 +157,13 @@ internal class StudioDrawable(ctx: Context, private val s: StudioStyle, bitmap: 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val image = if (bitmap == null || s.blur == 0) bitmap else
         Bitmap.createScaledBitmap(bitmap,maxOf(1,bitmap.width/(s.blur*3)),maxOf(1,bitmap.height/(s.blur*3)),true)
-    private val frames = if (s.effect==8 && image!=null) runCatching {
+    private val frames = image?.takeIf { s.effect==8 }?.let { still -> runCatching {
         val file = File(artDir(ctx),s.art)
         require(file.length() in 1..2097152L)
         val data=file.readBytes()
         require(data.artHash()==s.art)
-        animatedPhoto(data)?.let { PhotoFrames(it,image.width,image.height) }
-    }.getOrNull() else null
+        animatedPhoto(data)?.let { PhotoFrames(it,still.width,still.height) }
+    }.getOrNull() }
     private val heart = Path().apply {
         moveTo(0f,1f)
         cubicTo(-2f,-.4f,-.6f,-1.5f,0f,-.55f)
