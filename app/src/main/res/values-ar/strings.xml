@@ -595,5 +595,6 @@
     <string name="natiq_theme_restore_details">تعود ألوان النهار والليل وشكل المفاتيح وحدودها إلى الوضع الافتراضي. تبقى الثيمات المحفوظة والصور والإعدادات الأخرى دون تغيير.</string>
     <string name="natiq_theme_restore_confirm">استعادة الافتراضي</string>
     <string name="natiq_theme_background_opacity">عتامة صورة الخلفية</string>
-    <string name="natiq_theme_background_opacity_value">%1$d٪</string>
+    <string name="natiq_theme_background_percent">%1$d٪</string>
+    <string name="natiq_theme_background_brightness">سطوع صورة الخلفية</string>
 </resources>

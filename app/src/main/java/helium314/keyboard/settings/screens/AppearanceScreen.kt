@@ -76,6 +76,7 @@ fun AppearanceScreen(
         SettingsWithoutKey.BACKGROUND_IMAGE_LANDSCAPE,
         if (BuildConfig.BUILD_TYPE == "preview") NATIQ_RESTORE_THEME else null,
         if (BuildConfig.BUILD_TYPE == "preview") Settings.PREF_NATIQ_BACKGROUND_OPACITY else null,
+        if (BuildConfig.BUILD_TYPE == "preview") Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS else null,
         R.string.settings_category_miscellaneous,
         Settings.PREF_ENABLE_SPLIT_KEYBOARD,
         if (prefs.getBoolean(Settings.PREF_ENABLE_SPLIT_KEYBOARD_LANDSCAPE, Defaults.PREF_ENABLE_SPLIT_KEYBOARD)
@@ -110,12 +111,25 @@ fun AppearanceScreen(
 
 fun createAppearanceSettings(context: Context) = listOfNotNull(
     if (BuildConfig.BUILD_TYPE == "preview") Setting(
+        context, Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS, R.string.natiq_theme_background_brightness
+    ) { setting ->
+        SliderPreference(
+            name = setting.title,
+            key = setting.key,
+            description = { stringResource(R.string.natiq_theme_background_percent, it) },
+            default = Settings.NATIQ_BACKGROUND_BRIGHTNESS_DEFAULT,
+            range = Settings.NATIQ_BACKGROUND_BRIGHTNESS_MIN.toFloat()..Settings.NATIQ_BACKGROUND_BRIGHTNESS_MAX.toFloat(),
+            stepSize = 5,
+            onConfirmed = { KeyboardSwitcher.getInstance().setThemeNeedsReload() },
+        )
+    } else null,
+    if (BuildConfig.BUILD_TYPE == "preview") Setting(
         context, Settings.PREF_NATIQ_BACKGROUND_OPACITY, R.string.natiq_theme_background_opacity
     ) { setting ->
         SliderPreference(
             name = setting.title,
             key = setting.key,
-            description = { stringResource(R.string.natiq_theme_background_opacity_value, it) },
+            description = { stringResource(R.string.natiq_theme_background_percent, it) },
             default = Settings.NATIQ_BACKGROUND_OPACITY_DEFAULT,
             range = 0f..100f,
             stepSize = 5,

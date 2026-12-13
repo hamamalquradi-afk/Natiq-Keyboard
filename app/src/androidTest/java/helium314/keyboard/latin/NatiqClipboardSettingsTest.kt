@@ -90,6 +90,66 @@ class NatiqClipboardSettingsTest {
         }
     }
 
+    @Test fun backgroundBrightnessCombinesWithOpacityWithoutEditingTheImage() {
+        val prefs = app.prefs()
+        val brightnessKey = Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS
+        val opacityKey = Settings.PREF_NATIQ_BACKGROUND_OPACITY
+        val oldBrightness = if (prefs.contains(brightnessKey)) prefs.getInt(brightnessKey, 100) else null
+        val oldOpacity = if (prefs.contains(opacityKey)) prefs.getInt(opacityKey, 100) else null
+        val original = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        val rendered = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        val neutral = Color.rgb(100, 80, 60)
+        original.eraseColor(neutral)
+        val palette = EnumMap<ColorType, Int>(ColorType::class.java)
+        palette[ColorType.MAIN_BACKGROUND] = Color.BLUE
+
+        fun save(brightness: Int?, opacity: Int?) {
+            val edit = prefs.edit()
+            if (brightness == null) edit.remove(brightnessKey) else edit.putInt(brightnessKey, brightness)
+            if (opacity == null) edit.remove(opacityKey) else edit.putInt(opacityKey, opacity)
+            assertTrue(edit.commit())
+        }
+
+        fun render(brightness: Int?, opacity: Int): Int {
+            save(brightness, opacity)
+            if (brightness != null) assertEquals(brightness, app.prefs().getInt(brightnessKey, -1))
+            instrumentation.runOnMainSync {
+                rendered.eraseColor(Color.TRANSPARENT)
+                val view = View(app)
+                view.layout(0, 0, 8, 8)
+                val colors = AllColors(palette, KeyboardTheme.STYLE_MATERIAL, false,
+                    BitmapDrawable(app.resources, original))
+                colors.setBackground(view, ColorType.MAIN_BACKGROUND)
+                view.draw(Canvas(rendered))
+            }
+            return rendered.getPixel(4, 4)
+        }
+        try {
+            assertEquals(neutral, render(null, 100))
+            val darker = render(50, 100)
+            assertTrue(Color.red(darker) in 49..51)
+            assertTrue(Color.green(darker) in 39..41)
+            assertTrue(Color.blue(darker) in 29..31)
+            val lighter = render(150, 100)
+            assertTrue(Color.red(lighter) in 149..151)
+            assertTrue(Color.green(lighter) in 119..121)
+            assertTrue(Color.blue(lighter) in 89..91)
+            assertEquals(darker, render(1, 100))
+            assertEquals(lighter, render(999, 100))
+            val layered = render(150, 50)
+            assertEquals(255, Color.alpha(layered))
+            assertTrue(Color.red(layered) in 73..77)
+            assertTrue(Color.green(layered) in 58..62)
+            assertTrue(Color.blue(layered) in 170..175)
+            assertEquals(Color.BLUE, render(150, 0))
+            assertEquals(neutral, original.getPixel(4, 4))
+        } finally {
+            save(oldBrightness, oldOpacity)
+            rendered.recycle()
+            original.recycle()
+        }
+    }
+
     @Test fun backgroundImportKeepsExistingImageUnlessReplacementIsValid() {
         val dir = File(app.cacheDir, "natiq-bg-test-" + UUID.randomUUID())
         assertTrue(dir.mkdir())

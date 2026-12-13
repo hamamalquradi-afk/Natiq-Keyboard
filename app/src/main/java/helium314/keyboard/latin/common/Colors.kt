@@ -8,6 +8,8 @@ import android.content.res.Configuration
 import android.content.res.TypedArray
 import android.graphics.Color
 import android.graphics.ColorFilter
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.PorterDuff
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -360,7 +362,7 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
                 if (keyboardBackground != null) {
                     if (!backgroundSetupDone) {
                         val scaled = keyboardBackground!!.toBitmap(view.width, view.height).toDrawable(view.context.resources)
-                        keyboardBackground = if (hasCustomBackground) withCustomBackgroundOpacity(view, scaled, background) else scaled
+                        keyboardBackground = if (hasCustomBackground) withCustomBackgroundAppearance(view, scaled, background) else scaled
                         backgroundSetupDone = true
                     }
                     view.background = keyboardBackground
@@ -547,7 +549,7 @@ class DefaultColors (
                 if (keyboardBackground != null) {
                     if (!backgroundSetupDone) {
                         val scaled = keyboardBackground!!.toBitmap(view.width, view.height).toDrawable(view.context.resources)
-                        keyboardBackground = if (hasCustomBackground) withCustomBackgroundOpacity(view, scaled, background) else scaled
+                        keyboardBackground = if (hasCustomBackground) withCustomBackgroundAppearance(view, scaled, background) else scaled
                         backgroundSetupDone = true
                     }
                     view.background = keyboardBackground
@@ -600,7 +602,7 @@ class AllColors(private val colorMap: EnumMap<ColorType, Int>, override val them
                 if (keyboardBackground != null) {
                     if (!backgroundSetupDone) {
                         val scaled = keyboardBackground!!.toBitmap(view.width, view.height).toDrawable(view.context.resources)
-                        keyboardBackground = withCustomBackgroundOpacity(view, scaled, get(MAIN_BACKGROUND))
+                        keyboardBackground = withCustomBackgroundAppearance(view, scaled, get(MAIN_BACKGROUND))
                         backgroundSetupDone = true
                     }
                     view.background = keyboardBackground
@@ -616,13 +618,24 @@ class AllColors(private val colorMap: EnumMap<ColorType, Int>, override val them
 }
 
 /** Keep the selected palette behind the photo, rather than exposing the editor below the IME. */
-private fun withCustomBackgroundOpacity(view: View, photo: Drawable, @ColorInt palette: Int): Drawable {
+private fun withCustomBackgroundAppearance(view: View, photo: Drawable, @ColorInt palette: Int): Drawable {
     if (BuildConfig.BUILD_TYPE != "preview") return photo
-    val opacity = view.context.prefs().getInt(Settings.PREF_NATIQ_BACKGROUND_OPACITY, Settings.NATIQ_BACKGROUND_OPACITY_DEFAULT).coerceIn(0, 100)
-    if (opacity == 100) return photo
+    val prefs = view.context.prefs()
+    val opacity = prefs.getInt(Settings.PREF_NATIQ_BACKGROUND_OPACITY, Settings.NATIQ_BACKGROUND_OPACITY_DEFAULT)
+        .coerceIn(0, 100)
+    val brightness = prefs.getInt(Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS, Settings.NATIQ_BACKGROUND_BRIGHTNESS_DEFAULT)
+        .coerceIn(Settings.NATIQ_BACKGROUND_BRIGHTNESS_MIN, Settings.NATIQ_BACKGROUND_BRIGHTNESS_MAX)
+    if (opacity == 100 && brightness == Settings.NATIQ_BACKGROUND_BRIGHTNESS_DEFAULT) return photo
     val base = ColorDrawable(ColorUtils.setAlphaComponent(palette, 255))
     if (opacity == 0) return base
-    val overlay = photo.mutate().apply { alpha = (opacity * 255 + 50) / 100 }
+
+    val overlay = photo.mutate()
+    if (brightness != Settings.NATIQ_BACKGROUND_BRIGHTNESS_DEFAULT) {
+        val scale = brightness / 100f
+        overlay.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(scale, scale, scale, 1f) })
+    }
+    if (opacity == 100) return overlay
+    overlay.alpha = (opacity * 255 + 50) / 100
     return LayerDrawable(arrayOf(base, overlay))
 }
 

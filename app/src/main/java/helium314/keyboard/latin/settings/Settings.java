@@ -57,6 +57,10 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_THEME_STYLE = "theme_style";
     public static final String PREF_NATIQ_BACKGROUND_OPACITY = "natiq_background_opacity";
     public static final int NATIQ_BACKGROUND_OPACITY_DEFAULT = 100;
+    public static final String PREF_NATIQ_BACKGROUND_BRIGHTNESS = "natiq_background_brightness";
+    public static final int NATIQ_BACKGROUND_BRIGHTNESS_DEFAULT = 100;
+    public static final int NATIQ_BACKGROUND_BRIGHTNESS_MIN = 50;
+    public static final int NATIQ_BACKGROUND_BRIGHTNESS_MAX = 150;
     public static final String PREF_ICON_STYLE = "icon_style";
     public static final String PREF_ACCENT_SHIFTED_ICON = "accent_shifted_icon";
     public static final String PREF_THEME_COLORS = "theme_colors";

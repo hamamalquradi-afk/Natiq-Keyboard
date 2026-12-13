@@ -1351,5 +1351,6 @@ New dictionary:
     <string name="natiq_theme_restore_details">This restores the default day and night colors, key style, and borders. Saved themes, images, and other settings stay unchanged.</string>
     <string name="natiq_theme_restore_confirm">Restore defaults</string>
     <string name="natiq_theme_background_opacity">Background photo opacity</string>
-    <string name="natiq_theme_background_opacity_value">%1$d%%</string>
+    <string name="natiq_theme_background_percent">%1$d%%</string>
+    <string name="natiq_theme_background_brightness">Background photo brightness</string>
 </resources>

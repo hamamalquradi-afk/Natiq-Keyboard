@@ -169,6 +169,8 @@ run_platform_suite theme-background-instrumentation "$settings_test_class#backgr
     settings_failed=1
 run_platform_suite theme-opacity-instrumentation "$settings_test_class#backgroundOpacityBlendsWithPaletteAndKeepsTheOriginalImage" 1 ||
     settings_failed=1
+run_platform_suite theme-brightness-instrumentation "$settings_test_class#backgroundBrightnessCombinesWithOpacityWithoutEditingTheImage" 1 ||
+    settings_failed=1
 share_failed=0
 run_platform_suite share-instrumentation helium314.keyboard.latin.NatiqClipboardSharePlatformTest 1 ||
     share_failed=1
