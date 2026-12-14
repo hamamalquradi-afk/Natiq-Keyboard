@@ -233,6 +233,7 @@ class NatiqClipboardPlatformTest {
 
     @Test fun tenThousandAndOneUnpinnedTextRowsSurviveEncryptedReopen() {
         val name = "natiq-clipboard-capacity-fixture.db"
+        val started = android.os.SystemClock.elapsedRealtime()
         val total = 10_001
         val firstTimestamp = 1_000_000L
         fun fixture(number: Int) = "NATIQ capacity $number • ناطق"
@@ -253,8 +254,13 @@ class NatiqClipboardPlatformTest {
                 }
             }
             Database(app, name).withDatabase { db ->
-                val rows = ClipboardDao(db, AndroidClipboardKeyProvider).textHistorySnapshot()
+                val reopened = ClipboardDao(db, AndroidClipboardKeyProvider)
+                val rows = reopened.textHistorySnapshot()
                 assertEquals(total, rows.size)
+                val page = reopened.textPage("", null, false, helium314.keyboard.latin.database.ClipboardTextOrder.COPIED, 1)
+                assertEquals(65,page.size)
+                assertEquals(fixture(total-65),page.first().text)
+                android.util.Log.i("NATIQ-DICT-QA","vaultRows=$total insertReopenPageMs=${android.os.SystemClock.elapsedRealtime()-started}")
                 rows.forEachIndexed { index, row ->
                     val expected = total - 1 - index
                     assertEquals(fixture(expected), row.text)

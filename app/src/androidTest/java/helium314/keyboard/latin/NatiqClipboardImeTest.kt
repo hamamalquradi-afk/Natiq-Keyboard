@@ -284,6 +284,47 @@ class NatiqClipboardImeTest {
         assertArabicEditor("\u064e\u0651")
     }
 
+    @Test fun fieldCtrlActionsOperateOnMixedHostText() {
+        prepareClipboard()
+        val host = openHost(marksCase = true)
+        val original = ARABIC_PREFIX + SUFFIX
+        val ctrl = keyBounds("Ctrl")
+        assertTrue(ctrl.centerX() < keyBounds(app.getString(R.string.spoken_description_to_symbol)).centerX())
+        fun shortcut(letter: String, label: Int) {
+            tapKey("Ctrl")
+            val ar = app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration).apply {
+                setLocale(Locale.forLanguageTag("ar"))
+            })
+            val descriptions = listOf(app,ar).map { it.getString(R.string.natiq_shortcut, letter, it.getString(label)) }
+            tap(waitFor("Ctrl choice $letter") {
+                it.packageName == app.packageName && it.text?.toString().orEmpty() in descriptions
+            })
+        }
+        fun selectAll() {
+            shortcut("A", R.string.natiq_all)
+            waitFor("full mixed selection") {
+                it.packageName == host && it.contentDescription == EDITOR && it.textSelectionStart == 0 &&
+                    it.textSelectionEnd == original.length && it.text?.toString() == original
+            }
+        }
+        selectAll()
+        shortcut("C", R.string.natiq_copy)
+        val clipboard = systemClipboardService()
+        val deadline = android.os.SystemClock.uptimeMillis() + 4000
+        while (clipboard.primaryClip?.getItemAt(0)?.text?.toString() != original &&
+            android.os.SystemClock.uptimeMillis() < deadline) android.os.SystemClock.sleep(50)
+        assertEquals(original,clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        selectAll()
+        shortcut("X", R.string.natiq_cut)
+        waitFor("cut removed exactly selection") {
+            it.packageName == host && it.contentDescription == EDITOR && it.text.isNullOrEmpty()
+        }
+        shortcut("V", R.string.natiq_paste)
+        waitFor("paste restored mixed text once") {
+            it.packageName == host && it.contentDescription == EDITOR && it.text?.toString() == original
+        }
+    }
+
     @Test fun writingShortcutsSelectAllInTheHostWithoutLeakingCtrl() {
         prepareClipboard()
         val host = openHost()

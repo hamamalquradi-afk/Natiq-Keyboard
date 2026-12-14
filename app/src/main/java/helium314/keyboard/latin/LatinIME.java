@@ -150,6 +150,7 @@ public class LatinIME extends InputMethodService implements
     private InsetsOutlineProvider mInsetsUpdater;
     private SuggestionStripView mSuggestionStripView;
     private NatiqVoice mNatiqVoice;
+    private final NatiqCtrl mFieldCtrl = new NatiqCtrl(this);
 
     boolean natiqVoiceEditorAllowed() {
         final EditorInfo info = getCurrentInputEditorInfo();
@@ -769,6 +770,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        mFieldCtrl.clear();
         dismissNatiqDecoration();
         stopNatiqVoice(true);
         mClipboardHistoryManager.onDestroy();
@@ -845,6 +847,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void updateSuggestionStripView(View view) {
+        mFieldCtrl.clear();
         mSuggestionStripView = mSettings.getCurrent().mToolbarMode == ToolbarMode.HIDDEN || isEmojiSearch()?
                         null : view.findViewById(R.id.suggestion_strip_view);
         if (hasSuggestionStripView()) {
@@ -860,6 +863,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
+        mFieldCtrl.clear();
         dismissNatiqDecoration();
         mKeyboardSwitcher.dismissNatiqLayoutSelector();
         stopNatiqVoice(false);
@@ -868,6 +872,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onStartInputView(final EditorInfo editorInfo, final boolean restarting) {
+        mFieldCtrl.clear();
         stopNatiqVoice(true);
         mHandler.onStartInputView(editorInfo, restarting);
         mStatsUtilsManager.onStartInputView();
@@ -875,6 +880,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInputView(final boolean finishingInput) {
+        mFieldCtrl.clear();
         dismissNatiqDecoration();
         mKeyboardSwitcher.dismissNatiqLayoutSelector();
         stopNatiqVoice(true);
@@ -887,6 +893,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInput() {
+        mFieldCtrl.clear();
         stopNatiqVoice(true);
         mHandler.onFinishInput();
         BackgroundGatheringCache.saveOrClear(this);
@@ -1107,6 +1114,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onWindowHidden() {
+        mFieldCtrl.clear();
         dismissNatiqDecoration();
         stopNatiqVoice(true);
         super.onWindowHidden();
@@ -1508,9 +1516,23 @@ public class LatinIME extends InputMethodService implements
         mKeyboardActionListener.onCodeInput(codePoint, x, y, isKeyRepeat);
     }
 
+    Locale shortcutLocale() {
+        return mRichImm.getCurrentSubtypeLocale();
+    }
+
+    void finishShortcutComposition() {
+        mInputLogic.finishInput();
+        mHandler.cancelUpdateSuggestionStrip();
+        mHandler.cancelResumeSuggestions();
+    }
+
     // This method is public for testability of LatinIME, but also in the future it should
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
+        if (BuildConfig.NATIQ) {
+            if (event.getKeyCode() == KeyCode.NATIQ_CTRL) stopNatiqVoice(true);
+            if (mFieldCtrl.handle(event.isFunctionalKeyEvent() ? event.getKeyCode() : event.getCodePoint(), mInputView)) return;
+        }
         if (event.getKeyCode() == KeyCode.CLIPBOARD
                 && mSettings.getCurrent().mClipboardHistoryEnabled && NatiqClipboardLock.isLocked(this)) {
             stopNatiqVoice(true);

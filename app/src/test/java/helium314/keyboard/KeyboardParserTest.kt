@@ -497,6 +497,17 @@ f""", // no newline at the end
         }
     }
 
+    @Test fun natiqCtrlAndMathPopupsReachTheParsedKeyboard() {
+        for ((tag,layout) in listOf("en" to "qwerty", "ar" to "arabic")) {
+            val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.forLanguageTag(tag), layout, true)
+            val (_, letters) = buildKeyboard(EditorInfo(),subtype,KeyboardElement.ALPHABET)
+            assertEquals(KeyCode.NATIQ_CTRL,letters.last().first().mCode)
+            val (_, math) = buildKeyboard(EditorInfo(),subtype,KeyboardElement.NATIQ_MATH)
+            val equal = math.flatten().first { it.mCode == '='.code }
+            assertTrue(equal.mPopupKeys.orEmpty().any { it.mCode == '≈'.code })
+        }
+    }
+
     @Test fun natiqIndependentPagesContainRequiredKeys() {
         val editor = EditorInfo()
         val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)

@@ -339,7 +339,7 @@ sealed interface KeyData : AbstractKeyData {
     fun isKeyPlaceholder() = type == KeyType.PLACEHOLDER && code == KeyCode.UNSPECIFIED && width == 0f
 
     /** this expects that codes and labels are already converted from FlorisBoard values, usually through compute */
-    fun toKeyParams(params: KeyboardParams, additionalLabelFlags: Int = 0): Key.KeyParams {
+    fun toKeyParams(params: KeyboardParams, additionalLabelFlags: Int = 0, fieldKeys: Boolean = false): Key.KeyParams {
         val newWidth = if (width == 0f) getDefaultWidth(params) else width
         if (type == KeyType.PLACEHOLDER) return Key.KeyParams.newSpacer(params, newWidth)
 
@@ -355,7 +355,15 @@ sealed interface KeyData : AbstractKeyData {
             newLabel = KeyLabel.keyLabelToActualLabel(label, params)
         }
         var newLabelFlags = labelFlags or additionalLabelFlags or getAdditionalLabelFlags(params)
-        val newPopupKeys = popup.merge(getAdditionalPopupKeys(params))
+        val original = popup.merge(getAdditionalPopupKeys(params))
+        val extra = if (fieldKeys) natiqAlternatives(newLabel.lowercase()) else emptyList()
+        val newPopupKeys = if (extra.isEmpty()) original else {
+            val existing = original.getPopupKeyLabels(params).orEmpty()
+            original.merge(SimplePopups(extra.filterNot { it in existing })).also {
+                it.symbol = popup.symbol
+                it.numberLabel = popup.numberLabel
+            }
+        }
 
         val background = when (type) {
             KeyType.CHARACTER, KeyType.NUMERIC -> Key.BACKGROUND_TYPE_NORMAL

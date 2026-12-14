@@ -67,6 +67,41 @@ class NatiqDictionariesTest {
                     assertTrue(main.isInDictionary("computer"))
                     assertNotNull(supplement)
                 }
+                // No personal data. Include both covered phrases and unseen controls.
+                val corpus = if (locale.language=="ar") listOf("السلام عليكم ورحمة", "كيف حالك",
+                    "من فضلك أرسل", "شكرا جزيلا لك", "أنا في البيت", "كل عام وأنتم بخير",
+                    "في هذه اللحظة", "هل يمكن أن تساعدني", "تفتح المكتبة صباحا", "تأخر القطار اليوم",
+                    "ذهب الأطفال للحديقة", "وصلت رسالة جديدة")
+                else listOf("thank you very much", "see you tomorrow", "how are you", "i would like",
+                    "on my way", "have a nice day", "as soon as possible", "in the evening",
+                    "the garden is quiet", "clouds cover the sky", "a train arrived", "she reads books")
+                val ranks = Array(2) { mutableListOf<Int>() }
+                var nativeNs=0L
+                var rankingNs=0L
+                for (line in corpus) {
+                    val words=line.split(' ')
+                    val previous=NgramContext(*words.dropLast(1).reversed().map { NgramContext.WordInfo(it) }.toTypedArray())
+                    val empty=ComposedData(InputPointers(1),false,"")
+                    val before=SystemClock.elapsedRealtimeNanos()
+                    val rows=dictionaries.flatMap {
+                        it.getSuggestions(empty,previous,proximity.nativeProximityInfo,settings,1,1.0f,null).orEmpty()
+                    }.sortedByDescending { it.mScore }.distinctBy { it.mWord }.toMutableList()
+                    nativeNs+=SystemClock.elapsedRealtimeNanos()-before
+                    fun record(i:Int) {
+                        val position=rows.indexOfFirst { it.mWord.equals(words.last(),true) }
+                        ranks[i].add(if(rows.isEmpty()) -1 else position+1)
+                    }
+                    record(0)
+                    val startRank=SystemClock.elapsedRealtimeNanos()
+                    NatiqContinuations.rank(rows,previous,locale.language,"")
+                    rankingNs+=SystemClock.elapsedRealtimeNanos()-startRank
+                    record(1)
+                }
+                ranks.forEachIndexed { stage,r ->
+                    val mrr=r.map { if(it>0) 1.0/it else 0.0 }.average()
+                    Log.i("NATIQ-DICT-QA","prediction=$tag stage=$stage n=${r.size} top1=${r.count { it==1 }} top3=${r.count { it in 1..3 }} available=${r.count { it>=0 }} mrr=$mrr nativeNs=$nativeNs rankingNs=$rankingNs")
+                }
+                assertTrue(ranks[1].count { it in 1..3 } >= 8)
                 for (prefix in prefixes) {
                     val pointers = InputPointers(prefix.length)
                     // Intentionally reuse coordinates, timestamps and session across independent

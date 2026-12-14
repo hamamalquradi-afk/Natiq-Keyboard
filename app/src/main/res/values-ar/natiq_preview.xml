@@ -10,6 +10,7 @@
     <string name="natiq_voice_listening">جارٍ الاستماع…</string>
     <string name="natiq_voice_processing">جارٍ المعالجة…</string>
     <string name="natiq_voice_reconnecting">جارٍ إعادة الاتصال…</string>
+    <string name="natiq_voice_paused">الإملاء متوقف مؤقتًا أثناء التحرير</string>
     <string name="natiq_voice_unavailable">التعرّف الصوتي غير متاح</string>
     <string name="natiq_voice_stopped">توقّف الإملاء</string>
     <string name="natiq_voice_stop">إيقاف</string>

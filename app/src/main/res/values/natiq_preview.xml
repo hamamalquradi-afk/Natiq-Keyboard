@@ -10,6 +10,7 @@
     <string name="natiq_voice_listening">Listening…</string>
     <string name="natiq_voice_processing">Processing…</string>
     <string name="natiq_voice_reconnecting">Reconnecting…</string>
+    <string name="natiq_voice_paused">Paused while editing</string>
     <string name="natiq_voice_unavailable">Recognition unavailable</string>
     <string name="natiq_voice_stopped">Stopped</string>
     <string name="natiq_voice_stop">Stop</string>

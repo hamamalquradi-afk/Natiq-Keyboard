@@ -38,7 +38,8 @@ internal class NatiqVoice @JvmOverloads constructor(
     private var receiverRegistered = false
     private var preferLocal = false
     private var retries = 0
-    private var segments = 0
+    private var segmentedSupported = false
+    private var probingSegments = false
     private var editing = false
     private var announcedStart = false
     private val inactivity = Runnable { stop(true, R.string.natiq_voice_stopped) }
@@ -83,11 +84,12 @@ internal class NatiqVoice @JvmOverloads constructor(
         expected = position
         locale = language
         retries = 0
-        segments = 0
+        segmentedSupported = false
+        probingSegments = false
         text.reset()
         ContextCompat.registerReceiver(ime, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
         receiverRegistered = true
-        handler.postDelayed(expiry, 60_000)
+        handler.postDelayed(expiry, 600_000)
         beginSegment(false)
     }
 
@@ -106,7 +108,7 @@ internal class NatiqVoice @JvmOverloads constructor(
             destroyRecognizer()
             if (text.hasPartial) ime.finishNatiqVoiceComposition()
             text.clearPartial()
-            ime.showNatiqVoiceStatus(true, R.string.natiq_voice_reconnecting)
+            ime.showNatiqVoiceStatus(true, R.string.natiq_voice_paused)
         }
         handler.removeCallbacks(resumeManualEdit)
         resumeManualEditGeneration = id
@@ -130,6 +132,7 @@ internal class NatiqVoice @JvmOverloads constructor(
         expected = position
         text.rebaseAfterManualEdit(previous)
         editing = false
+        touchActivity()
         beginSegment(true)
     }
 
@@ -149,30 +152,54 @@ internal class NatiqVoice @JvmOverloads constructor(
 
     private fun touchActivity() {
         handler.removeCallbacks(inactivity)
-        handler.postDelayed(inactivity, 12_000)
+        handler.postDelayed(inactivity, 30_000)
     }
 
     private fun beginSegment(restarting: Boolean) {
         if (!eligible()) { stop(true); return }
         if (!preferLocal && !remoteAllowed()) { stop(true, R.string.natiq_voice_unavailable); return }
-        if (segments >= 12) { stop(true, R.string.natiq_voice_stopped); return }
-        destroyRecognizer()
         val id = ++generation
-        touchActivity()
+        if (!restarting) touchActivity()
         ime.showNatiqVoiceStatus(true, if (restarting) R.string.natiq_voice_reconnecting else R.string.natiq_voice_preparing)
         try {
             val provider = if (preferLocal && Build.VERSION.SDK_INT >= 31)
                 SpeechRecognizer.createOnDeviceSpeechRecognizer(ime)
             else SpeechRecognizer.createSpeechRecognizer(ime)
             recognizer = provider
-            provider.setRecognitionListener(Callbacks(id))
-            provider.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            val callbacks = Callbacks(id)
+            provider.setRecognitionListener(callbacks)
+            val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale.toLanguageTag())
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                 if (preferLocal) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            })
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 8000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 5000L)
+            }
+            // Do not delay microphone start for an asynchronous capability query. Use its
+            // result only for the next request to this provider. Actual segment callbacks
+            // are the only evidence that the service honours segmented sessions.
+            if (Build.VERSION.SDK_INT >= 33 && segmentedSupported) {
+                callbacks.requestedSegments = true
+                request.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION,
+                    RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS)
+            }
+            provider.startListening(request)
+            if (Build.VERSION.SDK_INT >= 33 && !probingSegments) {
+                probingSegments = true
+                val segmented = Intent(request).putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION,
+                    RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS)
+                try {
+                    provider.checkRecognitionSupport(segmented, ime.mainExecutor,
+                        object : android.speech.RecognitionSupportCallback {
+                            override fun onSupportResult(support: android.speech.RecognitionSupport) {
+                                if (generation == id && active) segmentedSupported = true
+                            }
+                            override fun onError(error: Int) = Unit
+                        })
+                } catch (_: RuntimeException) { /* standard recognition remains active */ }
+            }
         } catch (_: RuntimeException) {
             stop(true, R.string.natiq_voice_unavailable)
         }
@@ -187,7 +214,6 @@ internal class NatiqVoice @JvmOverloads constructor(
     private inner class Callbacks(private val id: Long) : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
             if (!callbackAllowed(id)) return
-            touchActivity()
             ime.showNatiqVoiceStatus(true, R.string.natiq_voice_speak)
             // Announce readiness once per user-started session, not on each provider reconnect.
             if (!announcedStart) {
@@ -209,33 +235,65 @@ internal class NatiqVoice @JvmOverloads constructor(
             expected = start + provisional.length
             if (!ime.setNatiqVoiceProvisional(provisional)) stop(false, R.string.natiq_voice_unavailable)
         }
+        var requestedSegments = false
+        private var segmented = false
+
+        override fun onSegmentResults(results: Bundle) {
+            if (!callbackAllowed(id)) return
+            segmented = true
+            val value = candidate(results)
+            if (value.isNotEmpty()) commit(value)
+            ime.showNatiqVoiceStatus(true, R.string.natiq_voice_listening)
+        }
+
+        override fun onEndOfSegmentedSession() {
+            if (!callbackAllowed(id)) return
+            retainPartial()
+            restart(0)
+        }
+
         override fun onResults(results: Bundle?) {
             if (!callbackAllowed(id)) return
+            if (segmented) return onEndOfSegmentedSession()
+            if (requestedSegments) segmentedSupported = false
             val value = candidate(results)
-            if (value.isEmpty()) {
-                onError(SpeechRecognizer.ERROR_NO_MATCH)
-                return
-            }
+            if (value.isEmpty()) return onError(SpeechRecognizer.ERROR_NO_MATCH)
+            commit(value)
+            restart(0)
+        }
+
+        private fun commit(value: String) {
+            touchActivity()
             val final = text.final(value)
             expected = start + final.length
             ime.commitNatiqVoiceText(final)
             start = expected
-            segments++
             retries = 0
-            restart(550)
         }
         override fun onError(error: Int) {
             if (!callbackAllowed(id)) return
+            if (requestedSegments) {
+                segmentedSupported = false
+                if (error == SpeechRecognizer.ERROR_CLIENT && retries == 0) {
+                    retries++
+                    retainPartial()
+                    restart(100)
+                    return
+                }
+            }
             val unavailableLanguage = error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
                 error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
             if (preferLocal && unavailableLanguage && remoteAllowed() && SpeechRecognizer.isRecognitionAvailable(ime)) {
                 preferLocal = false
+                segmentedSupported = false
+                probingSegments = false
             } else if (error !in retryErrors) {
                 stop(true, R.string.natiq_voice_unavailable)
                 return
             }
-            clearProvisional()
-            if (++retries <= 3) restart(450L * retries)
+            retainPartial()
+            if (++retries <= 3) restart(natiqRetryDelay(retries, error == SpeechRecognizer.ERROR_NO_MATCH ||
+                error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT))
             else stop(true, R.string.natiq_voice_stopped)
         }
         override fun onRmsChanged(rmsdB: Float) = Unit
@@ -270,20 +328,18 @@ internal class NatiqVoice @JvmOverloads constructor(
         return false
     }
 
-    private fun clearProvisional() {
-        if (text.hasPartial && editor != null && editor === ime.currentInputConnection) {
-            expected = start
-            ime.setNatiqVoiceProvisional("")
-            ime.finishNatiqVoiceComposition()
-        }
-        text.clearPartial()
+    private fun retainPartial() {
+        if (!text.hasPartial || editor == null || editor !== ime.currentInputConnection) return
+        ime.finishNatiqVoiceComposition()
+        start = expected
+        text.retain()
     }
 
     fun stop(clearEditor: Boolean, message: Int = 0) {
         if (!active && recognizer == null) return
         ++generation
         handler.removeCallbacksAndMessages(null)
-        if (clearEditor) clearProvisional()
+        if (clearEditor) retainPartial()
         editing = false
         announcedStart = false
         editor = null
@@ -340,6 +396,7 @@ internal class NatiqVoiceText {
         provisional = ""
         return prefix(value).also { committed = true }
     }
+    fun retain() { if (hasPartial) committed = true; clearPartial() }
     fun clearPartial() { provisional = "" }
     fun reset() { provisional = ""; committed = false }
     fun rebaseAfterManualEdit(previous: CharSequence?) {
@@ -351,3 +408,6 @@ internal class NatiqVoiceText {
     }
     private fun prefix(value: String) = if (committed) " $value" else value
 }
+
+internal fun natiqRetryDelay(attempt: Int, silence: Boolean) =
+    if (silence) 100L * attempt else 450L * attempt

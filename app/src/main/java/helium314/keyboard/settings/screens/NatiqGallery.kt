@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.screens
 
+import helium314.keyboard.latin.R
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color as Ink
@@ -12,8 +13,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -64,7 +66,6 @@ private fun Gallery(title: String, close: () -> Unit) {
     val prefs = ctx.prefs()
     val scope = rememberCoroutineScope()
     val ar = ctx.resources.configuration.locale.language == "ar"
-    fun t(a: String,b: String) = if (ar) a else b
     var index by remember { mutableStateOf(NatiqIndex.local(ctx,
         ctx.assets.open("natiq-gallery.tsv").bufferedReader().use { it.readLines() })) }
     val catalog = remember(index) { index.map { line ->
@@ -93,7 +94,7 @@ private fun Gallery(title: String, close: () -> Unit) {
     var editing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    fun report() = Toast.makeText(ctx,t("تعذّر تحميل المورد أو التحقق منه","Cannot load or validate resource"),Toast.LENGTH_LONG).show()
+    fun report() = Toast.makeText(ctx,ctx.getString(R.string.natiq_ui_cannot_load_or_validate_resource),Toast.LENGTH_LONG).show()
     var shareAfterExport by remember { mutableStateOf(false) }
     var exportStyle by remember { mutableStateOf<StudioStyle?>(null) }
     val exporter=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -147,11 +148,9 @@ private fun Gallery(title: String, close: () -> Unit) {
         KeyboardSwitcher.getInstance().setThemeNeedsReload()
         close()
     }
-    fun select(tile: Tile) {
-        chosen=tile
-        editing=false
+    fun appearance(tile: Tile): StudioStyle? {
         val item=tile.source
-        draft=when {
+        return when {
             item!=null -> item.style(ar)
             tile.id.startsWith(STUDIO) -> studioStyle(ctx,tile.id)
             else -> KeyboardTheme.getPalettePreview(ctx,tile.id,false).let {
@@ -160,6 +159,12 @@ private fun Gallery(title: String, close: () -> Unit) {
                     text=it.get(ColorType.KEY_TEXT),suggestions=it.get(ColorType.SUGGESTED_WORD),tools=it.get(ColorType.TOOL_BAR_KEY),opacity=100)
             }
         }
+    }
+    fun select(tile: Tile) {
+        draft=appearance(tile)
+        if (draft==null) return report()
+        chosen=tile
+        editing=false
     }
     val tile=chosen
     val d=draft
@@ -184,59 +189,57 @@ private fun Gallery(title: String, close: () -> Unit) {
         androidx.activity.compose.BackHandler { if (!busy) back() }
         Column(Modifier.safeDrawingPadding().imePadding().padding(14.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
-                TextButton(enabled=!busy,onClick=back) { Text(t("رجوع","Back")) }
+                TextButton(enabled=!busy,onClick=back) { Text(ctx.getString(R.string.natiq_ui_cancel)) }
                 Text(d.name,Modifier.weight(1f),maxLines=1)
                 TextButton(onClick={
                     favorites=NatiqThemeSearch.toggleFavorite(favorites,tile.id)
                     NatiqThemeSearch.saveFavorites(prefs,favorites)
                 },enabled=tile.id.isNotEmpty()) { Text(if(tile.id in favorites) "★" else "☆",fontSize=24.sp) }
             }
-            if (ready) Sample(d,image) else if (remote==null) Text(t("تعذّر فتح الصورة. اختر بديلًا.","Image unavailable. Choose a replacement."))
+            if (ready) Sample(d,image) else if (remote!=null) Frame(d,false,revision) else Text(ctx.getString(R.string.natiq_ui_image_unavailable_choose_a_replacement))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                if (!editing && !saved) Text("NATIQ · GPL-3.0-only · "+(remote?.let { "${it.bytes} B · GitHub" } ?: t("مدمج","Bundled")))
+                if (!editing && !saved) Text("NATIQ · GPL-3.0-only · "+(remote?.let { "${it.bytes} B · GitHub" } ?: ctx.getString(R.string.natiq_ui_bundled)))
                 if (busy) LinearProgressIndicator()
                 if (!ready && remote!=null) {
-                    Text(t("يُجلب الرسم من GitHub عند الطلب. يتلقى الخادم عنوان الشبكة ومعرّف الرسم فقط من التطبيق.",
-                        "Download from GitHub on request. The request identifies this image and exposes your IP address."))
+                    Text(ctx.getString(R.string.natiq_ui_download_from_github_on_request_the_request_))
                     Button(enabled=!busy,onClick={
                         busy=true
                         scope.launch {
                             try { withContext(Dispatchers.IO) { remote.download(ctx) }; revision++ }
                             catch (_: Exception) { report() } finally { busy=false }
                         }
-                    }) { Text(t("تنزيل ومعاينة","Download and preview")) }
+                    }) { Text(ctx.getString(R.string.natiq_ui_download_and_preview)) }
                 }
                 if (ready && !editing) {
-                    if(!readable && (saved || remote!=null)) Text(t("زد تباين الحروف من المحرر","Increase letter contrast in the editor"))
+                    if(!readable && (saved || remote!=null)) Text(ctx.getString(R.string.natiq_ui_increase_letter_contrast_in_the_editor))
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
                         Button(enabled=readable || (!saved && remote==null),onClick={ when {
                             saved -> applyStyle(tile.id,d)
                             remote!=null -> applyStyle(STUDIO+tile.id,d)
                             else -> applyStyle(tile.id,null)
-                        } }) { Text(t("تطبيق","Apply")) }
-                        TextButton(onClick={editing=true}) { Text(if(saved)t("تعديل","Edit") else t("تخصيص","Customize")) }
+                        } }) { Text(ctx.getString(R.string.natiq_ui_apply)) }
+                        TextButton(onClick={editing=true}) { Text(if(saved)ctx.getString(R.string.natiq_ui_edit) else ctx.getString(R.string.natiq_ui_customize)) }
                         if (saved) TextButton(onClick={
                             chosen=Tile("",""); draft=d.copy(name=d.name.take(70)+" +"); editing=true
-                        }) { Text(t("تكرار","Duplicate")) }
+                        }) { Text(ctx.getString(R.string.natiq_ui_duplicate)) }
                     }
                 }
                 if (!editing && ready) {
-                    Text(t("ملف السمة يشمل الصورة والألوان. شارك فقط ما تملك حق مشاركته.",
-                        "Includes the image and palette. Only share artwork you may redistribute."),style=MaterialTheme.typography.bodySmall)
+                    Text(ctx.getString(R.string.natiq_ui_includes_the_image_and_palette_only_share_ar),style=MaterialTheme.typography.bodySmall)
                     Row {
                         for (share in listOf(false,true)) TextButton(enabled=!busy,onClick={
                             shareAfterExport=share
                             exportStyle=d
                             exporter.launch("NATIQ.natiqtheme")
-                        }) { Text(if(share)t("حفظ ومشاركة","Save and share") else t("تصدير","Export")) }
+                        }) { Text(if(share)ctx.getString(R.string.natiq_ui_save_and_share) else ctx.getString(R.string.natiq_ui_export)) }
                     }
                 }
                 if (!editing && (saved || remote!=null && remote.hash in local)) {
                     TextButton(enabled=!inUse && !busy,onClick={confirmDelete=true}) {
-                        Text(if(inUse)t("قيد الاستخدام","In use") else t("حذف","Delete"))
+                        Text(if(inUse)ctx.getString(R.string.natiq_ui_in_use) else ctx.getString(R.string.natiq_ui_delete))
                     }
                     if (confirmDelete) AlertDialog(onDismissRequest={confirmDelete=false},
-                        title={Text(t("تأكيد الحذف","Confirm deletion"))},text={Text(d.name)},
+                        title={Text(ctx.getString(R.string.natiq_ui_confirm_deletion))},text={Text(d.name)},
                         confirmButton={TextButton(onClick={
                             confirmDelete=false
                             if (saved) {
@@ -249,12 +252,12 @@ private fun Gallery(title: String, close: () -> Unit) {
                                 prefs.edit { remove(STUDIO+tile.id) }
                             }
                             back()
-                        }) { Text(t("حذف","Delete")) }})
+                        }) { Text(ctx.getString(R.string.natiq_ui_delete)) }})
                 }
                 if (!ready && remote==null && !editing) TextButton(onClick={editing=true}) {
-                    Text(t("تعديل","Edit"))
+                    Text(ctx.getString(R.string.natiq_ui_edit))
                 }
-                if (editing) Editor(d,ar,{draft=it}) { style,apply ->
+                if (editing) Editor(d,{draft=it}) { style,apply ->
                     val id=if(saved)tile.id else newId+UUID.randomUUID()
                     val previous = if (saved) studioStyle(ctx,id)?.art else null
                     if (apply) applyStyle(id,style) else {
@@ -268,9 +271,9 @@ private fun Gallery(title: String, close: () -> Unit) {
         }
         return
     }
-    val options=listOf(t("الكل","All"),t("ثابت","Static"),t("متحرك","Animated"),t("المفضلة","Favorites"),
-        t("منزّل","Downloaded"),t("شخصي","Personal"),t("مدمج","Bundled"),t("الجديدة","Newest"),
-        t("الشائعة · اختيار المحرر","Popular · editor picks"))
+    val options=listOf(ctx.getString(R.string.natiq_ui_all),ctx.getString(R.string.natiq_ui_static),ctx.getString(R.string.natiq_ui_animated),ctx.getString(R.string.natiq_ui_favorites),
+        ctx.getString(R.string.natiq_ui_downloaded),ctx.getString(R.string.natiq_ui_personal),ctx.getString(R.string.natiq_ui_bundled),ctx.getString(R.string.natiq_ui_newest),
+        ctx.getString(R.string.natiq_ui_popular_editor_picks))
     val rows=remember(query,filter,cat,revision,favorites,catalog) {
         (personal+bundled+catalog).filter {
             val item=it.source
@@ -294,9 +297,8 @@ private fun Gallery(title: String, close: () -> Unit) {
         }
     }
     if (refreshPrompt) AlertDialog(onDismissRequest={ refreshPrompt=false },
-        text={Text(t("تنزيل الفهرس فقط من GitHub؟ يظهر عنوان الشبكة للخادم ولا تُرسل بيانات الكتابة.",
-            "Fetch the index only from GitHub? The server sees your IP address. No typing data is sent."))},
-        dismissButton={TextButton({refreshPrompt=false}) { Text(t("إلغاء","Cancel")) }},
+        text={Text(ctx.getString(R.string.natiq_ui_fetch_the_index_only_from_github_the_server_))},
+        dismissButton={TextButton({refreshPrompt=false}) { Text(ctx.getString(R.string.natiq_ui_cancel)) }},
         confirmButton={TextButton({
             refreshPrompt=false
             busy=true
@@ -304,49 +306,52 @@ private fun Gallery(title: String, close: () -> Unit) {
                 try {
                     val before=index.size
                     index=withContext(Dispatchers.IO) { NatiqIndex.refresh(ctx,index) }
-                    Toast.makeText(ctx,t("عدد السمات الجديدة ","New themes ")+(index.size-before),Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx,ctx.getString(R.string.natiq_ui_new_themes)+" "+(index.size-before),Toast.LENGTH_SHORT).show()
                 } catch(_:Exception) { report() } finally { busy=false }
             }
-        }) { Text(t("تحديث","Refresh")) }})
+        }) { Text(ctx.getString(R.string.natiq_ui_refresh)) }})
     Column(Modifier.safeDrawingPadding().imePadding().padding(14.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-            TextButton(enabled=!busy,onClick={importer.launch(arrayOf("*/*"))}) { Text(t("استيراد","Import")) }
-            TextButton(onClick=close) { Text(t("إغلاق","Close")) }
+            TextButton(enabled=!busy,onClick={importer.launch(arrayOf("*/*"))}) { Text(ctx.getString(R.string.natiq_ui_import)) }
+            TextButton(onClick=close) { Text(ctx.getString(R.string.natiq_ui_close)) }
         }
-        OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,label={Text(t("بحث","Search"))})
+        OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,label={Text(ctx.getString(R.string.natiq_ui_search))})
         if(busy) LinearProgressIndicator()
         Choices(options,filter) { filter=it }
-        val groups=remember { catalog.map { it.source!!.fields }.distinctBy { it[1] } }
-        Choices(listOf(t("التصنيفات","Categories"))+groups.map { it[if(ar)2 else 1] },groups.indexOfFirst { it[1]==cat }+1) {
+        val groups=remember(catalog) { catalog.map { it.source!!.fields }.distinctBy { it[1] } }
+        Choices(listOf(ctx.getString(R.string.natiq_ui_categories))+groups.map { it[if(ar)2 else 1] },groups.indexOfFirst { it[1]==cat }+1) {
             cat=groups.getOrNull(it-1)?.get(1).orEmpty()
         }
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             TextButton(onClick={chosen=Tile("","");draft=StudioStyle();editing=true}) {
-                Text(t("＋ إنشاء سمة شخصية","＋ Create personal theme")+"   ·   "+rows.size)
+                Text(ctx.getString(R.string.natiq_ui_create_personal_theme)+"   ·   "+rows.size)
             }
-            TextButton(enabled=!busy,onClick={refreshPrompt=true}) { Text(t("تحديث الفهرس","Refresh index")) }
+            TextButton(enabled=!busy,onClick={refreshPrompt=true}) { Text(ctx.getString(R.string.natiq_ui_refresh_index)) }
         }
         key(filter,cat,query) {
-            LazyColumn {
+            LazyVerticalGrid(columns=GridCells.Adaptive(148.dp),
+                horizontalArrangement=Arrangement.spacedBy(8.dp),
+                verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 items(rows,key={it.id}) { row ->
                     val src=row.source
-                    Row(Modifier.fillMaxWidth().clickable { select(row) }.padding(vertical=12.dp),
-                        verticalAlignment=Alignment.CenterVertically) {
-                        if (src!=null) {
-                            val s=src.style(ar)
-                            listOf(s.bg,s.key,s.accent).forEach { color ->
-                                Box(Modifier.size(17.dp,35.dp).background(Color(color)))
+                    val style=remember(row,revision,ar) { appearance(row) }
+                    Card(Modifier.fillMaxWidth().clickable { select(row) }) {
+                        if(style!=null) Frame(style,true,revision)
+                        else Text(ctx.getString(R.string.natiq_ui_preview_unavailable))
+                        Column(Modifier.padding(6.dp)) {
+                            Text((if(row.id in favorites) "★ " else "")+row.title,
+                                style=MaterialTheme.typography.bodyMedium)
+                            val kind=if((style?.effect ?: 0)>0) ctx.getString(R.string.natiq_ui_animated_alt) else ctx.getString(R.string.natiq_ui_static_alt)
+                            val state=when {
+                                row.id.startsWith(STUDIO) -> ctx.getString(R.string.natiq_ui_personal_alt)
+                                src==null -> ctx.getString(R.string.natiq_ui_bundled_alt)
+                                src.hash in local -> ctx.getString(R.string.natiq_ui_downloaded_alt)
+                                else -> ctx.getString(R.string.natiq_ui_available)
                             }
+                            Text(kind+" · "+state,style=MaterialTheme.typography.bodySmall)
                         }
-                        Column(Modifier.weight(1f).padding(horizontal=10.dp)) {
-                            Text(row.title)
-                            if(src!=null) Text((if(src.motion>0) "▶ " else "")+
-                                if(src.hash in local)t("منزّل","Downloaded") else "${src.bytes} B",style=MaterialTheme.typography.bodySmall)
-                        }
-                        if(row.id in favorites) Text("★")
                     }
-                    HorizontalDivider()
                 }
             }
         }
@@ -361,22 +366,59 @@ private fun Choices(labels: List<String>, selected: Int, choose: (Int)->Unit) {
 }
 
 @Composable
-private fun Sample(s: StudioStyle, image: Bitmap?) {
+private fun Frame(style: StudioStyle, compact: Boolean, revision: Int) {
+    val ctx=LocalContext.current
+    val hash=style.art
+    val still=remember(style) { style.copy(effect=0) }
+    if(hash.isEmpty()) return Sample(still,null,compact)
+    key(hash,revision) {
+        var complete by remember { mutableStateOf(false) }
+        val image by produceState<Bitmap?>(null) {
+            value=withContext(Dispatchers.IO) { frames.get(hash) ?: loadFrame(ctx,hash)?.also { frames.put(hash,it) } }
+            complete=true
+        }
+        when {
+            image!=null -> Sample(still,image,compact)
+            !complete -> Box(Modifier.fillMaxWidth().height(if(compact)94.dp else 138.dp)) { LinearProgressIndicator() }
+            else -> Text(ctx.getString(R.string.natiq_ui_preview_unavailable))
+        }
+    }
+}
+
+private val frames=object : android.util.LruCache<String,Bitmap>(2*1024*1024) {
+    override fun sizeOf(key: String, value: Bitmap)=value.allocationByteCount
+}
+
+private fun loadFrame(ctx: android.content.Context, hash: String): Bitmap? {
+    if(!hash.matches(Regex("[a-f0-9]{64}"))) return null
+    return runCatching {
+        ctx.assets.open("natiq-frames/$hash.webp").use { BitmapFactory.decodeStream(it) }
+    }.getOrNull() ?: readArt(ctx,hash)?.let {
+        val scale=minOf(1f,200f/maxOf(it.width,it.height))
+        Bitmap.createScaledBitmap(it,maxOf(1,(it.width*scale).toInt()),maxOf(1,(it.height*scale).toInt()),true)
+    }
+}
+
+@Composable
+private fun Sample(s: StudioStyle, image: Bitmap?, compact: Boolean=false) {
     val context=LocalContext.current
     val background=remember(s,image) { StudioDrawable(context,s,image) }
-    Box(Modifier.fillMaxWidth().height(138.dp)) {
+    Box(Modifier.fillMaxWidth().height(if(compact)94.dp else 138.dp)) {
         AndroidView({ImageView(it)},Modifier.matchParentSize(),update={it.background=background})
-        Column(Modifier.fillMaxWidth().padding(8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-            Row { Text("☰  ✦  ↶",color=Color(s.tools)); Spacer(Modifier.width(24.dp)); Text("ناطق    Hello",color=Color(s.suggestions)) }
+        Column(Modifier.fillMaxWidth().padding(if(compact)4.dp else 8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            if(compact) Row { Text("☰  ↶  ",color=Color(s.tools),fontSize=11.sp)
+                Text("ناطق  Hello",color=Color(s.suggestions),fontSize=11.sp) }
+            else Row { Text("☰  ✦  ↶",color=Color(s.tools)); Spacer(Modifier.width(24.dp)); Text("ناطق    Hello",color=Color(s.suggestions)) }
             listOf("ضصثقفغ","QWERTY").forEach { row ->
                 Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                     (row+"↵").forEach { ch ->
-                        Box(Modifier.weight(1f).height(39.dp).background(when {
-                            ch=='↵' -> Color(s.function)
+                        Box(Modifier.weight(1f).height(if(compact)24.dp else 39.dp).background(when {
+                            ch=='↵' -> Color(s.accent)
+                            ch=='Q' -> Color(s.function)
                             s.borders -> Color(s.key).copy(alpha=s.opacity/100f)
                             else -> Color.Transparent
                         },RoundedCornerShape(7.dp)),contentAlignment=Alignment.Center) {
-                            Text(ch.toString(),color=Color(s.text),fontSize=(s.scale*.17f).sp,
+                            Text(ch.toString(),color=Color(s.text),fontSize=(s.scale*(if(compact).115f else .17f)).sp,
                                 fontWeight=if(s.font==1)FontWeight.Bold else FontWeight.Normal,
                                 fontFamily=when(s.font){2->FontFamily.Serif;3->FontFamily.Monospace;else->FontFamily.Default},
                                 style=LocalTextStyle.current.copy(shadow=if(s.shadow>0)androidx.compose.ui.graphics.Shadow(blurRadius=s.shadow.toFloat()) else null))
@@ -389,10 +431,9 @@ private fun Sample(s: StudioStyle, image: Bitmap?) {
 }
 
 @Composable
-private fun Editor(s: StudioStyle, ar: Boolean, change: (StudioStyle)->Unit, save: (StudioStyle,Boolean)->Unit) {
+private fun Editor(s: StudioStyle, change: (StudioStyle)->Unit, save: (StudioStyle,Boolean)->Unit) {
     val ctx=LocalContext.current
     val scope=rememberCoroutineScope()
-    fun t(a:String,b:String)=if(ar)a else b
     var loading by remember { mutableStateOf(false) }
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri!=null) {
@@ -420,28 +461,26 @@ private fun Editor(s: StudioStyle, ar: Boolean, change: (StudioStyle)->Unit, sav
                     }
                     change(s.copy(art=hash,gif=animated,effect=if(animated)8 else if(s.effect==8)0 else s.effect))
                 } catch (_:Exception) {
-                    Toast.makeText(ctx,t("صورة غير صالحة","Invalid image"),Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx,ctx.getString(R.string.natiq_ui_invalid_image),Toast.LENGTH_SHORT).show()
                 } finally { loading=false }
             }
         }
     }
-    OutlinedTextField(s.name,{change(s.copy(name=it.take(80)))},singleLine=true,label={Text(t("الاسم","Name"))})
+    OutlinedTextField(s.name,{change(s.copy(name=it.take(80)))},singleLine=true,label={Text(ctx.getString(R.string.natiq_ui_name))})
     Row {
-        TextButton({picker.launch("image/*")},enabled=!loading) { Text(t("اختيار صورة","Choose image")) }
-        if(s.art.isNotEmpty()) TextButton({change(s.copy(art="",gif=false,effect=if(s.effect==8)0 else s.effect))}) {Text(t("إزالة","Remove"))}
+        TextButton({picker.launch("image/*")},enabled=!loading) { Text(ctx.getString(R.string.natiq_ui_choose_image)) }
+        if(s.art.isNotEmpty()) TextButton({change(s.copy(art="",gif=false,effect=if(s.effect==8)0 else s.effect))}) {Text(ctx.getString(R.string.natiq_ui_remove))}
     }
-    if (s.gif) Text(t("يحفظ التصدير ملف GIF الأصلي بما فيه من بيانات وصفية.",
-        "Export includes the original GIF and its metadata."))
+    if (s.gif) Text(ctx.getString(R.string.natiq_ui_export_includes_the_original_gif_and_its_met))
     if (s.art.isNotEmpty()) {
-        Control(t("موضع القص الأفقي","Horizontal crop"),s.x) {change(s.copy(x=it))}
-        Control(t("موضع القص العمودي","Vertical crop"),s.y) {change(s.copy(y=it))}
-        Control(t("التمويه","Blur"),s.blur,0,12) {change(s.copy(blur=it))}
-        Control(t("السطوع","Brightness"),s.light,10,150) {change(s.copy(light=it))}
-        Control(t("عتامة الصورة","Photo opacity"),s.photoAlpha) {change(s.copy(photoAlpha=it))}
+        Control(ctx.getString(R.string.natiq_ui_horizontal_crop),s.x) {change(s.copy(x=it))}
+        Control(ctx.getString(R.string.natiq_ui_vertical_crop),s.y) {change(s.copy(y=it))}
+        Control(ctx.getString(R.string.natiq_ui_blur),s.blur,0,12) {change(s.copy(blur=it))}
+        Control(ctx.getString(R.string.natiq_ui_brightness),s.light,10,150) {change(s.copy(light=it))}
+        Control(ctx.getString(R.string.natiq_ui_photo_opacity),s.photoAlpha) {change(s.copy(photoAlpha=it))}
     }
     var slot by remember { mutableIntStateOf(0) }
-    Choices(if(ar)listOf("الخلفية","المفاتيح","الوظائف","الإجراء","الحروف","الاقتراحات","الأدوات")
-        else listOf("Surface","Keys","Functions","Action","Letters","Suggestions","Toolbar"),slot) {slot=it}
+    Choices(listOf(ctx.getString(R.string.natiq_ui_surface),ctx.getString(R.string.natiq_ui_keys),ctx.getString(R.string.natiq_ui_functions),ctx.getString(R.string.natiq_ui_action),ctx.getString(R.string.natiq_ui_letters),ctx.getString(R.string.natiq_ui_suggestions),ctx.getString(R.string.natiq_ui_toolbar)),slot) {slot=it}
     val color=listOf(s.bg,s.key,s.function,s.accent,s.text,s.suggestions,s.tools)[slot]
     fun update(c:Int) = change(when(slot) {
         0->s.copy(bg=c);1->s.copy(key=c);2->s.copy(function=c);3->s.copy(accent=c)
@@ -452,27 +491,26 @@ private fun Editor(s: StudioStyle, ar: Boolean, change: (StudioStyle)->Unit, sav
     Control("G",g,0,255) {update(Ink.rgb(r,it,b))}
     Control("B",b,0,255) {update(Ink.rgb(r,g,it))}
     Row(verticalAlignment=Alignment.CenterVertically) {
-        Text(t("حدود المفاتيح","Key borders"))
+        Text(ctx.getString(R.string.natiq_ui_key_borders))
         Switch(s.borders,{change(s.copy(borders=it))})
     }
-    Control(t("عتامة المفاتيح","Key opacity"),s.opacity,35) {change(s.copy(opacity=it))}
-    Control(t("ظل الحرف","Text shadow"),s.shadow,0,8) {change(s.copy(shadow=it))}
-    Control(t("حجم الخط","Font size"),s.scale,70,125) {change(s.copy(scale=it))}
-    Choices(if(ar)listOf("عادي","عريض","مذيّل","ثابت العرض") else listOf("Regular","Bold","Serif","Mono"),s.font) {change(s.copy(font=it))}
-    val effects = if(ar)listOf("ثابت","ثلج","مطر","نجوم","فقاعات","ضوء","قلوب","زهور")
-        else listOf("Still","Snow","Rain","Stars","Bubbles","Light","Hearts","Flowers")
+    Control(ctx.getString(R.string.natiq_ui_key_opacity),s.opacity,35) {change(s.copy(opacity=it))}
+    Control(ctx.getString(R.string.natiq_ui_text_shadow),s.shadow,0,8) {change(s.copy(shadow=it))}
+    Control(ctx.getString(R.string.natiq_ui_font_size),s.scale,70,125) {change(s.copy(scale=it))}
+    Choices(listOf(ctx.getString(R.string.natiq_ui_regular),ctx.getString(R.string.natiq_ui_bold),ctx.getString(R.string.natiq_ui_serif),ctx.getString(R.string.natiq_ui_mono)),s.font) {change(s.copy(font=it))}
+    val effects = listOf(ctx.getString(R.string.natiq_ui_still),ctx.getString(R.string.natiq_ui_snow),ctx.getString(R.string.natiq_ui_rain),ctx.getString(R.string.natiq_ui_stars),ctx.getString(R.string.natiq_ui_bubbles),ctx.getString(R.string.natiq_ui_light),ctx.getString(R.string.natiq_ui_hearts),ctx.getString(R.string.natiq_ui_flowers))
     Choices(if(s.gif)effects+"GIF" else effects,s.effect) {change(s.copy(effect=it))}
     if (s.effect!=0) {
-        Control(t("السرعة","Speed"),s.speed,1) {change(s.copy(speed=it))}
-        if(s.effect!=8) Control(t("الكثافة","Density"),s.density,1,32) {change(s.copy(density=it))}
+        Control(ctx.getString(R.string.natiq_ui_speed),s.speed,1) {change(s.copy(speed=it))}
+        if(s.effect!=8) Control(ctx.getString(R.string.natiq_ui_density),s.density,1,32) {change(s.copy(density=it))}
     }
     val readable=s.readable()
-    if (!readable) Text(t("تباين الحروف ضعيف","Low letter contrast"),color=MaterialTheme.colorScheme.error)
+    if (!readable) Text(ctx.getString(R.string.natiq_ui_low_letter_contrast),color=MaterialTheme.colorScheme.error)
     Row(Modifier.horizontalScroll(rememberScrollState())) {
         val ok=s.name.isNotBlank() && !loading && (s.art.isEmpty() || File(artDir(ctx),s.art).isFile)
-        Button({save(s,false)},enabled=ok) {Text(t("حفظ","Save"))}
-        TextButton({save(s,true)},enabled=ok && readable) { Text(t("حفظ وتطبيق","Save and apply")) }
-        TextButton({change(StudioStyle())}) {Text(t("الافتراضي","Reset"))}
+        Button({save(s,false)},enabled=ok) {Text(ctx.getString(R.string.natiq_ui_save))}
+        TextButton({save(s,true)},enabled=ok && readable) { Text(ctx.getString(R.string.natiq_ui_save_and_apply)) }
+        TextButton({change(StudioStyle())}) {Text(ctx.getString(R.string.natiq_ui_reset))}
     }
 }
 

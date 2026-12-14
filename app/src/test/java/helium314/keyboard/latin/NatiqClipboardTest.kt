@@ -721,6 +721,35 @@ class NatiqClipboardTest {
         }
     }
 
+    @Test fun fieldRetentionIsOptInAndPreservesPinnedCiphertextAcrossReopen() {
+        val context = RuntimeEnvironment.getApplication()
+        val pref = helium314.keyboard.latin.database.NATIQ_RETENTION
+        assertTrue(helium314.keyboard.settings.screens.createPreferencesSettings(context).any { it.key == pref })
+        val name = "natiq-field-expiry.db"
+        val provider = ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 7 }, "AES") }
+        try {
+            context.prefs().edit { putInt(pref, 0) }
+            Database(context,name).use { db ->
+                val dao = ClipboardDao(db,provider,context)
+                dao.addClip(1,true,"مثبت")
+                dao.addClip(2,false,"old")
+                dao.addClip(System.currentTimeMillis(),false,"new")
+                dao.clearOldClips(true)
+                assertEquals(3,dao.count())
+            }
+            Database(context,name).use { db ->
+                val dao = ClipboardDao(db,provider,context)
+                assertEquals(3,dao.count())
+                context.prefs().edit { putInt(pref,60) }
+                dao.clearOldClips(true)
+                assertEquals(setOf("مثبت","new"),dao.textHistorySnapshot().map { it.text }.toSet())
+            }
+        } finally {
+            context.prefs().edit { remove(pref) }
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun previewDoesNotExpireHistoryWithALegacyTimeLimit() {
         val context = RuntimeEnvironment.getApplication()
         Settings.init(context)

@@ -131,6 +131,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val enabledToolKeyBackground = GradientDrawable()
     private val natiqPreview = BuildConfig.NATIQ
     private var natiqScroll: HorizontalScrollView? = null
+    private var pinViewport: HorizontalScrollView? = null
     private var natiqMic: ImageButton? = null
     private var natiqStatus: LinearLayout? = null
     private var natiqStatusLabel: TextView? = null
@@ -168,23 +169,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             setToolbarVisibility(true)
         }
 
-        // toolbar keys setup (no need to hide them any more when locked, because then suggestion strip is gone anyway
-        for (key in getEnabledToolbarKeys(context.prefs())) {
-            val button = createToolbarKey(context, key)
-            button.layoutParams = toolbarKeyLayoutParams
-            setupKey(button, colors)
-            toolbar.addView(button)
-        }
-        for (pinnedKey in getPinnedToolbarKeys(context.prefs())) {
-            val button = createToolbarKey(context, pinnedKey)
-            button.layoutParams = toolbarKeyLayoutParams
-            setupKey(button, colors)
-            pinnedKeys.addView(button)
-            val pinnedKeyInToolbar = toolbar.findViewWithTag<View>(pinnedKey)
-            if (pinnedKeyInToolbar != null && Settings.getValues().mQuickPinToolbarKeys)
-                pinnedKeyInToolbar.background = enabledToolKeyBackground
-        }
-        toolbarContainer.doOnNextLayout {
+        refreshTools()
+        if (!natiqPreview) toolbarContainer.doOnNextLayout {
             // set min with of the toolbar so the weight of the toolbar keys actually does something
             // todo: results in requestLayout() improperly called by android.widget.LinearLayout during layout: running second layout pass
             toolbar.minimumWidth = toolbarContainer.width
@@ -194,9 +180,37 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         updateKeys()
     }
 
+
+    private fun refreshTools() {
+        val colors = Settings.getValues().mColors
+        toolbar.removeAllViews()
+        pinnedKeys.removeAllViews()
+        // toolbar keys setup (no need to hide them any more when locked, because then suggestion strip is gone anyway
+        for (key in getEnabledToolbarKeys(context.prefs())) {
+            if (natiqPreview && key == ToolbarKey.VOICE) continue
+            val button = createToolbarKey(context, key)
+            button.layoutParams = toolbarKeyLayoutParams
+            setupKey(button, colors)
+            toolbar.addView(button)
+        }
+        for (pinnedKey in getPinnedToolbarKeys(context.prefs())) {
+            if (natiqPreview && pinnedKey == ToolbarKey.VOICE) continue
+            val button = createToolbarKey(context, pinnedKey)
+            button.layoutParams = toolbarKeyLayoutParams
+            setupKey(button, colors)
+            pinnedKeys.addView(button)
+            val pinnedKeyInToolbar = toolbar.findViewWithTag<View>(pinnedKey)
+            if (pinnedKeyInToolbar != null && Settings.getValues().mQuickPinToolbarKeys)
+                pinnedKeyInToolbar.background = enabledToolKeyBackground
+        }
+    }
+
     private fun installNatiqStrip() {
         val parent = suggestionsStrip.parent as LinearLayout
         parent.layoutDirection = LAYOUT_DIRECTION_LTR
+        layoutDirection = LAYOUT_DIRECTION_LTR
+        setPadding(0, 0, 0, 0)
+        parent.setPadding(0, 0, 0, 0)
         parent.layoutTransition = null
         parent.removeView(suggestionsStrip)
         val scroll = object : HorizontalScrollView(context) {
@@ -209,7 +223,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             }
         }.apply {
             isFillViewport = true
-            isHorizontalScrollBarEnabled = false
             addView(suggestionsStrip.apply {
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
             }, FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
@@ -218,11 +231,36 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         natiqScroll = scroll
         parent.addView(scroll, 2, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         toolbarContainer.layoutParams = LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+        scroll.visibility = if (toolbarContainer.isVisible) GONE else VISIBLE
+        parent.removeView(pinnedKeys)
+        val pins = object : HorizontalScrollView(context) {
+            override fun onMeasure(w: Int, h: Int) {
+                val limit = min(MeasureSpec.getSize(w) / 4, 96.dpToPx(resources))
+                super.onMeasure(MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST), h)
+            }
+        }
+        pinViewport = pins
+        pins.visibility = pinnedKeys.visibility
+        pins.addView(pinnedKeys, FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        parent.addView(pins, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        for (viewport in listOf(pins, toolbarContainer as HorizontalScrollView, scroll)) {
+            viewport.isHorizontalScrollBarEnabled = true
+            viewport.isScrollbarFadingEnabled = false
+            viewport.isHorizontalFadingEdgeEnabled = true
+            viewport.setFadingEdgeLength(10.dpToPx(resources))
+            viewport.isSmoothScrollingEnabled = true
+            viewport.setPadding(0, 0, 0, 0)
+        }
+        toolbar.minimumWidth = 0
+        (toolbarExpandKey.layoutParams as LinearLayout.LayoutParams).marginStart = 0
         parent.removeView(toolbarExpandKey)
         parent.addView(toolbarExpandKey)
         val microphone = createToolbarKey(context, ToolbarKey.VOICE)
         microphone.layoutParams = LinearLayout.LayoutParams(42.dpToPx(resources), LayoutParams.MATCH_PARENT)
         setupKey(microphone, Settings.getValues().mColors)
+        // Normal toolbar buttons share spare width. Only the scrolling row should
+        // receive that weight when the mic is installed directly on the shell.
+        (microphone.layoutParams as LinearLayout.LayoutParams).weight = 0f
         microphone.setOnLongClickListener {
             var host: Context? = context
             while (host is android.content.ContextWrapper && host !is LatinIME) {
@@ -233,6 +271,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             (host as? LatinIME)?.openNatiqVoiceSettings()
             true
         }
+        microphone.minimumWidth = 0
+        microphone.scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+        microphone.setPadding(0, 0, 0, 0)
         parent.addView(microphone, 0)
         natiqMic = microphone
         val voiceLine = LinearLayout(context).apply {
@@ -310,6 +351,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         natiqStop?.isVisible = active
         if (showMessage) {
             toolbarContainer.isVisible = false
+            pinViewport?.isVisible = false
             pinnedKeys.isVisible = false
             natiqScroll?.isVisible = false
         } else {
@@ -332,7 +374,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val cap = natiqCandidateLimit(context.prefs().getInt(NATIQ_CANDIDATE_LIMIT, 0),
             SuggestedWords.MAX_SUGGESTIONS, natiqLowMemory)
         val unique = hashSetOf<String>()
-        val pad = 12.dpToPx(resources)
+        val pad = 6.dpToPx(resources)
         val colors = Settings.getValues().mColors
         var visible = 0
         for (i in 0 until suggestedWords.size()) {
@@ -340,6 +382,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             val label = suggestedWords.getLabel(i)
             if (label.isEmpty() || !unique.add(label.toString())) continue
             val word = wordViews[visible++]
+            word.paint.isFakeBoldText = suggestedWords.getInfo(i).isKindOf(SuggestedWordInfo.KIND_TYPED)
+            word.maxWidth = Int.MAX_VALUE
+            word.minWidth = 0
             word.text = label
             word.contentDescription = label
             word.tag = i
@@ -405,12 +450,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             direction = if (isRtlLanguage) -1 else 1
             toolbarExpandKey.scaleX = (if (toolbarContainer.visibility != VISIBLE) 1f else -1f) * direction
         }
-        layoutDirection = newLayoutDirection
+        layoutDirection = if (natiqPreview) LAYOUT_DIRECTION_LTR else newLayoutDirection
         if (natiqPreview) {
             // The outer Preview row stays LTR to anchor its microphone and expand controls.
             // Keep the actual tools and pins aligned with the configured toolbar direction.
             toolbarContainer.layoutDirection = newLayoutDirection
             toolbar.layoutDirection = newLayoutDirection
+            pinViewport?.layoutDirection = newLayoutDirection
             pinnedKeys.layoutDirection = newLayoutDirection
         }
         // The toolbar follows its preference; prediction order follows the typing language.
@@ -424,6 +470,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     fun setToolbarVisibility(toolbarVisible: Boolean) {
         if (natiqPreview && natiqStatus?.isVisible == true) return
         natiqScroll?.isVisible = !toolbarVisible
+        pinViewport?.isVisible = !toolbarVisible
         pinnedKeys.isVisible = !toolbarVisible
         suggestionsStrip.isVisible = !toolbarVisible
         toolbarContainer.isVisible = toolbarVisible
@@ -496,6 +543,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     // overrides: necessarily public, but not used from outside
 
     override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
+        if (natiqPreview && (key == Settings.PREF_PINNED_TOOLBAR_KEYS || key == Settings.PREF_TOOLBAR_KEYS)) {
+            // A quick-pin click already updates the current row. Reconcile only after
+            // its listener finishes, including when a settings screen wrote the order.
+            if (isAttachedToWindow) post { refreshTools(); updateKeys() }
+            else { refreshTools(); updateKeys() }
+        }
         setToolbarButtonsActivatedStateOnPrefChange(pinnedKeys, key)
         setToolbarButtonsActivatedStateOnPrefChange(toolbar, key)
         if (key == Settings.PREF_ALWAYS_INCOGNITO_MODE)
@@ -737,6 +790,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
         toolbarExpandKey.setOnClickListener(if (!toolbarIsExpandable) null else this)
         pinnedKeys.visibility = if (natiqStatus?.isVisible == true) GONE else suggestionsStrip.visibility
+        pinViewport?.visibility = pinnedKeys.visibility
         isExternalSuggestionVisible = false
     }
 

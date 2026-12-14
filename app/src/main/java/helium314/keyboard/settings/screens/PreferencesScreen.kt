@@ -16,6 +16,7 @@ import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.NatiqVoice
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.database.NATIQ_RETENTION
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
@@ -84,8 +85,8 @@ fun PreferencesScreen(
         NATIQ_MANAGE_CLIPBOARD.takeIf { BuildConfig.NATIQ },
         NATIQ_CLIPBOARD_LOCK.takeIf { BuildConfig.NATIQ },
         Settings.PREF_ENABLE_CLIPBOARD_HISTORY,
-        if (clipboardHistoryEnabled && !BuildConfig.NATIQ)
-            Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME else null,
+        if (!clipboardHistoryEnabled) null else if (BuildConfig.NATIQ) NATIQ_RETENTION
+            else Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME,
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST else null,
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_USE_FILES else null,
         if (clipboardHistoryEnabled && prefs.getBoolean(Settings.PREF_CLIPBOARD_USE_FILES, Defaults.PREF_CLIPBOARD_USE_FILES))
@@ -248,6 +249,14 @@ fun createPreferencesSettings(context: Context) = listOf(
     Setting(context, NatiqVoice.FEEDBACK_SOUND, R.string.natiq_voice_feedback_sound,
         R.string.natiq_voice_feedback_summary) {
         SwitchPreference(it, false)
+    },
+    Setting(context, NATIQ_RETENTION, R.string.clipboard_history_retention_time) { setting ->
+        val ctx = LocalContext.current
+        ListPreference(setting, listOf(
+            stringResource(R.string.natiq_hour) to 60, stringResource(R.string.natiq_six) to 360,
+            stringResource(R.string.natiq_day) to 1440, stringResource(R.string.natiq_week) to 10080,
+            stringResource(R.string.natiq_month) to 43200, stringResource(R.string.natiq_unlimited) to 0
+        ), 0) { ClipboardDao.getInstance(ctx)?.clearOldClips(true) }
     },
 ) else listOf(
     Setting(context, Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME, R.string.clipboard_history_retention_time) { setting ->

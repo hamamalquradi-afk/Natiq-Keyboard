@@ -50,10 +50,8 @@ import helium314.keyboard.latin.database.ClipboardPhraseResult
 import helium314.keyboard.latin.database.ClipboardTextEdit
 import helium314.keyboard.latin.database.ClipboardTextRow
 import helium314.keyboard.latin.database.ClipboardTextOrder
-import helium314.keyboard.latin.database.sortedClipboardText
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.database.clipboardCopyTime
-import helium314.keyboard.latin.database.filterClipboardText
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.preferences.Preference
 import kotlinx.coroutines.Dispatchers
@@ -322,14 +320,15 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
         )
     } else {
         val criteria = remember(dao, historyRevision, query, filter, linksOnly, sortByUse) { Any() }
-        val results by produceState(null as Pair<Any, List<ClipboardTextRow>>?, criteria) {
+        var page by remember(criteria) { mutableStateOf(0) }
+        val request = remember(criteria, page) { Any() }
+        val results by produceState(null as Pair<Any, List<ClipboardTextRow>>?, request) {
             value = withContext(Dispatchers.Default) {
                 val order = if (sortByUse) ClipboardTextOrder.USED else ClipboardTextOrder.COPIED
-                val snapshot = dao.textHistorySnapshot()
-                criteria to sortedClipboardText(filterClipboardText(snapshot, query, filter, linksOnly), order)
+                request to dao.textPage(query, filter, linksOnly, order, page)
             }
         }
-        val matches = results?.takeIf { it.first === criteria }?.second
+        val matches = results?.takeIf { it.first === request }?.second
         AlertDialog(
             properties = secureWindow,
             onDismissRequest = close,
@@ -387,10 +386,14 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                         }
                     }
                     bulkMessage?.let { Text(stringResource(it)) }
+                    if (page > 0 || (matches?.size ?: 0) > 64) Row {
+                        TextButton(onClick = { page-- }, enabled = page > 0) { Text(stringResource(R.string.natiq_previous)) }
+                        TextButton(onClick = { page++ }, enabled = (matches?.size ?: 0) > 64) { Text(stringResource(R.string.natiq_next)) }
+                    }
                     if (matches == null) Text(stringResource(R.string.natiq_clipboard_search_loading))
                     else if (matches.isEmpty()) Text(stringResource(R.string.natiq_clipboard_no_results))
                     else LazyColumn(Modifier.heightIn(max = 280.dp)) {
-                        items(matches, key = { it.entry.id }) { row ->
+                        items(matches.take(64), key = { it.entry.id }) { row ->
                             val isMarked = marked.containsKey(row.entry.id)
                             ListItem(
                                 modifier = if (selecting) Modifier.toggleable(isMarked, role = Role.Checkbox) { checked ->

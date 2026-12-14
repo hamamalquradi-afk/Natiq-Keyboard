@@ -1,16 +1,12 @@
-# NATIQ 1.0.0 · owner signing
+# NATIQ 1.0.1 · owner signing
 
-Preflight on the trusted signing host. Check existing Play App Signing, distribution records, keystores, and the highest published code. The candidate uses 4204, after Preview 4203. Stop if a higher code exists or the production lineage is uncertain. A Play upload certificate may differ from the installed app certificate.
+Preflight on the trusted signing host. Check existing Play App Signing, distribution records, keystores, and the highest published code. The candidate uses 4205, after production 4204. Stop if a higher code exists or the production lineage is uncertain. A Play upload certificate may differ from the installed app certificate.
 
-Only for a confirmed first release with no existing identity, create a permanent key on an encrypted owner-controlled offline volume, outside Git and the cloud workspace. Let keytool prompt interactively. Use a unique high-entropy password managed separately.
-
-    umask 077
-    keytool -genkeypair -storetype PKCS12 -keystore /owner-secure/natiq.p12 -alias natiq -keyalg RSA -keysize 4096 -validity 12000
-    keytool -list -v -keystore /owner-secure/natiq.p12 -alias natiq
+Use only the existing 4096-bit owner key. The signer pins certificate SHA-256 493606e11b2ded557fa7ee878f932ef20e6852d7a7501acdc4923ed41f512856. Install the verified signed update over production without uninstalling or clearing data.
 
 Retain an independent encrypted offline backup, verify recovery with keytool on the backup, and record the public SHA-256 fingerprint separately. Never paste private material into chat, build logs, a repository, a workflow artifact or a command line.
 
-Use a clean, reviewed checkout. Run the dictionary preparation script and assembleRelease. Verify the dictionaries in the unsigned APK with verify-apk.py. Supply NATIQ_STORE_FILE, NATIQ_KEY_ALIAS, NATIQ_STORE_PASSWORD, NATIQ_KEY_PASSWORD and independently pinned NATIQ_CERT_SHA256 through the signing host's secret manager only during tools/natiq-release/sign.sh /owner-secure/new-output. The signer fails closed without these. Inspect verification.txt and SHA256SUMS. Do not publish before acceptance. Only the verified APK and public checksums belong in a release.
+Use a clean, reviewed checkout. Verify the CI artifact checksum and place the unsigned APK under app/build/outputs/apk/release/. Verify the dictionaries in the unsigned APK with verify-apk.py. Supply NATIQ_STORE_FILE, NATIQ_KEY_ALIAS, NATIQ_STORE_PASSWORD, NATIQ_KEY_PASSWORD and independently pinned NATIQ_CERT_SHA256 through the signing host's secret manager only during tools/natiq-release/sign.sh /owner-secure/new-output. The signer fails closed without these. Inspect verification.txt and SHA256SUMS. Do not publish before acceptance. Only the verified APK and public checksums belong in a release.
 
 ## Migration
 

@@ -202,6 +202,47 @@ class InputLogicTest {
         }
     }
 
+    @Test fun fieldHeaderReservesOnlyFixedMicWidthAndRefreshesPinnedAndNormalOrder() {
+        val prefs = latinIME.prefs()
+        val normal = Settings.PREF_TOOLBAR_KEYS
+        val pins = Settings.PREF_PINNED_TOOLBAR_KEYS
+        val previous = listOf(normal, pins).associateWith { prefs.getString(it, null) }
+        val ctx = ContextThemeWrapper(latinIME, R.style.KeyboardTheme_Rounded_Base)
+        val strip = SuggestionStripView(ctx, null)
+        val shell = strip.findViewById<LinearLayout>(R.id.suggestions_strip_wrapper)
+        val mic = shell.getChildAt(0)
+        assertEquals("VOICE", mic.tag.toString())
+        assertEquals(0f, (mic.layoutParams as LinearLayout.LayoutParams).weight)
+        fun tags(id: Int): List<String> {
+            val row = strip.findViewById<LinearLayout>(id)
+            return (0 until row.childCount).map { row.getChildAt(it).tag.toString() }
+        }
+        try {
+            prefs.edit {
+                putString(normal, "PASTE:true|COPY:false|VOICE:true|CUT:true")
+                putString(pins, "REDO:true|VOICE:true|UNDO:true|CUT:true|PASTE:true")
+            }
+            strip.onSharedPreferenceChanged(prefs, normal)
+            assertEquals(listOf("PASTE", "CUT"), tags(R.id.toolbar))
+            assertEquals(listOf("REDO","UNDO","CUT","PASTE"), tags(R.id.pinned_keys))
+            for (rtl in listOf(true,false)) {
+                strip.setRtl(rtl)
+                strip.setToolbarVisibility(false)
+                mic.visibility = View.VISIBLE
+                strip.measure(MeasureSpec.makeMeasureSpec(600, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(56, MeasureSpec.EXACTLY))
+                strip.layout(0, 0, 600, 56)
+                assertEquals(0, mic.left)
+                assertEquals(mic.layoutParams.width, mic.width)
+                val scroll = strip.findViewById<LinearLayout>(R.id.suggestions_strip).parent as HorizontalScrollView
+                assertEquals(mic.right, scroll.left)
+                assertTrue(scroll.width > 0)
+            }
+        } finally {
+            prefs.edit { previous.forEach { (k,v) -> putString(k,v) } }
+        }
+    }
+
     @Test fun previewSuggestionStripRendersAndReachesCandidateFiftyInBothDirections() {
         latinIME.prefs().edit { putInt(NATIQ_CANDIDATE_LIMIT, 50) }
         val themeContext = ContextThemeWrapper(latinIME, R.style.KeyboardTheme_Rounded_Base)
@@ -537,6 +578,23 @@ class InputLogicTest {
 
     private fun speechResult(word: String) = Bundle().apply {
         putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(word))
+    }
+
+    @Test fun fieldVoiceRequestsLongerPausesAndRetainsPartialOnNetworkLoss() {
+        val (voice, provider) = newVoiceSession()
+        try {
+            assertEquals(8000L,provider.lastRecognizerIntent.getLongExtra(
+                RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,0L))
+            assertEquals(5000L,provider.lastRecognizerIntent.getLongExtra(
+                RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,0L))
+            provider.triggerOnPartialResults(speechResult("مرحبا"))
+            val retry = voiceTimerScheduledBy { provider.triggerOnError(SpeechRecognizer.ERROR_NETWORK) }
+            assertEquals("مرحبا",text)
+            retry.run()
+            shadowOf(Looper.getMainLooper()).idle()
+            shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()).triggerOnResults(speechResult("world"))
+            assertEquals("مرحبا world",text)
+        } finally { voice.stop(true) }
     }
 
     @Test fun voiceProviderPartialsReplaceAndFinalCommitsOnlyOnce() {

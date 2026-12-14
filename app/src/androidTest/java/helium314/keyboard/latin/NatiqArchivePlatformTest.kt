@@ -33,6 +33,19 @@ class NatiqArchivePlatformTest {
         assertEquals(150, items.count { it.motion != 0 })
         assertEquals(338, items.count { it.motion == 0 })
         items.forEach { assertEquals(it.hash, it.style(true).checked().art) }
+        val start = android.os.SystemClock.elapsedRealtime()
+        assertEquals(12, KeyboardTheme.natiqBundledPaletteIds.distinct().size)
+        var maxBytes = 0
+        for (item in items) {
+            val frame = ctx.assets.open("natiq-frames/${item.hash}.webp").use {
+                checkNotNull(android.graphics.BitmapFactory.decodeStream(it))
+            }
+            assertEquals(160, frame.width)
+            assertEquals(80, frame.height)
+            maxBytes = maxOf(maxBytes,frame.allocationByteCount)
+            frame.recycle()
+        }
+        android.util.Log.i("NATIQ-DICT-QA", "frames=${items.size} maxBytes=$maxBytes decodeMs=${android.os.SystemClock.elapsedRealtime()-start}")
     }
 
     @Test fun savedThemeKeepsPixelsAcrossExportAndRejectsCorruption() {

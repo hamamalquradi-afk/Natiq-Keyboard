@@ -44,7 +44,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         params.mId.element.isAlphabet -> params.mLocaleKeyboardInfos.labelFlags
         // reproduce the no-hints in symbol layouts
         // todo: add setting? or put it in TextKeyData to happen only if no label flags specified explicitly?
-        params.mId.element.isAlphaOrSymbol -> Key.LABEL_FLAGS_DISABLE_HINT_LABEL
+        params.mId.element.isAlphaOrSymbol && !BuildConfig.NATIQ -> Key.LABEL_FLAGS_DISABLE_HINT_LABEL
         else -> 0
     }
 
@@ -119,12 +119,16 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             baseKeys.add(0, numberRow.mapTo(mutableListOf()) { it.copy(newLabelFlags = newLabelFlags) })
         }
         if (!params.mAllowRedundantPopupKeys)
-            params.baseKeys = baseKeys.flatMap { row -> row.map { it.toKeyParams(params) } }
+            params.baseKeys = baseKeys.flatMap { row -> row.map { it.toKeyParams(params, fieldKeys = BuildConfig.NATIQ) } }
 
         val allFunctionalKeys = LayoutParser.parseLayout(LayoutType.FUNCTIONAL, params, context)
         adjustBottomFunctionalRowAndBaseKeys(allFunctionalKeys, baseKeys)
         if (BuildConfig.NATIQ && element.isAlphaOrSymbol) {
             val row = allFunctionalKeys.lastOrNull()
+            if (element.isAlphabet && row != null && row.isNotEmpty()) {
+                row.add(0, TextKeyData(type = KeyType.FUNCTION, label = "Ctrl",
+                    code = KeyCode.NATIQ_CTRL, width = 0.105f))
+            }
             val where = row?.indexOfLast { it.label == KeyLabel.SPACE || it.code == Constants.CODE_SPACE } ?: -1
             if (where >= 0) row?.add(where + 1, TextKeyData(
                 type = KeyType.FUNCTION, label = context.getString(R.string.natiq_layout_key),
@@ -162,7 +166,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
                     else 0
                 if (DebugFlags.DEBUG_ENABLED)
                     Log.d(TAG, "adding key ${key.label}, ${key.code}")
-                key.toKeyParams(params, defaultLabelFlags or extraFlags)
+                key.toKeyParams(params, defaultLabelFlags or extraFlags, BuildConfig.NATIQ)
             }
         }
         return setReasonableWidths(baseKeyParams, functionalKeys)
@@ -282,8 +286,8 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         // functional keys from top rows are the outermost, if there are some in the same row
         functionalKeysFromTopLeft.addAll(functionalKeysFromBottomLeft)
         functionalKeysFromBottomRight.addAll(functionalKeysFromTopRight)
-        val functionalKeysLeft = functionalKeysFromTopLeft.map { it.toKeyParams(params) }
-        val functionalKeysRight = functionalKeysFromBottomRight.map { it.toKeyParams(params) }
+        val functionalKeysLeft = functionalKeysFromTopLeft.map { it.toKeyParams(params, fieldKeys = BuildConfig.NATIQ) }
+        val functionalKeysRight = functionalKeysFromBottomRight.map { it.toKeyParams(params, fieldKeys = BuildConfig.NATIQ) }
         return functionalKeysLeft to functionalKeysRight
     }
 

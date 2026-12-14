@@ -141,6 +141,8 @@ class ClipboardHistoryManager(
             if (TextUtils.isEmpty(content)) return
             try {
                 clipboardDao?.addClip(timeStamp, false, content.toString())
+            } catch (_: android.database.sqlite.SQLiteFullException) {
+                android.widget.Toast.makeText(latinIME, R.string.natiq_store_full, android.widget.Toast.LENGTH_LONG).show()
             } catch (_: Exception) {
                 Log.w(TAG, "Clipboard capture unavailable")
             }

@@ -36,8 +36,22 @@ class ClipboardHistoryEntry(
     var folderId: Long? = folderId
         internal set
 
+    private var readText: ((Long) -> String?)? = null
+    private var signature = text?.hashCode()
     var text: String? = text
-        internal set
+        get() = readText?.invoke(id) ?: field
+        internal set(value) {
+            field = value
+            if (value != null) signature = value.hashCode()
+        }
+
+    internal fun deferText(loader: (Long) -> String?) {
+        readText = loader
+        text = null
+    }
+
+    // A transient prefilter only. Always compare the actual text before reusing an entry.
+    internal fun matches(value: String) = signature == value.hashCode() && text == value
 
     // for display order
     override fun compareTo(other: ClipboardHistoryEntry): Int {

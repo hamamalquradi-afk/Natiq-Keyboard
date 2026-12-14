@@ -187,6 +187,7 @@ object KeyCode {
     const val NATIQ_LAYOUTS =              -10055
     const val NATIQ_FORWARD_DELETE =       -10056
     const val NATIQ_SHORTCUT_SHIFT =       -10057
+    const val NATIQ_CTRL =                 -10058
 
     // Valid in popups and for toolbar key long press only
     const val KEY_REPEAT =                -11000
@@ -215,7 +216,7 @@ object KeyCode {
         TIMESTAMP, CTRL_LEFT, CTRL_RIGHT, ALT_LEFT, ALT_RIGHT, META_LEFT, META_RIGHT, SEND_INTENT_ONE, SEND_INTENT_TWO,
         SEND_INTENT_THREE, EMOJI_SEARCH, INLINE_EMOJI_SEARCH_DONE, META_LOCK,
         BACKGROUND_GATHERING, BACKGROUND_GATHERING_TEMP_OFF, DPAD,
-        NATIQ_LAYOUTS, NATIQ_FORWARD_DELETE, NATIQ_SHORTCUT_SHIFT,
+        NATIQ_LAYOUTS, NATIQ_FORWARD_DELETE, NATIQ_SHORTCUT_SHIFT, NATIQ_CTRL,
         -> this
 
         KEY_REPEAT if (longPress) -> this

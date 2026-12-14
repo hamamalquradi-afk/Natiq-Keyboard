@@ -164,6 +164,25 @@ class ClipboardDao internal constructor(
 
     private val protectedFolders = folderCrypto?.let(::readProtectedFolders)
 
+    private val retentionPrefs = mediaContext?.prefs()
+    private val recentText = object : android.util.LruCache<Long, String>(512 * 1024) {
+        override fun sizeOf(key: Long, value: String) = 64 + 2 * value.length
+    }
+
+    private fun loadText(id: Long): String? = synchronized(this) {
+        recentText.get(id) ?: db.readableDatabase.query(TABLE, arrayOf(COLUMN_CIPHER),
+            "$COLUMN_ID = ?", arrayOf(id.toString()), null, null, null).use { cursor ->
+            if (!cursor.moveToFirst()) null
+            else checkNotNull(crypto).open(id, cursor.getBlob(0)).also { recentText.put(id, it) }
+        }
+    }
+
+    private fun boundText(entry: ClipboardHistoryEntry, value: String?) {
+        if (crypto == null || value == null || entry.filename != null) return
+        recentText.put(entry.id, value)
+        entry.deferText(::loadText)
+    }
+
     private val cache = loadCache()
 
     private fun loadCache() = mutableListOf<ClipboardHistoryEntry>().apply {
@@ -192,7 +211,7 @@ class ClipboardDao internal constructor(
                     it.getStringOrNull(5)?.split('§')?.filter { it.isNotEmpty() },
                     if (it.isNull(6)) null else it.getLong(6),
                     if (it.isNull(8)) null else it.getLong(8),
-                ))
+                ).also { entry -> boundText(entry, entry.text) })
             }
         }
         sort()
@@ -200,7 +219,7 @@ class ClipboardDao internal constructor(
 
     fun addClip(timestamp: Long, pinned: Boolean, text: String) = synchronized(this) {
         clearOldClips()
-        val existingIndex = cache.indexOfFirst { it.text == text }
+        val existingIndex = cache.indexOfFirst { it.matches(text) }
         if (existingIndex >= 0 && cache[existingIndex].timeStamp == timestamp)
             return@synchronized // nothing to do
         if (existingIndex >= 0) {
@@ -492,6 +511,7 @@ class ClipboardDao internal constructor(
         val entry = ClipboardHistoryEntry(rowId, timestamp, pinned, text, filename, mimeTypes, folderId, lastUsedAt)
         if (filename != null && context != null)
             deleteIfSizeExceeded(context.prefs())
+        boundText(entry, text)
         cache.add(entry)
         cache.sort()
         notifyUi { it.onClipInserted(cache.indexOf(entry)) }
@@ -545,6 +565,17 @@ class ClipboardDao internal constructor(
     fun getAll(): List<ClipboardHistoryEntry> = synchronized(this) { cache.toList() }
 
     // Never expose the backing collection to search/filter work.
+    internal fun textPage(query: String, folder: Long?, links: Boolean, order: ClipboardTextOrder,
+                          page: Int): List<ClipboardTextRow> {
+        val copied = compareByDescending<ClipboardHistoryEntry> { it.timeStamp }.thenByDescending { it.id }
+        val byUse = compareByDescending<ClipboardHistoryEntry> { it.lastUsedAt ?: Long.MIN_VALUE }.then(copied)
+        return getAll().sortedWith(if (order == ClipboardTextOrder.USED) byUse else copied)
+            .asSequence().filter { it.filename == null && (folder == null || it.folderId == folder) }
+            .mapNotNull { entry -> entry.text?.let { ClipboardTextRow(entry, it, entry.folderId) } }
+            .filter { filterClipboardText(listOf(it), query, folder, links).isNotEmpty() }
+            .drop(64 * page).take(65).toList()
+    }
+
     internal fun textHistorySnapshot(): List<ClipboardTextRow> = synchronized(this) {
         cache.mapNotNull { entry ->
             val text = entry.text ?: return@mapNotNull null
@@ -565,7 +596,7 @@ class ClipboardDao internal constructor(
         if (text.isBlank()) return@synchronized ClipboardPhraseResult.EMPTY
         // No plaintext fallback for this Preview-only action.
         if (crypto == null) return@synchronized ClipboardPhraseResult.UNAVAILABLE
-        val existing = cache.firstOrNull { it.filename == null && it.text == text }
+        val existing = cache.firstOrNull { it.filename == null && it.matches(text) }
         if (isLocked()) return@synchronized ClipboardPhraseResult.LOCKED
         try {
             if (existing == null) {
@@ -640,6 +671,7 @@ class ClipboardDao internal constructor(
         } catch (_: RuntimeException) {
             return@synchronized ClipboardBulkResult.UNAVAILABLE
         }
+        entries.keys.forEach { recentText.remove(it) }
         cache.removeAll { it.id in entries }
         notifyUi { it.onClipsReset() }
         ClipboardBulkResult.DONE
@@ -711,7 +743,7 @@ class ClipboardDao internal constructor(
             return@synchronized ClipboardTextEdit.STALE
         val textChanged = newText != row.text
         if (!textChanged && destination == row.folderId) return@synchronized ClipboardTextEdit.SAVED
-        if (textChanged && cache.any { it !== entry && it.filename == null && it.text == newText })
+        if (textChanged && cache.any { it !== entry && it.filename == null && it.matches(newText) })
             return@synchronized ClipboardTextEdit.DUPLICATE
         val changed = try {
             val values = ContentValues(3).apply {
@@ -734,6 +766,7 @@ class ClipboardDao internal constructor(
         }
         if (changed != 1) return@synchronized ClipboardTextEdit.STALE
         entry.text = newText
+        boundText(entry, newText)
         entry.folderId = destination
         notifyUi { it.onClipsReset() }
         ClipboardTextEdit.SAVED
@@ -764,6 +797,7 @@ class ClipboardDao internal constructor(
             protectedFolders.clear()
             protectedFolders.addAll(current)
         }
+        recentText.evictAll()
         cache.clear()
         cache.addAll(loadCache())
         notifyUi { it.onClipsReset() }
@@ -801,23 +835,28 @@ class ClipboardDao internal constructor(
     private fun delete(entries: List<ClipboardHistoryEntry>) = synchronized(this) {
         if (entries.isEmpty()) return@synchronized
         db.writableDatabase.delete(TABLE, "$COLUMN_ID IN (${entries.joinToString(",") { it.id.toString() }})", null)
+        entries.forEach { recentText.remove(it.id) }
         cache.removeAll(entries)
         entries.forEach { removeStoredAsset(it.filename) }
     }
 
-    fun clearOldClips(now: Boolean = false) {
-        if (BuildConfig.NATIQ) return // NATIQ history does not expire by age
+    @Synchronized fun clearOldClips(now: Boolean = false) {
         if (listener != null)
             return // never clear when clipboard is visible
         if (!now && lastClearOldClips > SystemClock.elapsedRealtime() - 5 * 1000)
             return
 
         lastClearOldClips = SystemClock.elapsedRealtime()
-        val retentionTime = Settings.getValues()?.mClipboardHistoryRetentionTime ?: 121L
-        if (retentionTime > 120) return
+        val retentionTime = if (BuildConfig.NATIQ) {
+            val minutes = retentionPrefs?.getInt(NATIQ_RETENTION, 0) ?: 0
+            if (!finiteRetention(minutes)) return
+            minutes.toLong()
+        } else Settings.getValues()?.mClipboardHistoryRetentionTime ?: 121L
+        if (!BuildConfig.NATIQ && retentionTime > 120) return
         val minTime = System.currentTimeMillis() - retentionTime * 60 * 1000L
-        val toRemove = cache.filter { it.timeStamp < minTime && !it.isPinned }
+        val toRemove = cache.filter { it.timeStamp < minTime && !it.isPinned && (!BuildConfig.NATIQ || it.filename == null) }
         delete(toRemove)
+        if (toRemove.isNotEmpty()) notifyUi { it.onClipsReset() }
     }
 
     fun clearNonPinned(): Boolean = synchronized(this) {
@@ -837,6 +876,7 @@ class ClipboardDao internal constructor(
         } catch (_: RuntimeException) {
             return@synchronized false
         }
+        unpinned.forEach { recentText.remove(it.id) }
         cache.removeAll(unpinned.toSet())
         unpinned.forEach { removeStoredAsset(it.filename) }
         notifyUi { it.onClipsReset() }
@@ -847,6 +887,7 @@ class ClipboardDao internal constructor(
         val previousCount = count()
         if (previousCount == 0) return@synchronized
         db.writableDatabase.delete(TABLE, null, null)
+        recentText.evictAll()
         cache.clear()
         notifyUi { it.onClipsRemoved(0, previousCount) }
     }
@@ -957,6 +998,7 @@ class ClipboardDao internal constructor(
                 val created = ClipboardDao(Database.getInstance(context), keyProvider, context, fingerprintProvider)
                 clipFilesDir = File(context.filesDir, "clipboard")
                 clipFilesDir.mkdirs()
+                if (BuildConfig.NATIQ) created.clearOldClips(now = true)
                 created.cleanupFiles(context.prefs(), pruneProtectedOrphans = true)
                 instance = created
                 initialized.value = created
@@ -978,3 +1020,7 @@ class ClipboardDao internal constructor(
         }
     }
 }
+
+// Legacy NATIQ ignored the shared slider. Only a new explicit choice may enable expiry.
+internal const val NATIQ_RETENTION = "natiq_text_retention_minutes"
+internal fun finiteRetention(minutes: Int) = minutes in listOf(60, 360, 1440, 10080, 43200)

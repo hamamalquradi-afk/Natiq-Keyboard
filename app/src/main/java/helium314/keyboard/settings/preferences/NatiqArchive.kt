@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.preferences
 
+import helium314.keyboard.latin.R
 import android.content.ContentValues
 import android.content.Context
 import helium314.keyboard.latin.database.SavedClip
+import helium314.keyboard.latin.database.NATIQ_RETENTION
+import helium314.keyboard.latin.database.finiteRetention
 import android.provider.UserDictionary.Words
 import android.util.Base64
 import android.widget.Toast
@@ -119,6 +122,7 @@ internal fun merge(ctx:Context,bytes:ByteArray,lexicon:Boolean,clipboard:Boolean
     fun validate(k:String,v:Any) {
         require(k.isNotEmpty() && portable(k) && seen.add(k))
         when (k) {
+            NATIQ_RETENTION -> require(v is Int && (v == 0 || finiteRetention(v)))
             Settings.PREF_THEME_COLORS,Settings.PREF_THEME_COLORS_NIGHT,Settings.PREF_THEME_STYLE -> require(v is String)
             Settings.PREF_THEME_KEY_BORDERS,Settings.PREF_THEME_DAY_NIGHT -> require(v is Boolean)
             "natiq_favorite_color_themes" -> require(v is Set<*>)
@@ -176,8 +180,6 @@ internal fun merge(ctx:Context,bytes:ByteArray,lexicon:Boolean,clipboard:Boolean
 internal fun ArchivePreference(title:String) {
     val ctx=LocalContext.current
     val scope=rememberCoroutineScope()
-    val ar=ctx.resources.configuration.locale.language=="ar"
-    fun t(a:String,b:String)=if(ar)a else b
     var open by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -216,11 +218,10 @@ internal fun ArchivePreference(title:String) {
                     }
                 }
                 if(restore) KeyboardSwitcher.getInstance().setThemeNeedsReload()
-                Toast.makeText(ctx,t("تم بنجاح","Completed"),Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx,ctx.getString(R.string.natiq_ui_completed),Toast.LENGTH_LONG).show()
                 dismiss()
             } catch (_:Exception) {
-                Toast.makeText(ctx,t("تعذّر الإكمال. تحقق من الملف وكلمة المرور والصلاحيات والمساحة.",
-                    "Could not complete. Check file, password, permissions and storage."),Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx,ctx.getString(R.string.natiq_ui_could_not_complete_check_file_password_permi),Toast.LENGTH_LONG).show()
             } finally { secret.fill(' ');busy=false }
         }
     }
@@ -229,16 +230,15 @@ internal fun ArchivePreference(title:String) {
     Preference(name=title,onClick={open=true})
     if(open)AlertDialog(onDismissRequest={if(!busy) dismiss()},title={Text(title)},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text(t("ملف محلي مشفّر. الاستعادة تستبدل الإعدادات المطابقة وتدمج العناصر المحددة. احتفظ بكلمة المرور. الحد للصور ١٢ ميغابايت.",
-                "Encrypted file. Restore overwrites matching settings and merges selected items. Keep the password. Images up to 12 MiB total."))
+            Text(ctx.getString(R.string.natiq_ui_encrypted_file_restore_overwrites_matching_s))
             OutlinedTextField(password,{password=it},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),
                 keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(
                     keyboardType=androidx.compose.ui.text.input.KeyboardType.Password, autoCorrectEnabled=false),
-                label={Text(t("كلمة مرور من ١٢ حرفًا أو أكثر","Password, 12+ characters"))})
-            Row { Checkbox(lexicon,{lexicon=it},enabled=!busy);Text(t("قاموس الجهاز الشخصي","Device personal dictionary")) }
-            Row { Checkbox(clipboard,{clipboard=it},enabled=!busy);Text(t("نصوص الحافظة ومجلداتها فقط","Clipboard text and folders only")) }
+                label={Text(ctx.getString(R.string.natiq_ui_password_12_characters))})
+            Row { Checkbox(lexicon,{lexicon=it},enabled=!busy);Text(ctx.getString(R.string.natiq_ui_device_personal_dictionary)) }
+            Row { Checkbox(clipboard,{clipboard=it},enabled=!busy);Text(ctx.getString(R.string.natiq_ui_clipboard_text_and_folders_only)) }
             if(busy)LinearProgressIndicator()
         }
-    },confirmButton={TextButton({create.launch("NATIQ-v1.natiq")},enabled=!busy && password.length>=12) {Text(t("نسخ","Back up"))}},
-        dismissButton={TextButton({read.launch(arrayOf("*/*"))},enabled=!busy && password.length>=12) {Text(t("استعادة","Restore"))}})
+    },confirmButton={TextButton({create.launch("NATIQ-v1.natiq")},enabled=!busy && password.length>=12) {Text(ctx.getString(R.string.natiq_ui_back_up))}},
+        dismissButton={TextButton({read.launch(arrayOf("*/*"))},enabled=!busy && password.length>=12) {Text(ctx.getString(R.string.natiq_ui_restore))}})
 }
