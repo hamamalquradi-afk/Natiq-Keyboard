@@ -58,6 +58,9 @@ internal object NatiqContinuations {
     fun rank(rows: MutableList<SuggestedWordInfo>, context: NgramContext, language: String, prefix: String) {
         if (language != "en" && language != "ar") return
         val preferred = candidates(context,language,prefix)
+        // An ordinary prefix match alone must not displace higher-confidence
+        // spelling/case candidates. Only re-rank completions with contextual evidence.
+        if (prefix.isNotEmpty() && preferred.isEmpty()) return
         val known = rows.mapTo(hashSetOf()) { it.mWord.lowercase() }
         for (word in preferred) {
             if (known.add(word.lowercase())) rows.add(SuggestedWordInfo(word, "", 0,

@@ -125,7 +125,9 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         adjustBottomFunctionalRowAndBaseKeys(allFunctionalKeys, baseKeys)
         if (BuildConfig.NATIQ && element.isAlphaOrSymbol) {
             val row = allFunctionalKeys.lastOrNull()
-            if (element.isAlphabet && row != null && row.isNotEmpty()) {
+            // SYMBOL_ALPHA changes pages on DOWN. PointerTracker then hit-tests
+            // the same coordinates on the other page, so the switch must not move.
+            if (row != null && row.isNotEmpty()) {
                 row.add(0, TextKeyData(type = KeyType.FUNCTION, label = "Ctrl",
                     code = KeyCode.NATIQ_CTRL, width = 0.105f))
             }

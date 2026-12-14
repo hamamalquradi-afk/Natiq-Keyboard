@@ -285,7 +285,7 @@ class NatiqClipboardImeTest {
     }
 
     @Test fun fieldCtrlActionsOperateOnMixedHostText() {
-        prepareClipboard()
+        val dao = prepareClipboard()
         val host = openHost(marksCase = true)
         val original = ARABIC_PREFIX + SUFFIX
         val ctrl = keyBounds("Ctrl")
@@ -307,21 +307,28 @@ class NatiqClipboardImeTest {
                     it.textSelectionEnd == original.length && it.text?.toString() == original
             }
         }
-        selectAll()
-        shortcut("C", R.string.natiq_copy)
         val clipboard = systemClipboardService()
-        val deadline = android.os.SystemClock.uptimeMillis() + 4000
-        while (clipboard.primaryClip?.getItemAt(0)?.text?.toString() != original &&
-            android.os.SystemClock.uptimeMillis() < deadline) android.os.SystemClock.sleep(50)
-        assertEquals(original,clipboard.primaryClip?.getItemAt(0)?.text?.toString())
-        selectAll()
-        shortcut("X", R.string.natiq_cut)
-        waitFor("cut removed exactly selection") {
-            it.packageName == host && it.contentDescription == EDITOR && it.text.isNullOrEmpty()
-        }
-        shortcut("V", R.string.natiq_paste)
-        waitFor("paste restored mixed text once") {
-            it.packageName == host && it.contentDescription == EDITOR && it.text?.toString() == original
+        try {
+            selectAll()
+            shortcut("C", R.string.natiq_copy)
+            val deadline = android.os.SystemClock.uptimeMillis() + 4000
+            while (clipboard.primaryClip?.getItemAt(0)?.text?.toString() != original &&
+                android.os.SystemClock.uptimeMillis() < deadline) android.os.SystemClock.sleep(50)
+            assertEquals(original,clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+            selectAll()
+            shortcut("X", R.string.natiq_cut)
+            waitFor("cut removed exactly selection") {
+                it.packageName == host && it.contentDescription == EDITOR && it.text.isNullOrEmpty()
+            }
+            shortcut("V", R.string.natiq_paste)
+            waitFor("paste restored mixed text once") {
+                it.packageName == host && it.contentDescription == EDITOR && it.text?.toString() == original
+            }
+        } finally {
+            instrumentation.waitForIdleSync()
+            if (clipboard.primaryClip?.getItemAt(0)?.text?.toString() == original)
+                helium314.keyboard.compat.ClipboardManagerCompat.clearPrimaryClip(clipboard)
+            dao.getAll().filter { it.text == original }.forEach { dao.deleteUnpinnedEntry(it) }
         }
     }
 
@@ -329,6 +336,10 @@ class NatiqClipboardImeTest {
         prepareClipboard()
         val host = openHost()
         selectMode(R.string.natiq_layout_computer)
+        // Both pages expose Ctrl. Wait for a Computer-only node before looking
+        // up its bounds so accessibility cannot return the alphabet's bottom row.
+        val top = keyBounds(app.getString(R.string.natiq_layout_forward_delete))
+        assertTrue("Computer Ctrl must share the top row with Del", keyBounds("Ctrl").centerY() in top.top until top.bottom)
         tapKey("Ctrl")
         tapKey("a")
         waitFor("Ctrl+A selected all original text in the separate app") {
@@ -627,7 +638,10 @@ class NatiqClipboardImeTest {
         fun tapBoth(digit: String, initial: String) {
             tapKey(digit)
             assertArabicText(initial + digit)
-            tapKey(app.getString(R.string.spoken_description_to_symbol))
+            val symbols = keyBounds(app.getString(R.string.spoken_description_to_symbol))
+            tap(symbols)
+            val letters = keyBounds(app.getString(R.string.spoken_description_to_alpha))
+            assertTrue("The symbol switch changed touch target", letters.contains(symbols.centerX(), symbols.centerY()))
             tapKey(digit)
             assertArabicText(initial + digit + digit)
             tapKey(app.getString(R.string.spoken_description_to_alpha))
