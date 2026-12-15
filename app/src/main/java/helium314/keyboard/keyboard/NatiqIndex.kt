@@ -3,15 +3,11 @@ package helium314.keyboard.keyboard
 
 import android.content.Context
 import android.util.AtomicFile
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.net.URL
-import javax.net.ssl.HttpsURLConnection
 
 /** Updates come only from the owner repository over HTTPS. No URLs in the index. */
 internal object NatiqIndex {
     private const val LIMIT = 384 * 1024
-    private const val ROOT = "app/src/preview/assets/natiq-gallery.tsv"
     private fun cache(context: Context) = AtomicFile(File(context.filesDir, "gallery-v1.tsv"))
 
     fun validate(base: List<String>, data: ByteArray): List<String> {
@@ -45,37 +41,4 @@ internal object NatiqIndex {
         validate(base,cache(ctx).run { require(baseFile.length() in 1L..LIMIT.toLong()); readFully() })
     }.getOrDefault(base)
 
-    fun refresh(ctx:Context, current:List<String>): List<String> {
-        val connection = URL(CATALOG.substringBefore("themes/v1/")+ROOT).openConnection() as HttpsURLConnection
-        try {
-            connection.instanceFollowRedirects=false
-            connection.connectTimeout=10000
-            connection.readTimeout=15000
-            check(connection.responseCode==200)
-            val bytes = connection.inputStream.use { input ->
-                val out = ByteArrayOutputStream()
-                val block = ByteArray(8192)
-                while(true) {
-                    val n=input.read(block)
-                    if(n<0) break
-                    require(n>0 && out.size()+n<=LIMIT)
-                    out.write(block,0,n)
-                }
-                out.toByteArray()
-            }
-            val rows=validate(current,bytes)
-            if (rows.size>current.size) {
-                val file=cache(ctx)
-                val stream=file.startWrite()
-                try {
-                    stream.write(bytes)
-                    file.finishWrite(stream)
-                } catch(e:Exception) {
-                    file.failWrite(stream)
-                    throw e
-                }
-            }
-            return rows
-        } finally { connection.disconnect() }
-    }
 }

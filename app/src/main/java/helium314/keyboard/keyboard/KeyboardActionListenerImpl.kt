@@ -154,11 +154,16 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     override fun onTextInput(text: String?) = latinIME.onTextInput(text)
 
     override fun onContent(content: InputContentInfoCompat) {
-        val editorInfo = latinIME.currentInputEditorInfo
+        val editorInfo = latinIME.currentInputEditorInfo ?: return
         val editorMimeTypes = EditorInfoCompat.getContentMimeTypes(editorInfo)
-        if (editorMimeTypes.any { content.description.hasMimeType(it) }) {
-            connection.commitContent(content, editorInfo)
-        } else if (editorMimeTypes.isEmpty()) { // make the fallback optional?
+        val protectedImage = helium314.keyboard.latin.database.protectedClipboardUriId(latinIME,content.contentUri)!=null
+        if (protectedImage && helium314.keyboard.latin.NatiqClipboardLock.isLocked(latinIME)) return
+        val accepted = editorMimeTypes.any { content.description.hasMimeType(it) } &&
+            try { connection.commitContent(content, editorInfo) } catch (_:RuntimeException) { false }
+        if (!accepted && protectedImage) {
+            android.widget.Toast.makeText(latinIME, helium314.keyboard.latin.R.string.nx_unsupported,
+                android.widget.Toast.LENGTH_LONG).show()
+        } else if (!protectedImage && editorMimeTypes.isEmpty()) {
             latinIME.clipboardHistoryManager.pasteWithoutChangingClips(content)
         }
     }

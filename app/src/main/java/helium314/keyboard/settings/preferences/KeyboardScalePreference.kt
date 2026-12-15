@@ -138,6 +138,13 @@ private fun KeyboardScaleDialog(
                         AnimatedVisibility(visible, exit = fadeOut(), enter = fadeIn()) {
                             WithSmallTitle(variant.ifEmpty { stringResource(R.string.button_default) }) {
                                 ScaleSketch(baseKey,sliderPosition)
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+                                    listOf(R.string.nx_small,R.string.nx_medium,R.string.nx_large).forEachIndexed { n,id ->
+                                        TextButton({ sliderPosition=(range.start+(range.endInclusive-range.start)*(.25f+n*.25f)) }) {
+                                            Text(stringResource(id))
+                                        }
+                                    }
+                                }
                                 Slider(
                                     value = sliderPosition,
                                     onValueChange = { sliderPosition = it },

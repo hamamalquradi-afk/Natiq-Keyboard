@@ -1,126 +1,148 @@
-# 1.0.2 acceptance ledger
+# NATIQ 011 • 1.0.2 requirement ledger
 
-The submitted contract supplies a range and grouped requirements without individual ID definitions. This is a provisional crosswalk in workstream order. It does not claim to reconstruct a missing owner registry. File names refer to the unique components under app/src or docs unless paths are given.
+Owner definitions supersede the provisional 010 mapping. Rows share evidence when the same implementation serves multiple requirements. Evidence identifies source observations and test targets, not a prediction of CI outcomes. Refer to the Actions runs at this commit for executed results. Device and visual acceptance remain open. No active production translation engine.
 
-Device means code present with physical acceptance outstanding. Partial denotes retained functionality or incomplete visual scope. Pending requires CI or owner evidence. Blocked follows the licensing decision. Run evidence belongs to the actual CI commit.
-
-| ID | Scope | Source | Verification | Acceptance |
-|---|---|---|---|---|
-| NAT-001 | Launcher identity | Product.kt, SettingsActivity.kt | Launch on fresh and upgraded devices | device |
-| NAT-002 | Welcome | Product.kt, SettingsActivity.kt | Launch on fresh and upgraded devices | device |
-| NAT-003 | Active IME status | Product.kt, SettingsActivity.kt | Launch on fresh and upgraded devices | device |
-| NAT-004 | System activation and selection | Product.kt, SettingsActivity.kt | Launch on fresh and upgraded devices | device |
-| NAT-005 | Theme snapshot | Product.kt, SettingsActivity.kt | Launch on fresh and upgraded devices | device |
-| NAT-006 | Typing sandbox | Product.kt, SettingsActivity.kt | Launch on fresh and upgraded devices | device |
-| NAT-007 | Quick access | Product.kt, SettingsActivity.kt | Launch on fresh and upgraded devices | device |
-| NAT-008 | First run | Product.kt, SettingsActivity.kt | Launch on fresh and upgraded devices | device |
-| NAT-009 | Retain existing installation | Product.kt, SettingsActivity.kt | Launch on fresh and upgraded devices | device |
-| NAT-010 | Home route | SettingsNavHost.kt, Theme.kt | Navigate both directions, rotate and switch modes | device |
-| NAT-011 | Themes route | SettingsNavHost.kt, Theme.kt | Navigate both directions, rotate and switch modes | device |
-| NAT-012 | Settings route | SettingsNavHost.kt, Theme.kt | Navigate both directions, rotate and switch modes | device |
-| NAT-013 | Deep settings | SettingsNavHost.kt, Theme.kt | Navigate both directions, rotate and switch modes | device |
-| NAT-014 | Back stack | SettingsNavHost.kt, Theme.kt | Navigate both directions, rotate and switch modes | device |
-| NAT-015 | System appearance | SettingsNavHost.kt, Theme.kt | Navigate both directions, rotate and switch modes | device |
-| NAT-016 | Light and dark | SettingsNavHost.kt, Theme.kt | Navigate both directions, rotate and switch modes | device |
-| NAT-017 | AMOLED | SettingsNavHost.kt, Theme.kt | Navigate both directions, rotate and switch modes | device |
-| NAT-018 | Dynamic palette | SettingsNavHost.kt, Theme.kt | Navigate both directions, rotate and switch modes | device |
-| NAT-019 | Settings groups | SettingsContainer.kt, SearchScreen.kt, MainSettingsScreen.kt | Search both languages, inspect detail and back | partial |
-| NAT-020 | Summary text | SettingsContainer.kt, SearchScreen.kt, MainSettingsScreen.kt | Search both languages, inspect detail and back | partial |
-| NAT-021 | Bilingual search | SettingsContainer.kt, SearchScreen.kt, MainSettingsScreen.kt | Search both languages, inspect detail and back | partial |
-| NAT-022 | Synonyms | SettingsContainer.kt, SearchScreen.kt, MainSettingsScreen.kt | Search both languages, inspect detail and back | partial |
-| NAT-023 | No matches | SettingsContainer.kt, SearchScreen.kt, MainSettingsScreen.kt | Search both languages, inspect detail and back | partial |
-| NAT-024 | Search controls | SettingsContainer.kt, SearchScreen.kt, MainSettingsScreen.kt | Search both languages, inspect detail and back | partial |
-| NAT-025 | Settings hierarchy | SettingsContainer.kt, SearchScreen.kt, MainSettingsScreen.kt | Search both languages, inspect detail and back | partial |
-| NAT-026 | Height | KeyboardScalePreference.kt, AppearanceScreen.kt | Compare sketch and IME in both orientations | partial |
-| NAT-027 | Side padding | KeyboardScalePreference.kt, AppearanceScreen.kt | Compare sketch and IME in both orientations | partial |
-| NAT-028 | Bottom height and padding | KeyboardScalePreference.kt, AppearanceScreen.kt | Compare sketch and IME in both orientations | partial |
-| NAT-029 | Gaps | KeyboardScalePreference.kt, AppearanceScreen.kt | Compare sketch and IME in both orientations | partial |
-| NAT-030 | Fonts and hints | KeyboardScalePreference.kt, AppearanceScreen.kt | Compare sketch and IME in both orientations | partial |
-| NAT-031 | Split spacing | KeyboardScalePreference.kt, AppearanceScreen.kt | Compare sketch and IME in both orientations | partial |
-| NAT-032 | Live sketch | KeyboardScalePreference.kt, AppearanceScreen.kt | Compare sketch and IME in both orientations | partial |
-| NAT-033 | Revert and defaults | KeyboardScalePreference.kt, AppearanceScreen.kt | Compare sketch and IME in both orientations | partial |
-| NAT-034 | Ctrl placement | KeyboardParser.kt, NatiqClipboardImeTest.kt | IME instrumentation and physical narrow screen | device |
-| NAT-035 | Symbol transition | KeyboardParser.kt, NatiqClipboardImeTest.kt | IME instrumentation and physical narrow screen | device |
-| NAT-036 | Language | KeyboardParser.kt, NatiqClipboardImeTest.kt | IME instrumentation and physical narrow screen | device |
-| NAT-037 | Space | KeyboardParser.kt, NatiqClipboardImeTest.kt | IME instrumentation and physical narrow screen | device |
-| NAT-038 | Punctuation | KeyboardParser.kt, NatiqClipboardImeTest.kt | IME instrumentation and physical narrow screen | device |
-| NAT-039 | Action keys | KeyboardParser.kt, NatiqClipboardImeTest.kt | IME instrumentation and physical narrow screen | device |
-| NAT-040 | Ctrl actions | KeyboardParser.kt, NatiqClipboardImeTest.kt | IME instrumentation and physical narrow screen | device |
-| NAT-041 | Ordering | ToolbarScreen.kt, ToolbarUtils.kt, ReorderDialog.kt, SuggestionStripView.kt | Toolbar preferences JVM and IME interaction | device |
-| NAT-042 | Pinning and clipboard tools | ToolbarScreen.kt, ToolbarUtils.kt, ReorderDialog.kt, SuggestionStripView.kt | Toolbar preferences JVM and IME interaction | device |
-| NAT-043 | Captions | ToolbarScreen.kt, ToolbarUtils.kt, ReorderDialog.kt, SuggestionStripView.kt | Toolbar preferences JVM and IME interaction | device |
-| NAT-044 | Drag | ToolbarScreen.kt, ToolbarUtils.kt, ReorderDialog.kt, SuggestionStripView.kt | Toolbar preferences JVM and IME interaction | device |
-| NAT-045 | Accessible moves | ToolbarScreen.kt, ToolbarUtils.kt, ReorderDialog.kt, SuggestionStripView.kt | Toolbar preferences JVM and IME interaction | device |
-| NAT-046 | Tool summary | ToolbarScreen.kt, ToolbarUtils.kt, ReorderDialog.kt, SuggestionStripView.kt | Toolbar preferences JVM and IME interaction | device |
-| NAT-047 | Overflow | ToolbarScreen.kt, ToolbarUtils.kt, ReorderDialog.kt, SuggestionStripView.kt | Toolbar preferences JVM and IME interaction | device |
-| NAT-048 | Refresh | ToolbarScreen.kt, ToolbarUtils.kt, ReorderDialog.kt, SuggestionStripView.kt | Toolbar preferences JVM and IME interaction | device |
-| NAT-049 | ML Kit distribution | TRANSLATION.md, Product.kt | License and API review only | blocked |
-| NAT-050 | Language picker and swap | TRANSLATION.md, Product.kt | License and API review only | blocked |
-| NAT-051 | Source buffer | TRANSLATION.md, Product.kt | License and API review only | blocked |
-| NAT-052 | Translation insertion | TRANSLATION.md, Product.kt | License and API review only | blocked |
-| NAT-053 | Stale responses | TRANSLATION.md, Product.kt | License and API review only | blocked |
-| NAT-054 | Model downloads | TRANSLATION.md, Product.kt | License and API review only | blocked |
-| NAT-055 | Offline translation | TRANSLATION.md, Product.kt | License and API review only | blocked |
-| NAT-056 | Sensitive inputs | TRANSLATION.md, Product.kt | License and API review only | blocked |
-| NAT-057 | Model deletion | TRANSLATION.md, Product.kt | License and API review only | blocked |
-| NAT-058 | Consent | NatiqVoice.kt, SuggestionStripView.kt, LatinIME.java | Provider and real editor checks | device |
-| NAT-059 | Start and stop | NatiqVoice.kt, SuggestionStripView.kt, LatinIME.java | Provider and real editor checks | device |
-| NAT-060 | Level meter | NatiqVoice.kt, SuggestionStripView.kt, LatinIME.java | Provider and real editor checks | device |
-| NAT-061 | Language | NatiqVoice.kt, SuggestionStripView.kt, LatinIME.java | Provider and real editor checks | device |
-| NAT-062 | Status | NatiqVoice.kt, SuggestionStripView.kt, LatinIME.java | Provider and real editor checks | device |
-| NAT-063 | Editor safety | NatiqVoice.kt, SuggestionStripView.kt, LatinIME.java | Provider and real editor checks | device |
-| NAT-064 | Voice continuity | NatiqVoice.kt, SuggestionStripView.kt, LatinIME.java | Provider and real editor checks | device |
-| NAT-065 | Typing preservation | NatiqVoice.kt, SuggestionStripView.kt, LatinIME.java | Provider and real editor checks | device |
-| NAT-066 | Sections | NatiqGallery.kt, NatiqIndex.kt, NatiqArchivePlatformTest.kt | Catalog instrumentation and manual browsing | device |
-| NAT-067 | Photo and personal entry | NatiqGallery.kt, NatiqIndex.kt, NatiqArchivePlatformTest.kt | Catalog instrumentation and manual browsing | device |
-| NAT-068 | Category navigation | NatiqGallery.kt, NatiqIndex.kt, NatiqArchivePlatformTest.kt | Catalog instrumentation and manual browsing | device |
-| NAT-069 | Search | NatiqGallery.kt, NatiqIndex.kt, NatiqArchivePlatformTest.kt | Catalog instrumentation and manual browsing | device |
-| NAT-070 | Static and motion | NatiqGallery.kt, NatiqIndex.kt, NatiqArchivePlatformTest.kt | Catalog instrumentation and manual browsing | device |
-| NAT-071 | Favorites | NatiqGallery.kt, NatiqIndex.kt, NatiqArchivePlatformTest.kt | Catalog instrumentation and manual browsing | device |
-| NAT-072 | Downloads | NatiqGallery.kt, NatiqIndex.kt, NatiqArchivePlatformTest.kt | Catalog instrumentation and manual browsing | device |
-| NAT-073 | More | NatiqGallery.kt, NatiqIndex.kt, NatiqArchivePlatformTest.kt | Catalog instrumentation and manual browsing | device |
-| NAT-074 | Localized sample | NatiqGallery.kt, NatiqIndex.kt, NatiqArchivePlatformTest.kt | Catalog instrumentation and manual browsing | device |
-| NAT-075 | Test field | NatiqGallery.kt, NatiqIndex.kt, NatiqArchivePlatformTest.kt | Catalog instrumentation and manual browsing | device |
-| NAT-076 | Original 500 | NatiqGallery.kt, NatiqIndex.kt, NatiqArchivePlatformTest.kt | Catalog instrumentation and manual browsing | device |
-| NAT-077 | Append-only feed | NatiqGallery.kt, NatiqIndex.kt, NatiqArchivePlatformTest.kt | Catalog instrumentation and manual browsing | device |
-| NAT-078 | Integrity | NatiqGallery.kt, NatiqIndex.kt, NatiqArchivePlatformTest.kt | Catalog instrumentation and manual browsing | device |
-| NAT-079 | Ten plates | StudioCollection.kt, NatiqArt.kt, KeyboardView.java, NatiqGallery.kt | Render digests, exchange and inspect device | device |
-| NAT-080 | Animation lifecycle | StudioCollection.kt, NatiqArt.kt, KeyboardView.java, NatiqGallery.kt | Render digests, exchange and inspect device | device |
-| NAT-081 | Personal editor | StudioCollection.kt, NatiqArt.kt, KeyboardView.java, NatiqGallery.kt | Render digests, exchange and inspect device | device |
-| NAT-082 | Fit and crop | StudioCollection.kt, NatiqArt.kt, KeyboardView.java, NatiqGallery.kt | Render digests, exchange and inspect device | device |
-| NAT-083 | Opacity | StudioCollection.kt, NatiqArt.kt, KeyboardView.java, NatiqGallery.kt | Render digests, exchange and inspect device | device |
-| NAT-084 | Color | StudioCollection.kt, NatiqArt.kt, KeyboardView.java, NatiqGallery.kt | Render digests, exchange and inspect device | device |
-| NAT-085 | Font | StudioCollection.kt, NatiqArt.kt, KeyboardView.java, NatiqGallery.kt | Render digests, exchange and inspect device | device |
-| NAT-086 | Radius | StudioCollection.kt, NatiqArt.kt, KeyboardView.java, NatiqGallery.kt | Render digests, exchange and inspect device | device |
-| NAT-087 | Outline | StudioCollection.kt, NatiqArt.kt, KeyboardView.java, NatiqGallery.kt | Render digests, exchange and inspect device | device |
-| NAT-088 | Function palette | StudioCollection.kt, NatiqArt.kt, KeyboardView.java, NatiqGallery.kt | Render digests, exchange and inspect device | device |
-| NAT-089 | Highlight | StudioCollection.kt, NatiqArt.kt, KeyboardView.java, NatiqGallery.kt | Render digests, exchange and inspect device | device |
-| NAT-090 | Theme export | StudioCollection.kt, NatiqArt.kt, KeyboardView.java, NatiqGallery.kt | Render digests, exchange and inspect device | device |
-| NAT-091 | Legacy defaults | StudioCollection.kt, NatiqArt.kt, KeyboardView.java, NatiqGallery.kt | Render digests, exchange and inspect device | device |
-| NAT-092 | Popup styles | KeyPreviewView.java, EmojiSearchActivity.kt, NatiqClipboardPreference.kt | IME tests and TalkBack | partial |
-| NAT-093 | Emoji results and favorites | KeyPreviewView.java, EmojiSearchActivity.kt, NatiqClipboardPreference.kt | IME tests and TalkBack | partial |
-| NAT-094 | Clipboard appearance | KeyPreviewView.java, EmojiSearchActivity.kt, NatiqClipboardPreference.kt | IME tests and TalkBack | partial |
-| NAT-095 | RTL | KeyPreviewView.java, EmojiSearchActivity.kt, NatiqClipboardPreference.kt | IME tests and TalkBack | partial |
-| NAT-096 | Accessibility | KeyPreviewView.java, EmojiSearchActivity.kt, NatiqClipboardPreference.kt | IME tests and TalkBack | partial |
-| NAT-097 | About | Product.kt, AboutScreen.kt, natiq_product.xml, Constants.kt | Resource tests, open links on device | device |
-| NAT-098 | Bilingual biography | Product.kt, AboutScreen.kt, natiq_product.xml, Constants.kt | Resource tests, open links on device | device |
-| NAT-099 | Email | Product.kt, AboutScreen.kt, natiq_product.xml, Constants.kt | Resource tests, open links on device | device |
-| NAT-100 | Dialer | Product.kt, AboutScreen.kt, natiq_product.xml, Constants.kt | Resource tests, open links on device | device |
-| NAT-101 | Developer GitHub | Product.kt, AboutScreen.kt, natiq_product.xml, Constants.kt | Resource tests, open links on device | device |
-| NAT-102 | Source and credits | Product.kt, AboutScreen.kt, natiq_product.xml, Constants.kt | Resource tests, open links on device | device |
-| NAT-103 | Issue report | Product.kt, AboutScreen.kt, natiq_product.xml, Constants.kt | Resource tests, open links on device | device |
-| NAT-104 | Sharing | Product.kt, AboutScreen.kt, natiq_product.xml, Constants.kt | Resource tests, open links on device | device |
-| NAT-105 | Archive safety | NatiqArchive.kt, build.gradle.kts, tools/natiq-release, docs | CI XML and APK checks, then physical upgrade | pending |
-| NAT-106 | Upgrade identity | NatiqArchive.kt, build.gradle.kts, tools/natiq-release, docs | CI XML and APK checks, then physical upgrade | pending |
-| NAT-107 | Release metadata | NatiqArchive.kt, build.gradle.kts, tools/natiq-release, docs | CI XML and APK checks, then physical upgrade | pending |
-| NAT-108 | Signing lineage | NatiqArchive.kt, build.gradle.kts, tools/natiq-release, docs | CI XML and APK checks, then physical upgrade | pending |
-| NAT-109 | Regression matrix | NatiqArchive.kt, build.gradle.kts, tools/natiq-release, docs | CI XML and APK checks, then physical upgrade | pending |
-| NAT-110 | Performance | NatiqArchive.kt, build.gradle.kts, tools/natiq-release, docs | CI XML and APK checks, then physical upgrade | pending |
-| NAT-111 | Privacy and Play readiness | NatiqArchive.kt, build.gradle.kts, tools/natiq-release, docs | CI XML and APK checks, then physical upgrade | pending |
-| NAT-112 | Documentation | NatiqArchive.kt, build.gradle.kts, tools/natiq-release, docs | CI XML and APK checks, then physical upgrade | pending |
-
-## Removal and review ledger
-
-ToolbarUtils replaced an unscoped worker touching views with a delayed view callback. AboutScreen moved ordinary project links to official destinations and left diagnostics accessible via settings search. NatiqIndex removed the explicit 1500-row limit while preserving a byte limit. No JNI, database schema, encryption alias, speech engine, upstream license, test or application dependency removed. The app palette does not edit keyboard colors. No paid SDK or new application dependency.
-
-The launch gallery and home preview use approximate samples. Category updates remain limited by feed size and thumbnail availability. No new translation backend, independent popup shape separate from key shape, independently verified Play review, device battery profile or real upgrade result. Existing toolbar summary and dimension sketch need accessibility and physical checks. No general performance claim.
+ID | Owner requirement | Existing | Change or remaining work | Files | Evidence or verification target | Status
+---|---|---|---|---|---|---
+NAT-001 | Independent NATIQ identity | NATIQ home, About and credits | retain attribution and check inherited screens | Product.kt, README.md, NOTICE.md | XLinkTest, productResourcesMatchApprovedIdentity | Preserved, review pending
+NAT-002 | Remove unnecessary inherited visible branding | NATIQ home, About and credits | retain attribution and check inherited screens | Product.kt, README.md, NOTICE.md | XLinkTest, productResourcesMatchApprovedIdentity | Preserved, review pending
+NAT-003 | Replace ordinary upstream links with verified NATIQ links | NATIQ home, About and credits | retain attribution and check inherited screens | Product.kt, README.md, NOTICE.md | XLinkTest, productResourcesMatchApprovedIdentity | Preserved, review pending
+NAT-004 | Independent About NATIQ page | NATIQ home, About and credits | retain attribution and check inherited screens | Product.kt, README.md, NOTICE.md | XLinkTest, productResourcesMatchApprovedIdentity | Preserved, review pending
+NAT-005 | Official project documentation and user guide | NATIQ home, About and credits | retain attribution and check inherited screens | Product.kt, README.md, NOTICE.md | XLinkTest, productResourcesMatchApprovedIdentity | Preserved, review pending
+NAT-006 | Preserve separate legal attribution and licenses | NATIQ home, About and credits | retain attribution and check inherited screens | Product.kt, README.md, NOTICE.md | XLinkTest, productResourcesMatchApprovedIdentity | Preserved, review pending
+NAT-007 | Comprehensive settings redesign | Settings, search and appearance modes | audit remaining legacy screens in both locales | Product.kt, Theme.kt | manual light, dark and Arabic search | Partial
+NAT-008 | Consistent icons, colors and typography | Settings, search and appearance modes | audit remaining legacy screens in both locales | Product.kt, Theme.kt | manual light, dark and Arabic search | Partial
+NAT-009 | Light, dark and system appearance | Settings, search and appearance modes | audit remaining legacy screens in both locales | Product.kt, Theme.kt | manual light, dark and Arabic search | Partial
+NAT-010 | Arabic and English settings search | Settings, search and appearance modes | audit remaining legacy screens in both locales | Product.kt, Theme.kt | manual light, dark and Arabic search | Partial
+NAT-011 | Live keyboard-height preview | Live scale sketch and test field | added scale presets, check landscape and reset behavior | KeyboardScalePreference.kt, Product.kt | manual portrait, landscape and tablet | Device pending
+NAT-012 | Keyboard width and padding customization | Live scale sketch and test field | added scale presets, check landscape and reset behavior | KeyboardScalePreference.kt, Product.kt | manual portrait, landscape and tablet | Device pending
+NAT-013 | Character and key sizing | Live scale sketch and test field | added scale presets, check landscape and reset behavior | KeyboardScalePreference.kt, Product.kt | manual portrait, landscape and tablet | Device pending
+NAT-014 | Key spacing, borders and corner radii | Live scale sketch and test field | added scale presets, check landscape and reset behavior | KeyboardScalePreference.kt, Product.kt | manual portrait, landscape and tablet | Device pending
+NAT-015 | Orientation-specific customization | Live scale sketch and test field | added scale presets, check landscape and reset behavior | KeyboardScalePreference.kt, Product.kt | manual portrait, landscape and tablet | Device pending
+NAT-016 | Section-specific defaults restoration | Live scale sketch and test field | added scale presets, check landscape and reset behavior | KeyboardScalePreference.kt, Product.kt | manual portrait, landscape and tablet | Device pending
+NAT-017 | Keyboard test field | Live scale sketch and test field | added scale presets, check landscape and reset behavior | KeyboardScalePreference.kt, Product.kt | manual portrait, landscape and tablet | Device pending
+NAT-018 | Arabic localization and advanced settings separation | Arabic resources | audit inherited terminology | values-ar/natiq_product.xml | XML and key check | Partial
+NAT-019 | Toolbar visual redesign | Toolbar preferences and shortcuts | visual review of scrolling, captions and drag handles | ToolbarKeysCustomizer.kt, ToolbarUtils.kt | NatiqToolbarPreferencesTest plus touch review | Partial
+NAT-020 | Consistent toolbar icons and spacing | Toolbar preferences and shortcuts | visual review of scrolling, captions and drag handles | ToolbarKeysCustomizer.kt, ToolbarUtils.kt | NatiqToolbarPreferencesTest plus touch review | Partial
+NAT-021 | Toolbar drag-and-drop reordering | Toolbar preferences and shortcuts | visual review of scrolling, captions and drag handles | ToolbarKeysCustomizer.kt, ToolbarUtils.kt | NatiqToolbarPreferencesTest plus touch review | Partial
+NAT-022 | Optional toolbar captions | Toolbar preferences and shortcuts | visual review of scrolling, captions and drag handles | ToolbarKeysCustomizer.kt, ToolbarUtils.kt | NatiqToolbarPreferencesTest plus touch review | Partial
+NAT-023 | Toolbar preview | Toolbar preferences and shortcuts | visual review of scrolling, captions and drag handles | ToolbarKeysCustomizer.kt, ToolbarUtils.kt | NatiqToolbarPreferencesTest plus touch review | Partial
+NAT-024 | Horizontal toolbar scrolling | Toolbar preferences and shortcuts | visual review of scrolling, captions and drag handles | ToolbarKeysCustomizer.kt, ToolbarUtils.kt | NatiqToolbarPreferencesTest plus touch review | Partial
+NAT-025 | Enlarge crowded bottom-row keys | Computer shortcuts and key allocation | retain Ctrl and verify touch dimensions on device | NatiqCtrl.kt, KeyboardActionListenerImpl.kt | NatiqWritingPlatformTest | Device pending
+NAT-026 | Adaptive bottom-row width allocation | Computer shortcuts and key allocation | retain Ctrl and verify touch dimensions on device | NatiqCtrl.kt, KeyboardActionListenerImpl.kt | NatiqWritingPlatformTest | Device pending
+NAT-027 | Permanent Ctrl position and functional shortcuts | Computer shortcuts and key allocation | retain Ctrl and verify touch dimensions on device | NatiqCtrl.kt, KeyboardActionListenerImpl.kt | NatiqWritingPlatformTest | Device pending
+NAT-028 | Preserve practical spacebar and suggestion area | Computer shortcuts and key allocation | retain Ctrl and verify touch dimensions on device | NatiqCtrl.kt, KeyboardActionListenerImpl.kt | NatiqWritingPlatformTest | Device pending
+NAT-029 | Qualified offline translation engine; updated by this contract | Status disclosure only | qualify mobile engine and implement the complete IME flow | Product.kt, docs/TRANSLATION.md | desktop trials do not exercise Android | Blocked
+NAT-030 | Live translation in explicit translation mode | Status disclosure only | qualify mobile engine and implement the complete IME flow | Product.kt, docs/TRANSLATION.md | desktop trials do not exercise Android | Blocked
+NAT-031 | Reference-guided translation interface | Status disclosure only | qualify mobile engine and implement the complete IME flow | Product.kt, docs/TRANSLATION.md | desktop trials do not exercise Android | Blocked
+NAT-032 | Source-language selector | Status disclosure only | qualify mobile engine and implement the complete IME flow | Product.kt, docs/TRANSLATION.md | desktop trials do not exercise Android | Blocked
+NAT-033 | Target-language selector | Status disclosure only | qualify mobile engine and implement the complete IME flow | Product.kt, docs/TRANSLATION.md | desktop trials do not exercise Android | Blocked
+NAT-034 | Searchable language list | Status disclosure only | qualify mobile engine and implement the complete IME flow | Product.kt, docs/TRANSLATION.md | desktop trials do not exercise Android | Blocked
+NAT-035 | Language-direction swap | Status disclosure only | qualify mobile engine and implement the complete IME flow | Product.kt, docs/TRANSLATION.md | desktop trials do not exercise Android | Blocked
+NAT-036 | Automatic source-language detection | Status disclosure only | qualify mobile engine and implement the complete IME flow | Product.kt, docs/TRANSLATION.md | desktop trials do not exercise Android | Blocked
+NAT-037 | Remember selected language pair | Status disclosure only | qualify mobile engine and implement the complete IME flow | Product.kt, docs/TRANSLATION.md | desktop trials do not exercise Android | Blocked
+NAT-038 | Offline translation after model download | Status disclosure only | qualify mobile engine and implement the complete IME flow | Product.kt, docs/TRANSLATION.md | desktop trials do not exercise Android | Blocked
+NAT-039 | Explicit selected-text and clipboard translation | Status disclosure only | qualify mobile engine and implement the complete IME flow | Product.kt, docs/TRANSLATION.md | desktop trials do not exercise Android | Blocked
+NAT-040 | Explicit voice-generated text translation | Status disclosure only | qualify mobile engine and implement the complete IME flow | Product.kt, docs/TRANSLATION.md | desktop trials do not exercise Android | Blocked
+NAT-041 | Translation-model management | Status disclosure only | qualify mobile engine and implement the complete IME flow | Product.kt, docs/TRANSLATION.md | desktop trials do not exercise Android | Blocked
+NAT-042 | Direct safe translated-text insertion into host editor | Status disclosure only | qualify mobile engine and implement the complete IME flow | Product.kt, docs/TRANSLATION.md | desktop trials do not exercise Android | Blocked
+NAT-043 | Sensitive-editor and translation privacy protections | Status disclosure only | qualify mobile engine and implement the complete IME flow | Product.kt, docs/TRANSLATION.md | desktop trials do not exercise Android | Blocked
+NAT-044 | Preserve original 500 themes | 12 bundled palettes plus 488 downloads | unchanged IDs, hashes and frames | natiq-gallery.tsv, themes/v1 | catalogHasAllApprovedCollectionsAndDistinctDigests | Preserved
+NAT-045 | New modern themes | 10 Studio designs plus original set | add 12 pages and signed extension reader, test real signed update | PlateCatalog.kt, collection.py | verifiedPagesAndFrames, docs/plates | Device and publisher pending
+NAT-046 | New luxury and decorative themes | 10 Studio designs plus original set | add 12 pages and signed extension reader, test real signed update | PlateCatalog.kt, collection.py | verifiedPagesAndFrames, docs/plates | Device and publisher pending
+NAT-047 | Diverse static and animated designs | 10 Studio designs plus original set | add 12 pages and signed extension reader, test real signed update | PlateCatalog.kt, collection.py | verifiedPagesAndFrames, docs/plates | Device and publisher pending
+NAT-048 | No artificial global theme-count ceiling | 10 Studio designs plus original set | add 12 pages and signed extension reader, test real signed update | PlateCatalog.kt, collection.py | verifiedPagesAndFrames, docs/plates | Device and publisher pending
+NAT-049 | Compatible remote theme updates without APK rebuild | 10 Studio designs plus original set | add 12 pages and signed extension reader, test real signed update | PlateCatalog.kt, collection.py | verifiedPagesAndFrames, docs/plates | Device and publisher pending
+NAT-050 | Accurate theme previews | Studio editor, favorites, rendering | sample keys, motion choice, previews, check fidelity on device | NatiqGallery.kt, NatiqArt.kt | NatiqArchivePlatformTest, visual sheets | Partial
+NAT-051 | Theme search, categories and favorites | Studio editor, favorites, rendering | sample keys, motion choice, previews, check fidelity on device | NatiqGallery.kt, NatiqArt.kt | NatiqArchivePlatformTest, visual sheets | Partial
+NAT-052 | Personal-theme editor | Studio editor, favorites, rendering | sample keys, motion choice, previews, check fidelity on device | NatiqGallery.kt, NatiqArt.kt | NatiqArchivePlatformTest, visual sheets | Partial
+NAT-053 | Key shapes, ornaments and shadows | Studio editor, favorites, rendering | sample keys, motion choice, previews, check fidelity on device | NatiqGallery.kt, NatiqArt.kt | NatiqArchivePlatformTest, visual sheets | Partial
+NAT-054 | Key-press effects | Studio editor, favorites, rendering | sample keys, motion choice, previews, check fidelity on device | NatiqGallery.kt, NatiqArt.kt | NatiqArchivePlatformTest, visual sheets | Partial
+NAT-055 | Animation management | Studio editor, favorites, rendering | sample keys, motion choice, previews, check fidelity on device | NatiqGallery.kt, NatiqArt.kt | NatiqArchivePlatformTest, visual sheets | Partial
+NAT-056 | Theme duplication prevention | Studio editor, favorites, rendering | sample keys, motion choice, previews, check fidelity on device | NatiqGallery.kt, NatiqArt.kt | NatiqArchivePlatformTest, visual sheets | Partial
+NAT-057 | Theme memory and battery efficiency | Studio editor, favorites, rendering | sample keys, motion choice, previews, check fidelity on device | NatiqGallery.kt, NatiqArt.kt | NatiqArchivePlatformTest, visual sheets | Partial
+NAT-058 | Source-code review | Existing CI, dependencies and privacy controls | targeted review only, no speculative removals or R8 changes, profiling outstanding | LatinIME.java, ContentTransfer.kt, app/build.gradle.kts | diff review, CI and device profiling | Partial
+NAT-059 | Evidence-based dead-code removal | Existing CI, dependencies and privacy controls | targeted review only, no speculative removals or R8 changes, profiling outstanding | LatinIME.java, ContentTransfer.kt, app/build.gradle.kts | diff review, CI and device profiling | Partial
+NAT-060 | Unused-resource review | Existing CI, dependencies and privacy controls | targeted review only, no speculative removals or R8 changes, profiling outstanding | LatinIME.java, ContentTransfer.kt, app/build.gradle.kts | diff review, CI and device profiling | Partial
+NAT-061 | Dependency review | Existing CI, dependencies and privacy controls | targeted review only, no speculative removals or R8 changes, profiling outstanding | LatinIME.java, ContentTransfer.kt, app/build.gradle.kts | diff review, CI and device profiling | Partial
+NAT-062 | Duplicate-code review | Existing CI, dependencies and privacy controls | targeted review only, no speculative removals or R8 changes, profiling outstanding | LatinIME.java, ContentTransfer.kt, app/build.gradle.kts | diff review, CI and device profiling | Partial
+NAT-063 | Inherited user-facing text and links cleanup | Existing CI, dependencies and privacy controls | targeted review only, no speculative removals or R8 changes, profiling outstanding | LatinIME.java, ContentTransfer.kt, app/build.gradle.kts | diff review, CI and device profiling | Partial
+NAT-064 | Memory efficiency | Existing CI, dependencies and privacy controls | targeted review only, no speculative removals or R8 changes, profiling outstanding | LatinIME.java, ContentTransfer.kt, app/build.gradle.kts | diff review, CI and device profiling | Partial
+NAT-065 | Application startup efficiency | Existing CI, dependencies and privacy controls | targeted review only, no speculative removals or R8 changes, profiling outstanding | LatinIME.java, ContentTransfer.kt, app/build.gradle.kts | diff review, CI and device profiling | Partial
+NAT-066 | Settings performance | Existing CI, dependencies and privacy controls | targeted review only, no speculative removals or R8 changes, profiling outstanding | LatinIME.java, ContentTransfer.kt, app/build.gradle.kts | diff review, CI and device profiling | Partial
+NAT-067 | Typing responsiveness | Existing CI, dependencies and privacy controls | targeted review only, no speculative removals or R8 changes, profiling outstanding | LatinIME.java, ContentTransfer.kt, app/build.gradle.kts | diff review, CI and device profiling | Partial
+NAT-068 | Clipboard and gallery performance | Existing CI, dependencies and privacy controls | targeted review only, no speculative removals or R8 changes, profiling outstanding | LatinIME.java, ContentTransfer.kt, app/build.gradle.kts | diff review, CI and device profiling | Partial
+NAT-069 | Safe R8 and ProGuard review | Existing CI, dependencies and privacy controls | targeted review only, no speculative removals or R8 changes, profiling outstanding | LatinIME.java, ContentTransfer.kt, app/build.gradle.kts | diff review, CI and device profiling | Partial
+NAT-070 | Reasonable package-size optimization without feature loss | Existing CI, dependencies and privacy controls | targeted review only, no speculative removals or R8 changes, profiling outstanding | LatinIME.java, ContentTransfer.kt, app/build.gradle.kts | diff review, CI and device profiling | Partial
+NAT-071 | Security and privacy preservation | Existing CI, dependencies and privacy controls | targeted review only, no speculative removals or R8 changes, profiling outstanding | LatinIME.java, ContentTransfer.kt, app/build.gradle.kts | diff review, CI and device profiling | Partial
+NAT-072 | Existing functionality and regression-test preservation | Existing CI, dependencies and privacy controls | targeted review only, no speculative removals or R8 changes, profiling outstanding | LatinIME.java, ContentTransfer.kt, app/build.gradle.kts | diff review, CI and device profiling | Partial
+NAT-073 | Reference-guided theme gallery redesign | Category gallery and curated picks | previews, size, resume, manual device navigation check | NatiqGallery.kt, NatiqArt.kt | NatiqThemeSearchTest, manual gallery | Device pending
+NAT-074 | Large responsive two-column theme cards | Category gallery and curated picks | previews, size, resume, manual device navigation check | NatiqGallery.kt, NatiqArt.kt | NatiqThemeSearchTest, manual gallery | Device pending
+NAT-075 | Visible category sections | Category gallery and curated picks | previews, size, resume, manual device navigation check | NatiqGallery.kt, NatiqArt.kt | NatiqThemeSearchTest, manual gallery | Device pending
+NAT-076 | More actions per category | Category gallery and curated picks | previews, size, resume, manual device navigation check | NatiqGallery.kt, NatiqArt.kt | NatiqThemeSearchTest, manual gallery | Device pending
+NAT-077 | Direct theme download controls | Category gallery and curated picks | previews, size, resume, manual device navigation check | NatiqGallery.kt, NatiqArt.kt | NatiqThemeSearchTest, manual gallery | Device pending
+NAT-078 | Large preview, testing, apply, cancel and customization | Category gallery and curated picks | previews, size, resume, manual device navigation check | NatiqGallery.kt, NatiqArt.kt | NatiqThemeSearchTest, manual gallery | Device pending
+NAT-079 | Downloaded-theme management | Category gallery and curated picks | previews, size, resume, manual device navigation check | NatiqGallery.kt, NatiqArt.kt | NatiqThemeSearchTest, manual gallery | Device pending
+NAT-080 | Consistent gallery navigation | Category gallery and curated picks | previews, size, resume, manual device navigation check | NatiqGallery.kt, NatiqArt.kt | NatiqThemeSearchTest, manual gallery | Device pending
+NAT-081 | Category, personal design and photo shortcuts | Category gallery and curated picks | previews, size, resume, manual device navigation check | NatiqGallery.kt, NatiqArt.kt | NatiqThemeSearchTest, manual gallery | Device pending
+NAT-082 | Honest featured, newest or genuinely supported popularity sections | Category gallery and curated picks | previews, size, resume, manual device navigation check | NatiqGallery.kt, NatiqArt.kt | NatiqThemeSearchTest, manual gallery | Device pending
+NAT-083 | Modern independent application home | Home and visual settings | verify inherited popups and key feedback across editors | Product.kt, NatiqArt.kt | manual appearance review | Partial
+NAT-084 | Visual design consistency | Home and visual settings | verify inherited popups and key feedback across editors | Product.kt, NatiqArt.kt | manual appearance review | Partial
+NAT-085 | Diverse key appearance | Home and visual settings | verify inherited popups and key feedback across editors | Product.kt, NatiqArt.kt | manual appearance review | Partial
+NAT-086 | Optional press animations and visual feedback | Home and visual settings | verify inherited popups and key feedback across editors | Product.kt, NatiqArt.kt | manual appearance review | Partial
+NAT-087 | Character-popup customization | Home and visual settings | verify inherited popups and key feedback across editors | Product.kt, NatiqArt.kt | manual appearance review | Partial
+NAT-088 | Genuine voice waveform and recognition states | System recognition | verify waveform and cancellation on hardware | NatiqVoice.kt | NatiqVoiceTextTest and microphone check | Device pending
+NAT-089 | Modern encrypted clipboard presentation | Protected clipboard | scoped sharing and decoder validation | ClipboardAdapter.kt, ClipboardImage.kt | mixedImageDelayedReadAndScopedSharing | Device pending
+NAT-090 | Emoji search, categories and recent items | Existing emoji tools | check locale and history | NatiqEmojiFavoritesTest.kt | NatiqEmojiFavoritesTest | Device pending
+NAT-091 | Home, Themes and Settings bottom navigation | Home, setup, themes and navigation | localized transfer messages and states, accessibility and physical layout audit outstanding | Product.kt, Theme.kt, NatiqGallery.kt | XML check, manual TalkBack and tablet | Partial
+NAT-092 | Efficient branded launch experience | Home, setup, themes and navigation | localized transfer messages and states, accessibility and physical layout audit outstanding | Product.kt, Theme.kt, NatiqGallery.kt | XML check, manual TalkBack and tablet | Partial
+NAT-093 | Non-destructive first-run setup | Home, setup, themes and navigation | localized transfer messages and states, accessibility and physical layout audit outstanding | Product.kt, Theme.kt, NatiqGallery.kt | XML check, manual TalkBack and tablet | Partial
+NAT-094 | Lightweight screen transitions | Home, setup, themes and navigation | localized transfer messages and states, accessibility and physical layout audit outstanding | Product.kt, Theme.kt, NatiqGallery.kt | XML check, manual TalkBack and tablet | Partial
+NAT-095 | Font previews | Home, setup, themes and navigation | localized transfer messages and states, accessibility and physical layout audit outstanding | Product.kt, Theme.kt, NatiqGallery.kt | XML check, manual TalkBack and tablet | Partial
+NAT-096 | Functional-key styling | Home, setup, themes and navigation | localized transfer messages and states, accessibility and physical layout audit outstanding | Product.kt, Theme.kt, NatiqGallery.kt | XML check, manual TalkBack and tablet | Partial
+NAT-097 | Optional AMOLED appearance | Home, setup, themes and navigation | localized transfer messages and states, accessibility and physical layout audit outstanding | Product.kt, Theme.kt, NatiqGallery.kt | XML check, manual TalkBack and tablet | Partial
+NAT-098 | Supported dynamic system colors | Home, setup, themes and navigation | localized transfer messages and states, accessibility and physical layout audit outstanding | Product.kt, Theme.kt, NatiqGallery.kt | XML check, manual TalkBack and tablet | Partial
+NAT-099 | Consistent dialogs and status messages | Home, setup, themes and navigation | localized transfer messages and states, accessibility and physical layout audit outstanding | Product.kt, Theme.kt, NatiqGallery.kt | XML check, manual TalkBack and tablet | Partial
+NAT-100 | Download, loading and offline states | Home, setup, themes and navigation | localized transfer messages and states, accessibility and physical layout audit outstanding | Product.kt, Theme.kt, NatiqGallery.kt | XML check, manual TalkBack and tablet | Partial
+NAT-101 | Responsive phone and tablet layouts | Home, setup, themes and navigation | localized transfer messages and states, accessibility and physical layout audit outstanding | Product.kt, Theme.kt, NatiqGallery.kt | XML check, manual TalkBack and tablet | Partial
+NAT-102 | Accessibility, contrast and scaling | Home, setup, themes and navigation | localized transfer messages and states, accessibility and physical layout audit outstanding | Product.kt, Theme.kt, NatiqGallery.kt | XML check, manual TalkBack and tablet | Partial
+NAT-103 | Dedicated developer page | Owner profile | match authorized Arabic punctuation, verify links on device | Product.kt, natiq_product.xml, DEVELOPER.md | productResourcesMatchApprovedIdentity and text review | Device pending
+NAT-104 | Exact owner-approved biography | Owner profile | match authorized Arabic punctuation, verify links on device | Product.kt, natiq_product.xml, DEVELOPER.md | productResourcesMatchApprovedIdentity and text review | Device pending
+NAT-105 | Arabic and English developer information | Owner profile | match authorized Arabic punctuation, verify links on device | Product.kt, natiq_product.xml, DEVELOPER.md | productResourcesMatchApprovedIdentity and text review | Device pending
+NAT-106 | Optional owner image or neutral monogram | Owner profile | match authorized Arabic punctuation, verify links on device | Product.kt, natiq_product.xml, DEVELOPER.md | productResourcesMatchApprovedIdentity and text review | Device pending
+NAT-107 | Approved interests and professional identity only | Owner profile | match authorized Arabic punctuation, verify links on device | Product.kt, natiq_product.xml, DEVELOPER.md | productResourcesMatchApprovedIdentity and text review | Device pending
+NAT-108 | No unapproved project claims; final biography takes precedence | Owner profile | match authorized Arabic punctuation, verify links on device | Product.kt, natiq_product.xml, DEVELOPER.md | productResourcesMatchApprovedIdentity and text review | Device pending
+NAT-109 | Official developer GitHub link | Owner profile | match authorized Arabic punctuation, verify links on device | Product.kt, natiq_product.xml, DEVELOPER.md | productResourcesMatchApprovedIdentity and text review | Device pending
+NAT-110 | Approved vision and mission | Owner profile | match authorized Arabic punctuation, verify links on device | Product.kt, natiq_product.xml, DEVELOPER.md | productResourcesMatchApprovedIdentity and text review | Device pending
+NAT-111 | Approved professional contact actions | Owner profile | match authorized Arabic punctuation, verify links on device | Product.kt, natiq_product.xml, DEVELOPER.md | productResourcesMatchApprovedIdentity and text review | Device pending
+NAT-112 | Consistent developer-page design | Owner profile | match authorized Arabic punctuation, verify links on device | Product.kt, natiq_product.xml, DEVELOPER.md | productResourcesMatchApprovedIdentity and text review | Device pending
+NAT-113 | Add 500 additional decorative themes | StudioStyle and rendering | 500 generated compositions and parameter sets | collection.py, NatiqArt.kt | docs/plates, pairs.txt, validate-release.sh | Asset checks done, aesthetic acceptance pending
+NAT-114 | Genuine key-shape diversity | StudioStyle and rendering | 500 generated compositions and parameter sets | collection.py, NatiqArt.kt | docs/plates, pairs.txt, validate-release.sh | Asset checks done, aesthetic acceptance pending
+NAT-115 | Decorative motif and border diversity | StudioStyle and rendering | 500 generated compositions and parameter sets | collection.py, NatiqArt.kt | docs/plates, pairs.txt, validate-release.sh | Asset checks done, aesthetic acceptance pending
+NAT-116 | Typography, color and opacity diversity | StudioStyle and rendering | 500 generated compositions and parameter sets | collection.py, NatiqArt.kt | docs/plates, pairs.txt, validate-release.sh | Asset checks done, aesthetic acceptance pending
+NAT-117 | Visual-effect diversity | StudioStyle and rendering | 500 generated compositions and parameter sets | collection.py, NatiqArt.kt | docs/plates, pairs.txt, validate-release.sh | Asset checks done, aesthetic acceptance pending
+NAT-118 | Perceptual visual-duplication validation | StudioStyle and rendering | 500 generated compositions and parameter sets | collection.py, NatiqArt.kt | docs/plates, pairs.txt, validate-release.sh | Asset checks done, aesthetic acceptance pending
+NAT-119 | Adaptive animation-quality management | Local index, static previews | paged additions, quality modes and verified frames, test future publication | PlateCatalog.kt, NatiqGallery.kt | verifiedPagesAndFrames | Partial
+NAT-120 | Accurate pre-download theme previews | Local index, static previews | paged additions, quality modes and verified frames, test future publication | PlateCatalog.kt, NatiqGallery.kt | verifiedPagesAndFrames | Partial
+NAT-121 | Scalable theme-catalog architecture | Local index, static previews | paged additions, quality modes and verified frames, test future publication | PlateCatalog.kt, NatiqGallery.kt | verifiedPagesAndFrames | Partial
+NAT-122 | Remove artificial global catalog ceilings | Local index, static previews | paged additions, quality modes and verified frames, test future publication | PlateCatalog.kt, NatiqGallery.kt | verifiedPagesAndFrames | Partial
+NAT-123 | Repair clipboard image capture | Encrypted image store and grant provider | validate mixed sources, handle refusal and explicit share, confirm with third-party apps | ClipboardHistoryManager.kt, RichInputConnection.java, ClipboardImage.kt | NatiqClipboardPlatformTest and host checks | Partial
+NAT-124 | Repair image insertion and actual content loading | Encrypted image store and grant provider | validate mixed sources, handle refusal and explicit share, confirm with third-party apps | ClipboardHistoryManager.kt, RichInputConnection.java, ClipboardImage.kt | NatiqClipboardPlatformTest and host checks | Partial
+NAT-125 | Secure explicit image-sharing fallback | Encrypted image store and grant provider | validate mixed sources, handle refusal and explicit share, confirm with third-party apps | ClipboardHistoryManager.kt, RichInputConnection.java, ClipboardImage.kt | NatiqClipboardPlatformTest and host checks | Partial
+NAT-126 | Compare qualified translation runtimes | No eligible mobile runtime | screen native candidates, only one desktop runtime exercised | docs/TRANSLATION.md | candidate review | Partial
+NAT-127 | Real translation-quality benchmark of at least 200 cases | No prior benchmark | two model versions, independent review outstanding | tools/natiq-translation | results.txt, JSONL and score.py | Desktop only
+NAT-128 | Translation response-time comparison | No prior benchmark | two model versions, independent review outstanding | tools/natiq-translation | results.txt, JSONL and score.py | Desktop only
+NAT-129 | RAM and CPU comparison | No prior benchmark | two model versions, independent review outstanding | tools/natiq-translation | results.txt, JSONL and score.py | Desktop only
+NAT-130 | Select and integrate the best qualified runtime | No runtime | mobile safety, licensing and format qualification required | docs/TRANSLATION.md | no mobile inference | Blocked
+NAT-131 | Single adaptive translation mode | No runtime | mobile safety, licensing and format qualification required | docs/TRANSLATION.md | no mobile inference | Blocked
+NAT-132 | On-demand post-install language-model downloads | No runtime | mobile safety, licensing and format qualification required | docs/TRANSLATION.md | no mobile inference | Blocked
+NAT-133 | Accurate content sizes before download | SHA-256 art downloads | range validation and signed pages for artwork, no active model feed | ContentTransfer.kt, PlateCatalog.kt | rangeRequiresExactLengthAndSameStrongValidator and verifiedPagesAndFrames | Partial
+NAT-134 | Resumable content downloads | SHA-256 art downloads | range validation and signed pages for artwork, no active model feed | ContentTransfer.kt, PlateCatalog.kt | rangeRequiresExactLengthAndSameStrongValidator and verifiedPagesAndFrames | Partial
+NAT-135 | Downloaded-content integrity validation | SHA-256 art downloads | range validation and signed pages for artwork, no active model feed | ContentTransfer.kt, PlateCatalog.kt | rangeRequiresExactLengthAndSameStrongValidator and verifiedPagesAndFrames | Partial
+NAT-136 | Catalog authenticity verification | SHA-256 art downloads | range validation and signed pages for artwork, no active model feed | ContentTransfer.kt, PlateCatalog.kt | rangeRequiresExactLengthAndSameStrongValidator and verifiedPagesAndFrames | Partial
+NAT-137 | Model installation, updating and deletion | No model manager | requires qualified package | docs/TRANSLATION.md | no device tests | Blocked
+NAT-138 | Preserve existing application device compatibility | minSdk 21 | preserve ABI set, physical legacy check outstanding | app/build.gradle.kts | validate-release.sh | Preserved
+NAT-139 | Lazy translation-runtime loading | No runtime | qualify native lifecycle first | docs/TRANSLATION.md | no mobile runtime | Blocked
+NAT-140 | Memory-pressure handling | Limited artwork cache | evict on pressure, signed theme updates, model support pending | LatinIME.java, PlateCatalog.kt | profile on hardware and test publisher | Partial
+NAT-141 | Independent theme and model updates | Limited artwork cache | evict on pressure, signed theme updates, model support pending | LatinIME.java, PlateCatalog.kt | profile on hardware and test publisher | Partial
+NAT-142 | Upgrade testing and user-data preservation | Legacy archive and protected storage | validate new preference types, owner must test signed in-place upgrade | NatiqArchive.kt, ClipboardDao.kt | NatiqArchivePlatformTest, owner upgrade | Device pending

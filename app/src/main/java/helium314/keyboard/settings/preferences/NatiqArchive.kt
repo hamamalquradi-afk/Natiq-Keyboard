@@ -123,7 +123,8 @@ internal fun merge(ctx:Context,bytes:ByteArray,lexicon:Boolean,clipboard:Boolean
         require(k.isNotEmpty() && portable(k) && seen.add(k))
         when (k) {
             "nx_mode" -> require(v is Int && v in 0..4)
-            "nx_setup_seen","nx_labels" -> require(v is Boolean)
+            "nx_motion" -> require(v is Int && v in 0..2)
+            "nx_wifi","nx_setup_seen","nx_labels" -> require(v is Boolean)
             NATIQ_RETENTION -> require(v is Int && (v == 0 || finiteRetention(v)))
             Settings.PREF_THEME_COLORS,Settings.PREF_THEME_COLORS_NIGHT,Settings.PREF_THEME_STYLE -> require(v is String)
             Settings.PREF_THEME_KEY_BORDERS,Settings.PREF_THEME_DAY_NIGHT -> require(v is Boolean)

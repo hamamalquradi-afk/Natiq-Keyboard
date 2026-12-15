@@ -22,6 +22,27 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     for digest in frames:
         name = 'assets/natiq-frames/' + digest + '.webp'
         assert z.read(name) == pathlib.Path('app/src/preview', name).read_bytes()
+    from hashlib import sha256
+    def plate(name):
+        data=z.read('assets/plates/'+name)
+        assert data==pathlib.Path('app/src/preview/assets/plates',name).read_bytes()
+        return data
+    hashes=set()
+    index=plate('index').decode().splitlines()
+    assert index[0]=='2|1|4206' and len(index)==13
+    for page in index[1:]:
+        name,count,digest=page.split('|')
+        data=plate(name+'.tsv')
+        assert sha256(data).hexdigest()==digest and len(data.splitlines())==int(count)
+        for line in data.decode().splitlines():
+            f=line.split('|')
+            assert len(f)==27 and f[7] not in frames and f[7] not in hashes
+            hashes.add(f[7])
+            thumb=plate(f[0]+'.webp')
+            art=pathlib.Path('themes/v2',f[0]+'.webp').read_bytes()
+            assert sha256(art).hexdigest()==f[7] and len(art)==int(f[6])
+            assert sha256(thumb).hexdigest()==f[15] and len(thumb)==int(f[14])
+    assert len(hashes)==500
     assert z.testzip() is None
     assert all('lib/'+abi+'/libjni_latinime.so' in z.namelist() for abi in ['x86','x86_64','armeabi-v7a','arm64-v8a'])
     assert not any('whisper' in p.lower() or 'ggml' in p.lower() or p.endswith('.gguf') for p in z.namelist())

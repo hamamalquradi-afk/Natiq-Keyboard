@@ -3,6 +3,8 @@ package helium314.keyboard.settings.screens
 
 import helium314.keyboard.latin.R
 import android.graphics.Bitmap
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import android.graphics.BitmapFactory
 import android.graphics.Color as Ink
 import android.widget.ImageView
@@ -70,11 +72,17 @@ internal fun Gallery(title: String, close: () -> Unit) {
     val scope = rememberCoroutineScope()
     val ar = ctx.resources.configuration.locale.language == "ar"
     var index by remember { mutableStateOf(emptyList<String>()) }
-    LaunchedEffect(ctx) {
-        index = withContext(Dispatchers.IO) {
-            NatiqIndex.local(ctx,ctx.assets.open("natiq-gallery.tsv").bufferedReader().use { it.readLines() })
+    var wifi by remember { mutableStateOf(prefs.getBoolean("nx_wifi",false)) }
+    var quality by remember { mutableIntStateOf(prefs.getInt("nx_motion",1)) }
+    suspend fun readIndex(refresh:Boolean):List<String> = withContext(Dispatchers.IO) {
+        val legacy=NatiqIndex.local(ctx,ctx.assets.open("natiq-gallery.tsv").bufferedReader().use { it.readLines() })
+        try { PlateCatalog.load(ctx,legacy,refresh,wifi) }
+        catch(e:Exception) {
+            if(refresh || e is CancellationException) throw e
+            PlateCatalog.load(ctx,legacy,bundledOnly=true)
         }
     }
+    LaunchedEffect(ctx) { index=readIndex(false) }
     val collection = remember(ar) { StudioCollection.names.indices.map { i ->
         val style = StudioCollection.style(i, ar)
         Tile("plate_$i", style.name, built=style)
@@ -187,6 +195,14 @@ internal fun Gallery(title: String, close: () -> Unit) {
         // A cancelled import or replaced draft should not retain a private photo.
         DisposableEffect(d.art) { onDispose { discardUnusedPhoto(d.art) } }
         val remote=tile.source
+        var download by remember(tile) { mutableStateOf<Job?>(null) }
+        var transferred by remember(tile) { mutableLongStateOf(0L) }
+        var failure by remember(tile) { mutableStateOf(false) }
+        var sampleText by remember(tile) { mutableStateOf("") }
+        var networkFrame by remember(tile) { mutableStateOf(false) }
+        LaunchedEffect(tile) {
+            if(remote!=null) transferred=withContext(Dispatchers.IO) { ContentTransfer.partial(ctx,remote.hash).length() }
+        }
         val saved=tile.id.startsWith(STUDIO+"user_")
         val image=androidx.compose.runtime.key(d.art,revision) { produceState<Bitmap?>(null) {
             value=null
@@ -209,23 +225,43 @@ internal fun Gallery(title: String, close: () -> Unit) {
                 TextButton(onClick={
                     favorites=NatiqThemeSearch.toggleFavorite(favorites,tile.id)
                     NatiqThemeSearch.saveFavorites(prefs,favorites)
-                },enabled=tile.id.isNotEmpty()) { Text(if(tile.id in favorites) "★" else "☆",fontSize=24.sp) }
+                },enabled=tile.id.isNotEmpty()) { Text(if(tile.id in favorites) "★" else "☆",fontSize=24.sp,modifier=Modifier.semantics { contentDescription=ctx.getString(R.string.natiq_ui_favorites) }) }
             }
-            if (ready) Sample(d,image,language=previewLang) else if (remote!=null) Frame(d,false,revision) else Text(ctx.getString(R.string.natiq_ui_image_unavailable_choose_a_replacement))
+            if (ready) Sample(d,image,language=previewLang,onKey={sampleText=(sampleText+it).takeLast(256)}) else if (remote!=null) Frame(d,false,revision,remote,networkFrame,wifi,previewLang) else Text(ctx.getString(R.string.natiq_ui_image_unavailable_choose_a_replacement))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Choices(listOf("ع · A","العربية","English"),previewLang) { previewLang=it }
-                if (!editing) TestField()
+                if (!editing) {
+                    if(ready) OutlinedTextField(sampleText,{ sampleText=it.take(256) }, Modifier.fillMaxWidth(),
+                        label={Text(ctx.getString(R.string.nx_test_preview))},maxLines=2)
+                    else Text(ctx.getString(R.string.nx_sample))
+                }
                 if (!editing && !saved) Text("NATIQ · GPL-3.0-only · "+(remote?.let { "${it.bytes} B · GitHub" } ?: ctx.getString(R.string.natiq_ui_bundled)))
                 if (busy) LinearProgressIndicator()
                 if (!ready && remote!=null) {
                     Text(ctx.getString(R.string.natiq_ui_download_from_github_on_request_the_request_))
-                    Button(enabled=!busy,onClick={
-                        busy=true
-                        scope.launch {
-                            try { withContext(Dispatchers.IO) { remote.download(ctx) }; revision++ }
-                            catch (_: Exception) { report() } finally { busy=false }
+                    if(remote.plate && remote.fields[24].toInt() !in 110000..111199)
+                        TextButton({networkFrame=true}) { Text(ctx.getString(R.string.nx_thumb)+" "+remote.fields[14]+" B") }
+                    Text("$transferred / ${remote.bytes} B")
+                    if(failure) Text(ctx.getString(R.string.nx_retry),color=MaterialTheme.colorScheme.error)
+                    if(download!=null) {
+                        TextButton({download?.cancel()}) {Text(ctx.getString(R.string.nx_pause))}
+                    } else Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        Button(enabled=!busy,onClick={
+                            busy=true
+                            failure=false
+                            download=scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { remote.download(ctx,wifi) { transferred=it } }
+                                    revision++
+                                } catch (e:CancellationException) { throw e }
+                                catch (_:Exception) { failure=true }
+                                finally { busy=false;download=null }
+                            }
+                        }) { Text(ctx.getString(if(transferred>0) R.string.nx_resume else R.string.natiq_ui_download_and_preview)) }
+                        if(transferred>0) TextButton({ContentTransfer.discard(ctx,remote.hash);transferred=0;failure=false}) {
+                            Text(ctx.getString(R.string.nx_discard))
                         }
-                    }) { Text(ctx.getString(R.string.natiq_ui_download_and_preview)) }
+                    }
                 }
                 if (ready && !editing) {
                     if(!readable && (saved || remote!=null)) Text(ctx.getString(R.string.natiq_ui_increase_letter_contrast_in_the_editor))
@@ -322,7 +358,7 @@ internal fun Gallery(title: String, close: () -> Unit) {
             scope.launch {
                 try {
                     val before=index.size
-                    index=withContext(Dispatchers.IO) { NatiqIndex.refresh(ctx,index) }
+                    index=readIndex(true)
                     Toast.makeText(ctx,ctx.getString(R.string.natiq_ui_new_themes)+" "+(index.size-before),Toast.LENGTH_SHORT).show()
                 } catch(_:Exception) { report() } finally { busy=false }
             }
@@ -371,7 +407,15 @@ internal fun Gallery(title: String, close: () -> Unit) {
                     }
                 }
                 item(span={GridItemSpan(maxLineSpan)}) {
-                    TextButton(enabled=!busy && index.isNotEmpty(),onClick={refreshPrompt=true}) { Text(ctx.getString(R.string.natiq_ui_refresh_index)) }
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        TextButton(enabled=!busy && index.isNotEmpty(),onClick={refreshPrompt=true}) { Text(ctx.getString(R.string.natiq_ui_refresh_index)) }
+                        FilterChip(wifi,{wifi=!wifi;prefs.edit {putBoolean("nx_wifi",wifi)}},{Text(ctx.getString(R.string.nx_wifi))})
+                        Choices(listOf(ctx.getString(R.string.nx_off),ctx.getString(R.string.nx_auto),ctx.getString(R.string.nx_eco)),quality) {
+                            quality=it
+                            prefs.edit { putInt("nx_motion",it) }
+                            KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                        }
+                    }
                 }
                 if(rows.isEmpty()) item(span={GridItemSpan(maxLineSpan)}) { Text(ctx.getString(R.string.nx_empty)) }
                 sections.forEach { (heading,tiles) ->
@@ -387,7 +431,7 @@ internal fun Gallery(title: String, close: () -> Unit) {
                     val src=row.source
                     val style=remember(row,revision,ar) { appearance(row) }
                     Card(Modifier.fillMaxWidth().clickable { select(row) }) {
-                        if(style!=null) Frame(style,true,revision)
+                        if(style!=null) Frame(style,true,revision,src)
                         else Text(ctx.getString(R.string.natiq_ui_preview_unavailable))
                         Column(Modifier.padding(10.dp)) {
                             Text((if(row.id in favorites) "★ " else "")+row.title,
@@ -400,6 +444,9 @@ internal fun Gallery(title: String, close: () -> Unit) {
                                 else -> ctx.getString(R.string.natiq_ui_available)
                             }
                             Text(kind+" · "+state,style=MaterialTheme.typography.bodySmall)
+                            if(src!=null && src.hash !in local) TextButton(onClick={select(row)}) {
+                                Text("↓  "+src.bytes+" B")
+                            }
                         }
                     }
                 }
@@ -417,19 +464,24 @@ private fun Choices(labels: List<String>, selected: Int, choose: (Int)->Unit) {
 }
 
 @Composable
-internal fun Frame(style: StudioStyle, compact: Boolean, revision: Int) {
+internal fun Frame(style: StudioStyle, compact: Boolean, revision: Int, source:GalleryItem?=null,
+                   fetch:Boolean=false,wifi:Boolean=false,language:Int=0) {
     val ctx=LocalContext.current
     val hash=style.art
     val still=remember(style) { style.copy(effect=0) }
     if(hash.isEmpty()) return Sample(still,null,compact)
-    key(hash,revision) {
+    key(hash,revision,fetch) {
         var complete by remember { mutableStateOf(false) }
         val image by produceState<Bitmap?>(null) {
-            value=withContext(Dispatchers.IO) { frames.get(hash) ?: loadFrame(ctx,hash)?.also { frames.put(hash,it) } }
+            value=withContext(Dispatchers.IO) {
+                frames.get(hash) ?: (if(source?.plate==true) {
+                    try { source.thumbnail(ctx,fetch,wifi) } catch(e:CancellationException) { throw e } catch(_:Exception) { null }
+                } else loadFrame(ctx,hash))?.also { frames.put(hash,it) }
+            }
             complete=true
         }
         when {
-            image!=null -> Sample(still,image,compact)
+            image!=null -> Sample(still,image,compact,language)
             !complete -> Box(Modifier.fillMaxWidth().height(if(compact)94.dp else 138.dp)) { LinearProgressIndicator() }
             else -> Text(ctx.getString(R.string.natiq_ui_preview_unavailable))
         }
@@ -451,7 +503,7 @@ private fun loadFrame(ctx: android.content.Context, hash: String): Bitmap? {
 }
 
 @Composable
-private fun Sample(s: StudioStyle, image: Bitmap?, compact: Boolean=false, language:Int=0) {
+private fun Sample(s: StudioStyle, image: Bitmap?, compact: Boolean=false, language:Int=0, onKey:((String)->Unit)?=null) {
     val context=LocalContext.current
     val background=remember(s,image) { StudioDrawable(context,s,image) }
     Box(Modifier.fillMaxWidth().height(if(compact)94.dp else 138.dp)) {
@@ -469,7 +521,9 @@ private fun Sample(s: StudioStyle, image: Bitmap?, compact: Boolean=false, langu
             keys.forEach { row ->
                 Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                     (row+"↵").forEach { ch ->
-                        Box(Modifier.weight(1f).height(if(compact)24.dp else 39.dp).background(when {
+                        Box(Modifier.weight(1f).height(if(compact)24.dp else 39.dp)
+                            .then(if(onKey==null)Modifier else Modifier.clickable { onKey(if(ch=='↵')"\n" else ch.toString()) })
+                            .background(when {
                             ch=='↵' -> Color(s.accent)
                             ch=='Q' -> Color(s.function)
                             s.borders -> Color(s.key).copy(alpha=s.opacity/100f)

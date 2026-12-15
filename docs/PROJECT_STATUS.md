@@ -769,3 +769,7 @@ Base 35df465040f460979a6237d20e194a870a55c399. [Implementation and acceptance ma
 ### 010 single round · de8a1354a530353165bdd4e7a4c46be56d3207f3
 
 [Integration](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/49561542388) and [platform](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/49561542247) both stopped at compilePreviewKotlin in ToolbarUtils.kt:40. Paint.descent() requires invocation. The follow-up calls the method and was checked against API 37.0 android.jar. No tests ran, no Release APK was built, and all acceptance remains pending explicit permission for a corrected round.
+
+## MASTER-UPGRADE-011
+
+Recovered de8a1354 with local f5e74db2 Paint.descent() fix. [Ledger](NATIQ-010.md) supersedes provisional IDs. See [assets](THEMES.md) and [measured local comparison](TRANSLATION.md). Candidate incomplete. Check Actions for this SHA. No production runtime, signed content successor, physical third-party image-delivery evidence or signed upgrade proof. Test with a backup before owner signing and in-place upgrade. Verify retention, locks, clip bytes, favorites, settings, personal dictionary and themes. Never uninstall to work around a certificate mismatch.

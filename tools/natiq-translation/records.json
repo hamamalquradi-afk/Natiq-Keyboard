@@ -1,0 +1,110 @@
+[
+  {
+    "version": "2.1",
+    "name": "vocab.enar.spm",
+    "hash": "8d93c54aa5e2044c416ec680b5ff9af0227bd698521666e8b1a1ea1b041fbae8",
+    "size": 863591,
+    "filename": "vocab.enar.spm",
+    "location": "main-workspace/translations-models/3c13220b-aaec-496e-be94-7570bc024dde.spm",
+    "mimetype": "text/plain"
+  },
+  {
+    "version": "2.1",
+    "name": "lex.50.50.enar.s2t.bin",
+    "hash": "ac28575c27b29839009c67ccadb3968c2bf15638dc077bbfe6b042b4e5506a6c",
+    "size": 3129264,
+    "filename": "lex.50.50.enar.s2t.bin",
+    "location": "main-workspace/translations-models/e1a4ed2d-8545-4954-9514-b8507cdeff5d.bin",
+    "mimetype": "application/octet-stream"
+  },
+  {
+    "version": "2.1",
+    "name": "lex.50.50.aren.s2t.bin",
+    "hash": "8aef44303621870863d20a27f3606470dc4677214374ad6ba56c2abe07b4f428",
+    "size": 4624316,
+    "filename": "lex.50.50.aren.s2t.bin",
+    "location": "main-workspace/translations-models/9b8e8ed5-9689-4152-84e2-553cc579d430.bin",
+    "mimetype": "application/octet-stream"
+  },
+  {
+    "version": "2.1",
+    "name": "model.enar.intgemm.alphas.bin",
+    "hash": "988c78be70a37ae8a63eb8e8ecbef5fc6854522a6f3275a08e2c693e261f8518",
+    "size": 42992955,
+    "filename": "model.enar.intgemm.alphas.bin",
+    "location": "main-workspace/translations-models/2700fa89-002c-4528-90da-73cbe8ece263.bin",
+    "mimetype": "application/octet-stream"
+  },
+  {
+    "version": "2.1",
+    "name": "vocab.aren.spm",
+    "hash": "51b4ee3f828d10015464523d0b4f5a6c086b0b2a9bde716a581001cf6c260366",
+    "size": 860035,
+    "filename": "vocab.aren.spm",
+    "location": "main-workspace/translations-models/9b389db0-f36e-4f16-b656-cff2da811859.spm",
+    "mimetype": "text/plain"
+  },
+  {
+    "version": "2.1",
+    "name": "model.aren.intgemm.alphas.bin",
+    "hash": "f3888b9db780da4d681aaf987adfcd6ea54f82dd14ed2594b2b7ac7d253b6290",
+    "size": 42992955,
+    "filename": "model.aren.intgemm.alphas.bin",
+    "location": "main-workspace/translations-models/42883a95-7d08-4bb8-bc96-8fdac506cf50.bin",
+    "mimetype": "application/octet-stream"
+  },
+  {
+    "version": "2.2",
+    "name": "vocab.aren.spm",
+    "hash": "51b4ee3f828d10015464523d0b4f5a6c086b0b2a9bde716a581001cf6c260366",
+    "size": 860035,
+    "filename": "vocab.aren.spm",
+    "location": "main-workspace/translations-models/2dc6ab68-1f3e-4149-9c7c-d3dc1e6f70c3.spm",
+    "mimetype": "text/plain"
+  },
+  {
+    "version": "2.2",
+    "name": "model.aren.intgemm.alphas.bin",
+    "hash": "7b7af0282dc5f4d8805b9a298c2fa828967e3f09ca10f1942ebeea0b2cfc12fa",
+    "size": 31561787,
+    "filename": "model.aren.intgemm.alphas.bin",
+    "location": "main-workspace/translations-models/d66f948a-452f-45d4-adc1-e9cb9acb8766.bin",
+    "mimetype": "application/octet-stream"
+  },
+  {
+    "version": "2.2",
+    "name": "vocab.enar.spm",
+    "hash": "8d93c54aa5e2044c416ec680b5ff9af0227bd698521666e8b1a1ea1b041fbae8",
+    "size": 863591,
+    "filename": "vocab.enar.spm",
+    "location": "main-workspace/translations-models/793d9667-7929-4375-855d-96bbed2f113d.spm",
+    "mimetype": "text/plain"
+  },
+  {
+    "version": "2.2",
+    "name": "lex.50.50.enar.s2t.bin",
+    "hash": "2b7194817c5dd9225ca90c0d908cc92e1d6d1f45625781a5feb037ac568d6a61",
+    "size": 3139692,
+    "filename": "lex.50.50.enar.s2t.bin",
+    "location": "main-workspace/translations-models/d821aec4-485b-4747-b643-6e63cda5117d.bin",
+    "mimetype": "application/octet-stream"
+  },
+  {
+    "version": "2.2",
+    "name": "model.enar.intgemm.alphas.bin",
+    "hash": "ae659d7045fc2e5d6ba50583586a5d94ee4358d92c019847e37b57a0e627faa8",
+    "size": 31561787,
+    "filename": "model.enar.intgemm.alphas.bin",
+    "location": "main-workspace/translations-models/e282aa49-a77e-466e-b1b7-f98f34a9ea58.bin",
+    "mimetype": "application/octet-stream"
+  },
+  {
+    "version": "2.2",
+    "name": "lex.50.50.aren.s2t.bin",
+    "hash": "4b45f14dbea40d368093a13563fc1ca48457ee70c1291c82b206f3baff210081",
+    "size": 4627200,
+    "filename": "lex.50.50.aren.s2t.bin",
+    "location": "main-workspace/translations-models/856e509e-56c6-4b05-ab20-acd66650eaf0.bin",
+    "mimetype": "application/octet-stream"
+  }
+]

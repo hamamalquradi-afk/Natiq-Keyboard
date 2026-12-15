@@ -61,7 +61,9 @@ class ClipboardHistoryManager(
     private val clipboardDao: ClipboardDao? get() = ClipboardDao.getInstance(latinIME)
     private var historyListener: ClipboardDao.Listener? = null
     private var tempPrimaryClip = false
-    private var protectedCapture: Job? = null
+    private val captureSlots = java.util.concurrent.Semaphore(8)
+    private val captures = Dispatchers.IO.limitedParallelism(2)
+    private val persistence = kotlinx.coroutines.sync.Mutex()
     private var mediaMigration: Job? = null
     private val accessScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -136,6 +138,11 @@ class ClipboardHistoryManager(
             ClipboardManagerCompat.getClipSensitivity(description) == true) return
         val timeStamp = ClipboardManagerCompat.getClipTimestamp(clipData)
 
+        if (BuildConfig.NATIQ && description.hasMimeType("image/*")) {
+            val sources = imageSources(clipData)
+            if (Build.VERSION.SDK_INT >= 26) sources.forEach { captureProtectedImage(it,timeStamp,description) }
+            if (sources.isNotEmpty() && clipItem.text.isNullOrEmpty()) return
+        }
         if (description.hasMimeType("text/*")) {
             val content = clipItem.coerceToText(latinIME)
             if (TextUtils.isEmpty(content)) return
@@ -146,24 +153,20 @@ class ClipboardHistoryManager(
             } catch (_: Exception) {
                 Log.w(TAG, "Clipboard capture unavailable")
             }
-        } else if (BuildConfig.NATIQ) {
-            val uri = clipItem.uri ?: return
-            if (Build.VERSION.SDK_INT >= 26) captureProtectedImage(uri, timeStamp, description)
-        } else if (maySaveFromUri(clipItem.uri, latinIME)) {
+        } else if (!BuildConfig.NATIQ && maySaveFromUri(clipItem.uri, latinIME)) {
             clipboardDao?.addClipUri(timeStamp, false, clipItem.uri, description, latinIME)
         }
     }
 
     private fun captureProtectedImage(uri: Uri, timestamp: Long, description: ClipDescription) {
-        if (protectedCapture?.isActive == true || uri.scheme != "content" ||
+        if (uri.scheme != "content" ||
             uri.authority == latinIME.packageName + ".clipprovider") return
-        val types = (0 until description.mimeTypeCount).map(description::getMimeType).filter(::isClipboardImageMime)
-        if (types.isEmpty()) return
         val prefs = latinIME.prefs()
         if (!prefs.getBoolean(Settings.PREF_CLIPBOARD_USE_FILES, Defaults.PREF_CLIPBOARD_USE_FILES)) return
         val editor = latinIME.currentInputEditorInfo ?: return
         val caption = description.label?.take(512)?.toString()
-        protectedCapture = accessScope.launch(Dispatchers.IO) {
+        if (!captureSlots.tryAcquire()) return imageError()
+        accessScope.launch(captures) {
             val canAccess = {
                 isActive && !locked() && latinIME.currentInputEditorInfo === editor &&
                     canCaptureNatiqClipboard(editor, latinIME.mSettings.current.mIncognitoModeEnabled,
@@ -174,13 +177,47 @@ class ClipboardHistoryManager(
             if (!canAccess()) return@launch
             try {
                 val dao = clipboardDao ?: return@launch
-                latinIME.contentResolver.openInputStream(uri)?.use {
-                    dao.saveProtectedMedia(timestamp, caption, types, it, prefs, canAccess)
+                // Open while the source grant is fresh. Serialize memory-intensive validation and encryption.
+                checkNotNull(latinIME.contentResolver.openInputStream(uri)).use { input ->
+                    persistence.lock()
+                    try {
+                        val data=ByteArray(helium314.keyboard.latin.database.ClipboardMediaCrypto.MAX_CONTENT_BYTES)
+                        try {
+                            var used=0
+                            while (used<data.size && canAccess()) {
+                                val n=input.read(data,used,data.size-used)
+                                if (n<0) break
+                                require(n>0)
+                                used+=n
+                            }
+                            if(!canAccess()) return@launch
+                            require(used<data.size || input.read()==-1)
+                            val mime=imageType(data,used)
+                            dao.saveProtectedMedia(timestamp,caption,listOf(mime),
+                                java.io.ByteArrayInputStream(data,0,used),prefs,canAccess)
+                        } finally { data.fill(0) }
+                    } finally { persistence.unlock() }
                 }
             } catch (_: Exception) {
-                Log.w(TAG, "Protected clipboard image unavailable")
+                if(canAccess()) accessScope.launch { if(!locked()) imageError() }
             }
-        }
+        }.invokeOnCompletion { captureSlots.release() }
+    }
+
+    private fun imageError() {
+        Toast.makeText(latinIME,R.string.nx_image_error,Toast.LENGTH_LONG).show()
+    }
+
+    internal fun shareImage(entry: ClipboardHistoryEntry) {
+        if (getHistoryEntryContent(entry)==null || !canCaptureNatiqClipboard(latinIME.currentInputEditorInfo,
+                latinIME.mSettings.current.mIncognitoModeEnabled,latinIME.mSettings.current.mInputAttributes.mIsPasswordField)) return
+        try {
+            val uri=checkNotNull(entry.getContentUri(latinIME))
+            val type=checkNotNull(entry.mimeTypes?.firstOrNull(::isClipboardImageMime))
+            val intent=imageShare(latinIME,uri,type)
+            if(!locked()) latinIME.startActivity(android.content.Intent.createChooser(intent,null)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_:Exception) { imageError() }
     }
 
     fun getPrimaryClipIfText(): String? {
@@ -188,6 +225,7 @@ class ClipboardHistoryManager(
         val clipData = clipboardManager.primaryClip ?: return null
         if (clipData.itemCount == 0) return null
         val clipItem = clipData.getItemAt(0) ?: return null
+        if (BuildConfig.NATIQ && imageSources(clipData).isNotEmpty()) return clipItem.text?.toString()
         return if (clipData.description?.hasMimeType("text/*") == true)
             clipItem.coerceToText(latinIME).toString().takeIf { it.isNotEmpty() }
         else null
@@ -350,6 +388,7 @@ class ClipboardHistoryManager(
         val clipItem = clipData.getItemAt(0) ?: return null
         if (BuildConfig.NATIQ &&
             ClipboardManagerCompat.getClipSensitivity(clipData.description) == true) return null
+        if (BuildConfig.NATIQ && imageSources(clipData).isNotEmpty()) return null
         val hasText = clipData.description?.hasMimeType("text/*") == true
         val hasImage = clipData.description?.hasMimeType("image/*") == true && clipItem.uri != null
         if (!hasText && !hasImage) return null

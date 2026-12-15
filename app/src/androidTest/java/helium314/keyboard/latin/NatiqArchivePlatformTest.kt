@@ -11,6 +11,77 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NatiqArchivePlatformTest {
+
+    @Test fun resumeValidatedPartialAndAtomicallyReplace() {
+        val body="NATIQ test page".toByteArray()
+        val hash=body.artHash()
+        val asset=ContentFile(ContentKind.PAGE,"themes/pages/$hash.tsv",body.size.toLong(),hash)
+        val dest=java.io.File(ctx.cacheDir,"test-$hash")
+        val part=ContentTransfer.partial(ctx,hash)
+        val tag="\"fixture\""
+        val progress=mutableListOf<Long>()
+        try {
+            dest.writeText("last working edition")
+            part.writeBytes(body.copyOf(4))
+            java.io.File(part.parentFile,"$hash.etag").writeText(tag)
+            val fixture=object:java.net.HttpURLConnection(asset.url()) {
+                override fun connect() {}
+                override fun disconnect() {}
+                override fun usingProxy()=false
+                override fun getResponseCode():Int {
+                    assertEquals("bytes=4-",getRequestProperty("Range"))
+                    assertEquals(tag,getRequestProperty("If-Range"))
+                    return 206
+                }
+                override fun getHeaderField(name:String?):String?=when(name) {
+                    "ETag" -> tag
+                    "Content-Range" -> "bytes 4-${body.lastIndex}/${body.size}"
+                    else -> null
+                }
+                override fun getInputStream():java.io.InputStream {
+                    assertEquals("last working edition",dest.readText())
+                    return body.copyOfRange(4,body.size).inputStream()
+                }
+            }
+            kotlinx.coroutines.runBlocking {
+                ContentTransfer.fetch(ctx,asset,dest,progress={ progress.add(it) },connect={fixture})
+                ContentTransfer.fetch(ctx,asset,dest,connect={error("cache miss")})
+            }
+            assertEquals(4L,progress.first().toLong())
+            assertEquals(asset.bytes,progress.last().toLong())
+            assertArrayEquals(body,dest.readBytes())
+            assertFalse(part.exists())
+        } finally {
+            dest.delete()
+            ContentTransfer.discard(ctx,hash)
+        }
+    }
+
+    @Test fun verifiedPagesAndFrames() {
+        val legacy=ctx.assets.open("natiq-gallery.tsv").bufferedReader().use { it.readLines() }
+        val rows=kotlinx.coroutines.runBlocking { PlateCatalog.load(ctx,legacy,bundledOnly=true) }
+        assertEquals(legacy,rows.take(488))
+        val plates=rows.drop(488).map(::GalleryItem)
+        assertEquals(500,plates.size)
+        assertEquals(50,plates.count { it.motion!=0 })
+        assertEquals(500,plates.distinctBy { it.fields[15] }.size)
+        assertEquals(12,plates.distinctBy { it.fields[1] }.size)
+        assertTrue(runCatching { PlateCatalog.validate(listOf(rows.last()),rows) }.isFailure)
+        val h=rows.last().split('|')[7]
+        val untrusted="NATIQ-PLATES-2|2|$h|4206|25|$h\nAA==\nAA==".toByteArray()
+        assertTrue(runCatching { PlateCatalog.signedPage(untrusted,2,h) }.isFailure)
+        kotlinx.coroutines.runBlocking {
+            for(item in plates) {
+                item.style(false).checked()
+                item.style(true).checked()
+                val bmp=checkNotNull(item.thumbnail(ctx,false,false))
+                assertEquals(192,bmp.width)
+                assertEquals(96,bmp.height)
+                bmp.recycle()
+            }
+        }
+    }
+
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test fun vectorPlatesRenderDistinctAndSurviveExchange() {

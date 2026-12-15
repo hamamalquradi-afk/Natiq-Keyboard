@@ -1,0 +1,108 @@
+@everyday
+أين أقرب مستشفى؟|Where is the nearest hospital?
+سأصل بعد عشر دقائق.|I will arrive in ten minutes.
+هل أغلقت الباب؟|Did you close the door?
+كيف كان يومك؟|How was your day?
+أريد تذكرتين إلى عدن.|I want two tickets to Aden.
+لم أتلق الرسالة بعد.|I have not received the message yet.
+هل هذا المقعد شاغر؟|Is this seat free?
+لا تضف السكر من فضلك.|Please do not add sugar.
+خططنا للسفر يوم الجمعة.|We planned to travel on Friday.
+سأتصل بك بعد الاجتماع.|I will call you after the meeting.
+هذه ليست حقيبتي.|This is not my bag.
+أين تركت مفاتيحي؟|Where did I leave my keys?
+شكرًا على مساعدتك.|Thank you for your help.
+فاتني القطار.|I missed the train.
+أرسل لي عنوان المتجر.|Send me the shop address.
+أحتاج إلى استراحة قصيرة.|I need a short break.
+أحضرت مريم ثلاثة كتب.|Maryam brought three books.
+كم سعر هذه الساعة؟|How much is this watch?
+المقهى في الطابق الثاني.|The cafe is on the second floor.
+نسيت أن أشحن هاتفي.|I forgot to charge my phone.
+@msa
+أعلنت الوزارة نتائج المسابقة.|The ministry announced the competition results.
+تشرق الشمس من الشرق.|The sun rises in the east.
+لم يتفق الطرفان على الموعد.|The two parties did not agree on a date.
+ازداد عدد الزوار بنسبة 12 بالمئة.|The number of visitors increased by 12 percent.
+تبدأ الدورة في 15 مارس.|The course begins on March 15.
+ينبغي حماية الموارد الطبيعية.|Natural resources should be protected.
+تأجلت الرحلة بسبب الضباب.|The flight was delayed because of fog.
+لا يتجاوز طول الجسر كيلومترين.|The bridge is no more than two kilometers long.
+لم يثبت الباحث صحة الفرضية.|The researcher did not prove the hypothesis.
+حافظت المدينة على تراثها المعماري.|The city preserved its architectural heritage.
+تبلغ مساحة الحديقة 400 متر مربع.|The park covers 400 square meters.
+يعتمد الاقتصاد على الزراعة.|The economy depends on agriculture.
+يجب تسجيل الطلب قبل نهاية الشهر.|The application must be registered before the end of the month.
+تُنشر البيانات سنويًا.|The data is published annually.
+من حق الجميع الحصول على التعليم.|Everyone has the right to education.
+@yemeni
+أيش تشتي من السوق؟|What do you want from the market?
+فين قدك يا أحمد؟|Where are you now, Ahmed?
+عادك في البيت؟|Are you still at home?
+ما بش معي فكة.|I have no change.
+قدني في الطريق.|I am already on my way.
+با أجي لك بكرة.|I will come to you tomorrow.
+كيف حالك يا خي؟|How are you, brother?
+اشتي أروح صنعاء.|I want to go to Sanaa.
+ذي السيارة حق من؟|Whose car is this?
+عاد المطر ينزل.|It is still raining.
+قد أكلت ولا عادك؟|Have you eaten yet?
+معك وقت دحين؟|Do you have time now?
+أيش اسمك؟|What is your name?
+ما قدرتش أتصل بك.|I could not call you.
+خليها لبعدين.|Leave it for later.
+@dialect
+إزيك النهارده؟|How are you today?
+وين رايح؟|Where are you going?
+شو عم تعمل؟|What are you doing?
+شلونك اليوم؟|How are you today?
+بدي كاسة مي.|I want a glass of water.
+ما عنديش وقت.|I have no time.
+واش كلشي بخير؟|Is everything fine?
+خليك هنا شوية.|Stay here for a while.
+لسه ما وصلناش.|We have not arrived yet.
+بكرة نشوف بعض.|We will see each other tomorrow.
+@technical
+انقطع الاتصال بالخادم.|The connection to the server was lost.
+انتهت صلاحية الشهادة.|The certificate has expired.
+أعد تشغيل جهاز التوجيه.|Restart the router.
+تحقق من بصمة الملف.|Verify the file checksum.
+قاعدة البيانات مشفرة.|The database is encrypted.
+لا تحذف النسخة الاحتياطية.|Do not delete the backup.
+التطبيق يعمل دون إنترنت.|The app works offline.
+حجم الذاكرة المتاحة 512 ميجابايت.|The available memory is 512 megabytes.
+لم يكتمل تنزيل النموذج.|The model download did not finish.
+أغلق النافذة دون حفظ.|Close the window without saving.
+@medical
+أعاني من صداع منذ يومين.|I have had a headache for two days.
+هل لديك حساسية من البنسلين؟|Are you allergic to penicillin?
+قيست درجة الحرارة مرتين.|The temperature was measured twice.
+لا توجد علامات عدوى.|There are no signs of infection.
+نتيجة الفحص سلبية.|The test result is negative.
+طلب الطبيب تحليل الدم.|The doctor requested a blood test.
+تحتاج العينة إلى التبريد.|The sample needs refrigeration.
+موعد العيادة الساعة 9 صباحا.|The clinic appointment is at 9 am.
+ازداد الألم عند الحركة.|The pain increased with movement.
+أين قسم الطوارئ؟|Where is the emergency department?
+@long
+عندما وصلنا إلى المحطة علمنا أن الحافلة غادرت قبل خمس دقائق، فانتظرنا الحافلة التالية.|When we reached the station we learned that the bus had left five minutes earlier, so we waited for the next bus.
+إذا تعذر فتح الملف بعد التنزيل، فتحقق من المساحة المتاحة ثم حاول مرة أخرى.|If the file cannot be opened after downloading, check the available space and then try again.
+رغم أن السماء كانت صافية في الصباح، فقد هطلت أمطار غزيرة في المساء.|Although the sky was clear in the morning, it rained heavily in the evening.
+طلبت من سارة أن تراجع التقرير قبل إرساله إلى الفريق في نهاية الأسبوع.|I asked Sara to review the report before sending it to the team at the end of the week.
+لا أستطيع حضور الاجتماع اليوم لأنني مسافر، لكنني سأرسل ملاحظاتي قبل الظهر.|I cannot attend the meeting today because I am traveling, but I will send my notes before noon.
+أغلق المتجر أبوابه مبكرا بسبب انقطاع الكهرباء في معظم أحياء المدينة.|The store closed early because of a power outage in most neighborhoods of the city.
+أعدنا ترتيب المقاعد حتى يتمكن جميع الطلاب من رؤية الشاشة بوضوح.|We rearranged the seats so all students could see the screen clearly.
+لن يتغير موعد التسليم إلا إذا قدم المورد طلبا خطيا قبل يوم الخميس.|The delivery date will not change unless the supplier submits a written request before Thursday.
+عندما انتهينا من قراءة الكتاب قررنا مناقشة الفصل الأخير في اللقاء القادم.|When we finished reading the book we decided to discuss the last chapter at the next meeting.
+يجب أن تتأكد من وجود نسخة سليمة من الصور قبل نقلها إلى الهاتف الجديد.|You should make sure you have an intact copy of the photos before transferring them to the new phone.
+@mixed
+استخدم Wi-Fi لتنزيل الملف.|Use Wi-Fi to download الملف.
+افتح README.md في المحرر.|Open README.md in المحرر.
+رقم الطلب هو AB-123.|The order رقم is AB-123.
+اجتماع Zoom الساعة 10.|The Zoom meeting is at الساعة 10.
+أرسل ملف PDF إلى ليلى.|Send the PDF file to ليلى.
+تم تثبيت Android 14 بنجاح.|Android 14 was installed بنجاح.
+رسالة من Ali عن المشروع.|A message from Ali about المشروع.
+هل يعمل USB هنا؟|Does USB work هنا?
+افتح تطبيق NATIQ الآن.|Open NATIQ الآن.
+وصلت الرحلة XY42 إلى صنعاء.|Flight XY42 arrived in صنعاء.

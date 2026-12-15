@@ -7,3 +7,5 @@ An Arabic and English Android keyboard derived from HeliBoard. The integration b
 [دليل الاستخدام · Guide](docs/USER_GUIDE.md) · [Changes](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Developer](docs/DEVELOPER.md) · [Credits](NOTICE.md)
 
 [Build](docs/BUILD.md) · [Source provenance](docs/SOURCES.md) · [Status](docs/PROJECT_STATUS.md) · [Translation](docs/TRANSLATION.md) · [Themes](docs/THEMES.md) · [Signing](tools/natiq-release/README.md) · [Traceability](docs/NATIQ-010.md)
+
+[لوحات التصاميم · Design sheets](docs/plates) · [قياسات الترجمة التجريبية · Desktop trials](tools/natiq-translation/results.txt)

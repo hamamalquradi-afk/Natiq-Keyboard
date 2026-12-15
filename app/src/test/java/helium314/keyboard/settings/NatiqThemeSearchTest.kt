@@ -11,6 +11,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NatiqThemeSearchTest {
+
+    @Test fun rangeRequiresExactLengthAndSameStrongValidator() {
+        val digest="a".repeat(64)
+        val file=helium314.keyboard.keyboard.ContentFile(helium314.keyboard.keyboard.ContentKind.PAGE,
+            "themes/pages/$digest.tsv",100L,digest)
+        val tag="\"edition\""
+        assertTrue(file.acceptsRange(17,"bytes 17-99/100",tag,tag))
+        assertTrue(!file.acceptsRange(17,"bytes 17-99/100",tag,"\"changed\""))
+        assertTrue(!file.acceptsRange(17,"bytes 17-99/100","W/$tag","W/$tag"))
+        assertTrue(!file.acceptsRange(17,"bytes 18-99/100",tag,tag))
+        assertTrue(!file.acceptsRange(17,"bytes 17-99/101",tag,tag))
+        assertTrue(runCatching { file.copy(path="themes/pages/../escape.tsv") }.isFailure)
+        assertTrue(runCatching { file.copy(bytes=262145L) }.isFailure)
+        assertTrue(runCatching { file.copy(hash=digest.drop(1)) }.isFailure)
+    }
+
     @Test fun collectionNamesAndIdsRemainIndependentOfLocale() {
         val collection = helium314.keyboard.keyboard.StudioCollection
         assertEquals(10,collection.arabic.distinct().size)

@@ -236,7 +236,19 @@ class ClipboardAdapter(
         }
 
         override fun onLongClick(view: View): Boolean {
-            boundEntry?.let { clipboardHistoryManager?.toggleClipPinned(it) }
+            val entry=boundEntry ?: return false
+            if (parseProtectedClipboardFilename(entry.filename)==null) {
+                clipboardHistoryManager?.toggleClipPinned(entry)
+            } else android.widget.PopupMenu(view.context,view).apply {
+                menu.add(0,1,0,if(entry.isPinned) R.string.nx_unpin else R.string.nx_pin)
+                menu.add(0,2,1,R.string.nx_share_image)
+                setOnMenuItemClickListener { action ->
+                    if (action.itemId==2) clipboardHistoryManager?.shareImage(entry)
+                    else clipboardHistoryManager?.toggleClipPinned(entry)
+                    true
+                }
+                show()
+            }
             return true
         }
     }

@@ -13,3 +13,7 @@
 Enable NATIQ through Android settings, select it, choose languages and try the home text field. Avoid secrets. Open Themes, browse categories, tap More, or choose a photo. Preview the palette and save or apply. Testing uses the currently installed active IME. Remote art needs a connection once. Appearance includes size controls. Reorder tools under Toolbar. Clipboard retention and lock are under Preferences. Tap the mic to dictate, Stop to end, or hold for provider choices. Translation is unavailable.
 
 Create a password-protected backup before updating. Keep the package and signing certificate unchanged. Never uninstall to update. See [signing](../tools/natiq-release/README.md) for backup exclusions and recovery.
+
+اضغط مطولًا على صورة محفوظة ثم اختر المشاركة لإرسالها صراحةً إذا لم يقبل الحقل الصور. لا تشارك محتوى حساسًا. قد تنتهي صلاحية صورة المصدر قبل التقاطها. الحد ٨ ميبيبايت. في معرض الثيمات، جرّب المعاينة واختر لغة المفاتيح. يتطلب الاستئناف الجزئي دعم الخادم وقد يبدأ التنزيل من جديد.
+
+Long press a saved image to share it explicitly if an editor refuses insertion. Source grants can expire. The capture limit is 8 MiB. Test the gallery preview in either language. Resume depends on host support and can restart from zero.

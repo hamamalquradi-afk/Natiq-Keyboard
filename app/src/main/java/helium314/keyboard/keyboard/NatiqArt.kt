@@ -17,9 +17,7 @@ import helium314.keyboard.latin.utils.prefs
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.net.URL
 import java.security.MessageDigest
-import javax.net.ssl.HttpsURLConnection
 import kotlin.math.sin
 
 internal const val STUDIO = "natiq_studio:"
@@ -62,6 +60,7 @@ data class StudioStyle(
 internal fun artDir(ctx: Context) = File(ctx.filesDir, "natiq-art")
 // Keep only the current immutable photo across repeated keyboard layout switches.
 private val lastPhoto = LruCache<String,Bitmap>(1)
+fun trimStudioCache() = lastPhoto.evictAll()
 internal fun readArt(ctx: Context, hash: String): Bitmap? {
     if (!hash.matches(Regex("[0-9a-f]{64}"))) return null
     val file = File(artDir(ctx),hash)
@@ -101,20 +100,39 @@ internal class GalleryItem(line: String) {
     val motion = fields[5].toInt()
     fun title(ar: Boolean) = if (ar) fields[2]+" · "+fields[4] else fields[1]+" · "+fields[3]
     private fun color(i: Int) = Color.parseColor("#"+fields[i])
-    fun style(ar: Boolean) = StudioStyle(title(ar),hash,color(8),color(9),color(10),color(11),effect=motion)
-    fun download(ctx: Context) {
-        require(id.matches(Regex("[0-9]{2}-[0-9]{2}")) && bytes in 1..2097152)
-        val conn = URL(CATALOG+id+".webp").openConnection() as HttpsURLConnection
-        try {
-            conn.instanceFollowRedirects = false
-            conn.connectTimeout = 10000
-            conn.readTimeout = 15000
-            check(conn.responseCode == 200)
-            val data = ByteArray(bytes)
-            java.io.DataInputStream(conn.inputStream).use { it.readFully(data); check(it.read() == -1) }
-            check(data.artHash() == hash)
-            saveArt(ctx,data)
-        } finally { conn.disconnect() }
+    val plate get() = fields.size==27
+    fun style(ar:Boolean):StudioStyle {
+        val base=StudioStyle(title(ar),hash,color(8),color(9),color(10),color(11),effect=motion)
+        return if(!plate)base else base.copy(radius=fields[16].toInt(),outline=fields[17].toInt(),
+            font=fields[18].toInt(),opacity=fields[19].toInt(),shadow=fields[20].toInt(),
+            tools=color(21),speed=fields[22].toInt(),density=fields[23].toInt()).checked()
+    }
+
+    suspend fun download(ctx:Context,wifi:Boolean,progress:(Long)->Unit) {
+        val path=if(plate)"themes/v2/$id.webp" else "themes/v1/$id.webp"
+        val dest=File(artDir(ctx),hash)
+        val dir=artDir(ctx)
+        check(dir.listFiles().orEmpty().sumOf { it.length() } + bytes <= 256L*1024*1024)
+        ContentTransfer.fetch(ctx,ContentFile(ContentKind.ART,path,bytes.toLong(),hash),dest,wifi,progress)
+        if (readArt(ctx,hash)==null) { dest.delete();error("Unsupported artwork") }
+    }
+
+    suspend fun thumbnail(ctx:Context,fetch:Boolean,wifi:Boolean):Bitmap? {
+        require(plate)
+        val file=ContentFile(ContentKind.FRAME,"themes/frames/$id.webp",fields[14].toLong(),fields[15])
+        val cached=File(ctx.cacheDir,"plates/"+file.hash)
+        val data=try {
+            ctx.assets.open("plates/$id.webp").use { it.readBytes() }
+        } catch (_:java.io.FileNotFoundException) {
+            if(!cached.isFile && fetch)ContentTransfer.fetch(ctx,file,cached,wifi)
+            if(cached.length()!=file.bytes)return null
+            cached.readBytes()
+        }
+        require(data.size.toLong()==file.bytes && data.artHash()==file.hash)
+        val opts=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+        BitmapFactory.decodeByteArray(data,0,data.size,opts)
+        require(opts.outWidth in 1..384 && opts.outHeight in 1..192)
+        return BitmapFactory.decodeByteArray(data,0,data.size)
     }
 }
 
@@ -156,6 +174,7 @@ private class PhotoFrames(private val movie: Movie, width:Int, height:Int) {
 internal class StudioDrawable(ctx: Context, private val s: StudioStyle, bitmap: Bitmap?) : Drawable(), Runnable {
     private val app = ctx.applicationContext
     private val power = app.getSystemService(Context.POWER_SERVICE) as PowerManager
+    private val motionMode = ctx.prefs().getInt("nx_motion",1)
     private val low = (app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val image = if (bitmap == null || s.blur == 0) bitmap else
@@ -183,7 +202,7 @@ internal class StudioDrawable(ctx: Context, private val s: StudioStyle, bitmap: 
         colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(v,v,v,1f) })
     }
     private fun canMove(): Boolean {
-        if (power.isPowerSaveMode || !power.isInteractive) return false
+        if (motionMode==0 || power.isPowerSaveMode || !power.isInteractive) return false
         if (Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled()) return false
         if (Build.VERSION.SDK_INT >= 29 && power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE) return false
         val charge = (app.getSystemService(Context.BATTERY_SERVICE) as BatteryManager)
@@ -227,7 +246,7 @@ internal class StudioDrawable(ctx: Context, private val s: StudioStyle, bitmap: 
                 val t = now.toDouble()*(s.speed+5)/500000
                 paint.color = s.accent
                 paint.strokeWidth = w/350f
-                for (i in 1..s.density) {
+                for (i in 1..(if(low || motionMode==2) minOf(6,s.density) else s.density)) {
                     val x = ((i*.618+sin(t+i)*.07)%1).toFloat()*w
                     val y = ((i*.371+t*(.5+i%3))%1).toFloat()*h
                     paint.alpha = (105+75*sin(t*9+i)).toInt()
@@ -257,7 +276,7 @@ internal class StudioDrawable(ctx: Context, private val s: StudioStyle, bitmap: 
                 }
             }
             unscheduleSelf(this)
-            scheduleSelf(this,now+when { low -> 125L; frames!=null -> 83L; else -> 66L })
+            scheduleSelf(this,now+when { low || motionMode==2 -> 125L; frames!=null -> 83L; else -> 66L })
         }
         canvas.restore()
     }

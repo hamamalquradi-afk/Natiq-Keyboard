@@ -98,13 +98,13 @@ printf 'show_ime_with_hard_keyboard=%s\n' "$show_ime" | tee -a "$dir/ime-selecti
 # These tests run with NATIQ configured as the active keyboard, as during normal use.
 # Do not overlap cold-start instrumentation with its inactive-IME shutdown path.
 platform_failed=0
-run_platform_suite archive-art helium314.keyboard.latin.NatiqArchivePlatformTest 5 || platform_failed=1
+run_platform_suite archive-art helium314.keyboard.latin.NatiqArchivePlatformTest 7 || platform_failed=1
 run_platform_suite offline-dictionaries helium314.keyboard.latin.NatiqDictionariesTest 2 || {
     adb logcat -d -s NATIQ-DICT-QA:I DictionaryFactory:E DictionaryInfoUtils:E > "$dir/dictionary-diagnostics.txt"
     platform_failed=1
 }
 adb logcat -d -s NATIQ-DICT-QA:I > "$dir/dictionary-timings.txt"
-run_platform_suite instrumentation helium314.keyboard.latin.NatiqClipboardPlatformTest 8 || platform_failed=1
+run_platform_suite instrumentation helium314.keyboard.latin.NatiqClipboardPlatformTest 9 || platform_failed=1
 adb logcat -d -s NATIQ-DICT-QA:I > "$dir/field-timings.txt"
 run_platform_suite writing-instrumentation helium314.keyboard.latin.NatiqWritingPlatformTest 2 || platform_failed=1
 

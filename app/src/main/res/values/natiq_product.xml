@@ -10,7 +10,7 @@
     <string name="nx_voice">Dictation</string>
     <string name="nx_clipboard">Clipboard</string>
     <string name="nx_translation">Translation</string>
-    <string name="nx_blocked">Translation is unavailable pending licensing review. No text is sent for translation.</string>
+    <string name="nx_blocked">Offline translation is unavailable on this build. No text is sent.</string>
     <string name="nx_mode">App appearance</string>
     <string name="nx_system">System</string>
     <string name="nx_light">Light</string>
@@ -46,4 +46,23 @@
     <string name="nx_bio_5">To develop Arabic technology products that meet global standards and provide innovative, advanced, and accessible digital solutions.</string>
     <string name="nx_bio_6">My Mission</string>
     <string name="nx_bio_7">To harness knowledge, technology, and innovation to create digital solutions of genuine value and contribute to a more advanced technological future for the Arab world.</string>
+    <string name="nx_image_error">Image unavailable, expired, invalid or over 8 MiB. Copy it again.</string>
+    <string name="nx_unsupported">Cannot insert here. Long press the saved image to share it.</string>
+    <string name="nx_unpin">Unpin</string>
+    <string name="nx_pin">Pin</string>
+    <string name="nx_share_image">Share image</string>
+    <string name="nx_test_preview">Tap sample keys to try this style</string>
+    <string name="nx_sample">Approximate preview</string>
+    <string name="nx_thumb">Thumbnail</string>
+    <string name="nx_retry">Retry</string>
+    <string name="nx_pause">Pause</string>
+    <string name="nx_resume">Resume</string>
+    <string name="nx_discard">Discard partial download</string>
+    <string name="nx_off">Still</string>
+    <string name="nx_auto">Automatic</string>
+    <string name="nx_eco">Power saving</string>
+    <string name="nx_wifi">Wi-Fi only</string>
+    <string name="nx_small">Small</string>
+    <string name="nx_medium">Medium</string>
+    <string name="nx_large">Large</string>
 </resources>

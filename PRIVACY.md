@@ -7,3 +7,5 @@ Dictation requires microphone permission and explicit action. Android speech ser
 Catalog refresh and downloads contact GitHub, exposing normal network metadata. Dictionary downloads use their listed sources. External links open other apps. No new analytics SDK. Check the actual provider policies and Android permissions before release.
 
 تعمل القواميس محليًا وقد يشترك أكثر من تطبيق في قاموس النظام. سجل النصوص مشفر، والاحتفاظ غير المحدود قد يحفظ معلومات خاصة. اضبط المدة أو احذف السجل من التفضيلات. لا تشارك الصور أو ملفات الثيمات الحساسة. يطلب الإملاء إذن الميكروفون وقد يستخدم مزودًا خارجيًا بعد موافقتك. لا يُخزّن مؤشر الصوت تسجيلات. الترجمة معطّلة. يتصل تحديث الفهرس وتنزيل الصور بخدمة GitHub.
+
+Image capture opens temporary content grants, checks actual format and stores protected bytes with the existing device key. Long press and choose Share to give a chosen application read access. A recipient may retain a copy. Download partials are private and excluded from backup. Network state supports the Wi-Fi preference. Translation benchmarks use synthetic inputs outside the APK.

@@ -26,6 +26,37 @@ import java.io.FileNotFoundException
 
 /** Runs only against a disposable Preview installation on Android 8 or newer. */
 class NatiqClipboardPlatformTest {
+
+    @Test fun mixedImageDelayedReadAndScopedSharing() {
+        val dao=checkNotNull(ClipboardDao.getInstance(app))
+        val bitmap=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.BLUE)
+        val formats=listOf(Bitmap.CompressFormat.PNG to "image/png",
+            Bitmap.CompressFormat.JPEG to "image/jpeg",Bitmap.CompressFormat.WEBP to "image/webp")
+        try {
+            for((format,mime) in formats) {
+                val out=ByteArrayOutputStream()
+                assertTrue(bitmap.compress(format,90,out))
+                val bytes=out.toByteArray()
+                assertEquals(mime,imageType(bytes,bytes.size))
+                assertTrue(runCatching { imageType(bytes,2) }.isFailure)
+                val entry=dao.saveProtectedMedia(208,null,listOf(mime),bytes.inputStream(),app.prefs()) { true }
+                try {
+                    val uri=checkNotNull(entry.getContentUri(app))
+                    val clip=android.content.ClipData("mixed",arrayOf("text/plain","image/*"),android.content.ClipData.Item("caption"))
+                    clip.addItem(android.content.ClipData.Item(uri))
+                    assertEquals(listOf(uri),imageSources(clip))
+                    val intent=imageShare(app,uri,mime)
+                    assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION,intent.flags)
+                    assertEquals(uri,intent.clipData?.getItemAt(0)?.uri)
+                    Thread.sleep(120)
+                    assertEquals(mime,app.contentResolver.getType(uri))
+                    assertArrayEquals(bytes,checkNotNull(app.contentResolver.openInputStream(uri)).use { it.readBytes() })
+                } finally { dao.deleteUnpinnedEntry(entry) }
+            }
+        } finally { bitmap.recycle() }
+    }
+
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext
 

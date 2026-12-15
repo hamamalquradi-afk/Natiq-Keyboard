@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application android:allowBackup="false" tools:replace="android:allowBackup" xmlns:tools="http://schemas.android.com/tools" android:fullBackupContent="@xml/natiq_backup_rules"
                  android:dataExtractionRules="@xml/natiq_data_extraction">
         <activity android:name="helium314.keyboard.latin.NatiqClipboardUnlockActivity"
