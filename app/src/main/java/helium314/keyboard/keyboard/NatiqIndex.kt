@@ -17,7 +17,7 @@ internal object NatiqIndex {
     fun validate(base: List<String>, data: ByteArray): List<String> {
         require(data.size in 1..LIMIT)
         val rows = data.decodeToString(throwOnInvalidSequence=true).trimEnd('\r','\n').lines()
-        require(rows.size in base.size..1500 && rows.take(base.size) == base)
+        require(rows.size >= base.size && rows.take(base.size) == base)
         val groups = base.map { it.split('|').slice(1..2) }.toSet()
         val ids = hashSetOf<String>()
         val hashes = hashSetOf<String>()
@@ -42,7 +42,7 @@ internal object NatiqIndex {
     }
 
     fun local(ctx:Context, base:List<String>) = runCatching {
-        validate(base,cache(ctx).readFully())
+        validate(base,cache(ctx).run { require(baseFile.length() in 1L..LIMIT.toLong()); readFully() })
     }.getOrDefault(base)
 
     fun refresh(ctx:Context, current:List<String>): List<String> {

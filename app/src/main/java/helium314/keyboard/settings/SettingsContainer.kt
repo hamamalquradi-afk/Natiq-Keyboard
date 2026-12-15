@@ -32,13 +32,21 @@ class SettingsContainer(context: Context) {
     //  show as disabled (i.e. no interaction possible) -> users confused
     //  show, but change will not do anything because another setting needs to be enabled first -> probably best
     fun filter(searchTerm: String): List<Setting> {
-        val term = searchTerm.lowercase()
+        val term = searchTerm.trim().lowercase()
         val results = mutableSetOf<Setting>()
         list.forEach { setting -> if (setting.title.lowercase().startsWith(term)) results.add(setting) }
         list.forEach { setting -> if (setting.title.lowercase().split(' ').any { it.startsWith(term) }) results.add(setting) }
         list.forEach { setting ->
             if (setting.description?.lowercase()?.split(' ')?.any { it.startsWith(term) } == true)
                 results.add(setting)
+        }
+        val aliases = listOf("clipboard حافظة نسخ لصق", "voice microphone صوت إملاء ميكروفون",
+            "keyboard height size حجم ارتفاع", "theme colors ثيم ألوان", "suggestion prediction اقتراح تنبؤ",
+            "toolbar شريط أدوات", "dictionary قاموس", "backup restore نسخ احتياطي استعادة")
+        val words = aliases.filter { term.length >= 3 && term in it }.flatMap { it.split(' ') } + term
+        list.filterTo(results) { setting ->
+            val haystack = listOf(setting.key, setting.title, setting.description.orEmpty()).joinToString(" ").lowercase()
+            words.any { it in haystack }
         }
         return results.toList()
     }

@@ -1,12 +1,9 @@
 # NATIQ | ناطق
 
-Free, open-source Android keyboard based on HeliBoard. NATIQ V1 uses the system speech-recognition provider and targets one verified online translation service; embedded Whisper and local AI remain deferred.
+لوحة مفاتيح عربية وإنجليزية لأندرويد مبنية على HeliBoard. افتح التطبيق لاختيار اللوحة وتجربتها واستعراض الثيمات. الكتابة بالقواميس المحلية تعمل دون شبكة. يتبع الإملاء مزود النظام وموافقتك. الترجمة غير مفعّلة.
 
-**Status:** V1 integration is in progress on the existing Preview lineage. Preview already uses `com.natiq.keyboard`; V1.0.0 has not been released. See the [current checkpoint](docs/PROJECT_STATUS.md) for verified results, remaining gates, and signing limitations.
+An Arabic and English Android keyboard derived from HeliBoard. The integration branch contains the 1.0.2 candidate. Owner signing and device acceptance are required before publication. Translation remains gated.
 
-- [Build and CI](docs/BUILD.md)
-- [Source provenance](docs/SOURCES.md)
-- [Model selection and downloads](docs/MODELS.md)
-- [Project status](docs/PROJECT_STATUS.md)
-- [Upstream README](HeliBoard-README.md)
-- [Third-party notices](THIRD_PARTY_NOTICES.md)
+[دليل الاستخدام · Guide](docs/USER_GUIDE.md) · [Changes](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Developer](docs/DEVELOPER.md) · [Credits](NOTICE.md)
+
+[Build](docs/BUILD.md) · [Source provenance](docs/SOURCES.md) · [Status](docs/PROJECT_STATUS.md) · [Translation](docs/TRANSLATION.md) · [Themes](docs/THEMES.md) · [Signing](tools/natiq-release/README.md) · [Traceability](docs/NATIQ-010.md)

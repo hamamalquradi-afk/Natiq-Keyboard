@@ -2,6 +2,15 @@
 package helium314.keyboard.settings.screens
 
 import android.content.Context
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import helium314.keyboard.latin.utils.getEnabledToolbarKeys
+import helium314.keyboard.latin.utils.ToolbarKey
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,6 +56,7 @@ fun ToolbarScreen(
         || !prefs.getBoolean(Settings.PREF_TOOLBAR_HIDING_GLOBAL, Defaults.PREF_TOOLBAR_HIDING_GLOBAL)
     val items = listOf(
         Settings.PREF_TOOLBAR_MODE,
+        if (helium314.keyboard.latin.BuildConfig.NATIQ) "nx_labels" else null,
         if (toolbarMode == ToolbarMode.HIDDEN) Settings.PREF_TOOLBAR_HIDING_GLOBAL else null,
         if (toolbarMode != ToolbarMode.HIDDEN) Settings.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE else null,
         when (toolbarMode) {
@@ -73,6 +83,15 @@ fun ToolbarScreen(
 }
 
 fun createToolbarSettings(context: Context) = listOf(
+    Setting(context, "nx_labels", R.string.nx_labels) { setting ->
+        SwitchPreference(setting, false) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+        val ctx=LocalContext.current
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            getEnabledToolbarKeys(ctx.prefs()).filterNot { it==ToolbarKey.VOICE }.forEach { tool ->
+                Text(tool.name.lowercase().getStringResourceOrName("",ctx),Modifier.padding(8.dp))
+            }
+        }
+    },
     Setting(context, Settings.PREF_TOOLBAR_MODE, R.string.toolbar_mode) { setting ->
         val ctx = LocalContext.current
         val items =

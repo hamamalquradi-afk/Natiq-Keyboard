@@ -11,6 +11,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NatiqThemeSearchTest {
+    @Test fun collectionNamesAndIdsRemainIndependentOfLocale() {
+        val collection = helium314.keyboard.keyboard.StudioCollection
+        assertEquals(10,collection.arabic.distinct().size)
+        assertEquals(collection.names.size,collection.arabic.size)
+        assertTrue(NatiqThemeSearch.matches("مشربية",collection.arabic[8],"plate_8"))
+        assertTrue(NatiqThemeSearch.matches("vinyl",collection.names[9],"plate_9"))
+        assertEquals(setOf("plate_8","gallery_00-00"),
+            NatiqThemeSearch.toggleFavorite(setOf("gallery_00-00"),"plate_8"))
+    }
+
     @Test fun themeImportBoundsAndUnicode() {
         assertEquals("ناطق", NatiqThemeImport.readUtf8("\ufeffناطق".byteInputStream()))
         assertEquals(NatiqThemeImport.MAX_BYTES,

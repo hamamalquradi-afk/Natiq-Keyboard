@@ -129,12 +129,12 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             // the same coordinates on the other page, so the switch must not move.
             if (row != null && row.isNotEmpty()) {
                 row.add(0, TextKeyData(type = KeyType.FUNCTION, label = "Ctrl",
-                    code = KeyCode.NATIQ_CTRL, width = 0.105f))
+                    code = KeyCode.NATIQ_CTRL, width = 0.10f))
             }
             val where = row?.indexOfLast { it.label == KeyLabel.SPACE || it.code == Constants.CODE_SPACE } ?: -1
             if (where >= 0) row?.add(where + 1, TextKeyData(
                 type = KeyType.FUNCTION, label = context.getString(R.string.natiq_layout_key),
-                code = KeyCode.NATIQ_LAYOUTS, width = 0.095f,
+                code = KeyCode.NATIQ_LAYOUTS, width = 0.10f,
             ))
         }
 
@@ -187,6 +187,20 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             allKeys.forEach {
                 if (it.mWidth == -1f) varWidthKeys.add(it)
                 else totalWidth += it.mWidth
+            }
+
+            // Grow narrow neighbours from flexible space only, identically on both pages.
+            if (BuildConfig.NATIQ && allKeys.any { it.mCode == KeyCode.NATIQ_CTRL } &&
+                varWidthKeys.singleOrNull()?.mCode == Constants.CODE_SPACE) {
+                val dp = params.mBaseWidth / context.resources.displayMetrics.density
+                val target = (40f / dp.coerceAtLeast(1f)).coerceIn(.095f,.115f)
+                val narrow = allKeys.filter { it.mWidth in .055f..target }
+                val need = narrow.fold(0f) { sum,k -> sum + target - k.mWidth }
+                if (need > 0f) {
+                    val ratio = ((.74f-totalWidth)/need).coerceIn(0f,1f)
+                    narrow.forEach { it.mWidth += ratio * (target-it.mWidth) }
+                    totalWidth += ratio*need
+                }
             }
 
             // set width for varWidthKeys

@@ -127,8 +127,9 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                     val crashReports by crashReportFiles.collectAsState()
                     val crashFilePicker = filePicker { saveCrashReports(it) }
                     var showWelcomeWizard by rememberSaveable { mutableStateOf(
-                        !UncachedInputMethodManagerUtils.isThisImeCurrent(this, imm)
-                                || !UncachedInputMethodManagerUtils.isThisImeEnabled(this, imm)
+                        !prefs.getBoolean("nx_setup_seen",false) &&
+                            packageManager.getPackageInfo(packageName,0).let { it.firstInstallTime == it.lastUpdateTime } &&
+                            !UncachedInputMethodManagerUtils.isThisImeEnabled(this, imm)
                     ) }
                     if (spellchecker)
                         Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { innerPadding ->
@@ -147,9 +148,13 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                             }
                         }
                     else {
-                        SettingsNavHost(onClickBack = { this.finish() })
+                        SettingsNavHost(onClickBack = { this.finish() }, startDestination = if (intent?.action == android.content.Intent.ACTION_MAIN) null else SettingsDestination.Settings)
                         if (showWelcomeWizard) {
-                            WelcomeWizard(close = { showWelcomeWizard = false }, finish = this::finish)
+                            val done = {
+                                prefs.edit().putBoolean("nx_setup_seen",true).apply()
+                                showWelcomeWizard = false
+                            }
+                            WelcomeWizard(close = done, finish = done)
                         } else if (crashReports.isNotEmpty()) {
                             val ctx = LocalContext.current
                             ConfirmationDialog(

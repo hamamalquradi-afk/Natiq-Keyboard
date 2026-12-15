@@ -373,10 +373,40 @@ public class KeyboardView extends View {
             bgY = -padding.top;
             bgX = -padding.left;
         }
+        if (mStudio != null && mStudio.getRadius() >= 0 && mStudio.getBorders()
+                && key.getBackgroundType() != Key.BACKGROUND_TYPE_EMPTY) {
+            final float dp = getResources().getDisplayMetrics().density;
+            final float radius = dp * mStudio.getRadius();
+            int color = switch (key.getBackgroundType()) {
+                case Key.BACKGROUND_TYPE_ACTION -> mStudio.getAccent();
+                case Key.BACKGROUND_TYPE_FUNCTIONAL -> mStudio.getFunction();
+                default -> androidx.core.graphics.ColorUtils.setAlphaComponent(mStudio.getKey(),
+                        mStudio.getOpacity() * 255 / 100);
+            };
+            if (mStudio.getHighlight()) {
+                for (int state : background.getState()) {
+                    if (state == android.R.attr.state_pressed) {
+                        color = androidx.core.graphics.ColorUtils.blendARGB(color, mStudio.getText(), .22f);
+                        break;
+                    }
+                }
+            }
+            mStudioEdge.setStyle(Paint.Style.FILL);
+            mStudioEdge.setColor(color);
+            canvas.drawRoundRect(0, 0, keyWidth, keyHeight, radius, radius, mStudioEdge);
+            if (mStudio.getOutline() > 0) {
+                float inset = dp * mStudio.getOutline() / 2;
+                mStudioEdge.setStyle(Paint.Style.STROKE);
+                mStudioEdge.setColor(mStudio.getTools());
+                mStudioEdge.setStrokeWidth(2 * inset);
+                canvas.drawRoundRect(inset, inset, keyWidth-inset, keyHeight-inset, radius, radius, mStudioEdge);
+            }
+            return;
+        }
         background.setBounds(0, 0, bgWidth, bgHeight);
         canvas.translate(bgX, bgY);
         background.draw(canvas);
-        if (mStudio != null && mStudio.getBorders()) {
+        if (mStudio != null && mStudio.getBorders() && mStudio.getHighlight()) {
             // Observe the existing pressed state without intercepting input or scheduling work.
             for (int state : background.getState()) {
                 if (state != android.R.attr.state_pressed) continue;

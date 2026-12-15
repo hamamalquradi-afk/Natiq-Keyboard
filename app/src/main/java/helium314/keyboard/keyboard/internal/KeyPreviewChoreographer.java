@@ -110,6 +110,9 @@ public final class KeyPreviewChoreographer {
         Colors colors = Settings.getValues().mColors;
         colors.setBackground(keyPreviewView, ColorType.KEY_PREVIEW_BACKGROUND);
 
+        keyPreviewView.applyStudio(colors instanceof helium314.keyboard.latin.common.DefaultColors palette
+                ? palette.getStudio() : null);
+
         // The key preview is placed vertically above the top edge of the parent key with an
         // arbitrary offset.
         int previewY = key.getY() - previewHeight + key.getHeight() - mParams.mPreviewOffset

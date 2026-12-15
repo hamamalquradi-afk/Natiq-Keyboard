@@ -135,6 +135,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private var natiqMic: ImageButton? = null
     private var natiqStatus: LinearLayout? = null
     private var natiqStatusLabel: TextView? = null
+    private var meter: TextView? = null
     private var natiqStop: TextView? = null
     private var natiqRecording = false
     private var natiqStatusSequence = 0
@@ -188,8 +189,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         // toolbar keys setup (no need to hide them any more when locked, because then suggestion strip is gone anyway
         for (key in getEnabledToolbarKeys(context.prefs())) {
             if (natiqPreview && key == ToolbarKey.VOICE) continue
-            val button = createToolbarKey(context, key)
-            button.layoutParams = toolbarKeyLayoutParams
+            val labels = natiqPreview && context.prefs().getBoolean("nx_labels",false)
+            val button = createToolbarKey(context, key, labels)
+            button.layoutParams = if(labels) LinearLayout.LayoutParams(78.dpToPx(resources),LayoutParams.MATCH_PARENT)
+                else toolbarKeyLayoutParams
             setupKey(button, colors)
             toolbar.addView(button)
         }
@@ -276,7 +279,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         microphone.setPadding(0, 0, 0, 0)
         parent.addView(microphone, 0)
         natiqMic = microphone
+        val tone = Settings.getValues().mColors.get(ColorType.KEY_TEXT)
         val voiceLine = LinearLayout(context).apply {
+            setPaddingRelative(10.dpToPx(resources),0,4.dpToPx(resources),0)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius=18.dpToPx(resources).toFloat()
+                setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(tone,22))
+            }
             gravity = Gravity.CENTER_VERTICAL
             visibility = GONE
         }
@@ -289,6 +298,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         val stop = TextView(context, null, R.attr.suggestionWordStyle).apply {
             setText(R.string.natiq_voice_stop)
+            setTypeface(typeface,android.graphics.Typeface.BOLD)
+            background=android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius=16.dpToPx(resources).toFloat()
+                setStroke(1.dpToPx(resources),tone)
+            }
             gravity = Gravity.CENTER
             minWidth = 48.dpToPx(resources)
             setTextColor(Settings.getValues().mColors.get(ColorType.KEY_TEXT))
@@ -299,6 +313,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 )
             }
         }
+        meter = TextView(context).apply {
+            setTextColor(tone)
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            gravity=Gravity.CENTER
+            isSingleLine=true
+        }
+        voiceLine.addView(meter,LinearLayout.LayoutParams(54.dpToPx(resources),LayoutParams.MATCH_PARENT))
         voiceLine.addView(label, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         voiceLine.addView(stop, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         parent.addView(voiceLine, 1, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
@@ -338,12 +359,22 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         popup.show()
     }
 
+    fun setNatiqLevel(language: String, level: Int) {
+        if (!natiqRecording || !isShown) return
+        val bars = if (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())
+            "▂▄▆█".take(level/25) else ""
+        val label = language.uppercase(java.util.Locale.ROOT)+" "+bars
+        if (meter?.text != label) meter?.text=label
+    }
+
     fun setNatiqVoiceStatus(active: Boolean, message: Int) {
         if (!natiqPreview) return
         val sequence = ++natiqStatusSequence
         natiqRecording = active
+        meter?.text=""
+        meter?.isVisible=active
         natiqMic?.isActivated = active
-        natiqMic?.setColorFilter(if (active) 0xffc39dbb.toInt()
+        natiqMic?.setColorFilter(if (active) Settings.getValues().mColors.get(ColorType.KEY_TEXT)
             else Settings.getValues().mColors.get(ColorType.TOOL_BAR_KEY))
         if (message != 0) natiqStatusLabel?.setText(message)
         val showMessage = active || message != 0
@@ -543,7 +574,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     // overrides: necessarily public, but not used from outside
 
     override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
-        if (natiqPreview && (key == Settings.PREF_PINNED_TOOLBAR_KEYS || key == Settings.PREF_TOOLBAR_KEYS)) {
+        if (natiqPreview && (key == "nx_labels" || key == Settings.PREF_PINNED_TOOLBAR_KEYS || key == Settings.PREF_TOOLBAR_KEYS)) {
             // A quick-pin click already updates the current row. Reconcile only after
             // its listener finishes, including when a settings screen wrote the order.
             if (isAttachedToWindow) post { refreshTools(); updateKeys() }

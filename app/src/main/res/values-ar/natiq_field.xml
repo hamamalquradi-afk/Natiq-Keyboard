@@ -40,7 +40,7 @@
     <string name="natiq_ui_downloaded">منزّل</string>
     <string name="natiq_ui_personal">شخصي</string>
     <string name="natiq_ui_newest">الجديدة</string>
-    <string name="natiq_ui_popular_editor_picks">الشائعة · اختيار المحرر</string>
+    <string name="natiq_ui_popular_editor_picks">مختارات المحرر</string>
     <string name="natiq_ui_fetch_the_index_only_from_github_the_server_">تنزيل الفهرس فقط من GitHub؟ يظهر عنوان الشبكة للخادم ولا تُرسل بيانات الكتابة.</string>
     <string name="natiq_ui_new_themes">عدد السمات الجديدة </string>
     <string name="natiq_ui_refresh">تحديث</string>

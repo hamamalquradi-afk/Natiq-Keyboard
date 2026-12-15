@@ -59,7 +59,7 @@ jobs:
           from pathlib import Path
           from xml.etree import ElementTree
           suites = [ElementTree.parse(p).getroot() for p in Path('app/build/test-results/testPreviewUnitTest').glob('TEST-*.xml')]
-          assert sum(int(s.get('tests')) for s in suites) >= 223
+          assert sum(int(s.get('tests')) for s in suites) >= 224
           assert not any(int(s.get(k)) for s in suites for k in ['skipped', 'errors', 'failures'])
           PY
       - name: Report Robolectric runtime download details on failure
@@ -83,7 +83,7 @@ jobs:
           from pathlib import Path
           from xml.etree import ElementTree
           suites = [ElementTree.parse(p).getroot() for p in Path('app/build/test-results/testPreviewUnitTest').glob('TEST-*.xml')]
-          assert sum(int(s.get('tests')) for s in suites) >= 294
+          assert sum(int(s.get('tests')) for s in suites) >= 295
           assert not any(int(s.get(k)) for s in suites for k in ['skipped', 'errors', 'failures'])
           PY
       - name: Inspect production variant without credentials
@@ -100,6 +100,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: natiq-unsigned-for-owner-signing-only
-          path: app/build/outputs/apk/release/NATIQ-V1.0.1-unsigned.apk
+          path: app/build/outputs/apk/release/NATIQ-V1.0.2-unsigned.apk
           if-no-files-found: error
           retention-days: 7

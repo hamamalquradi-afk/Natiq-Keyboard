@@ -62,11 +62,13 @@ fun MainSettingsScreen(
                 ) { NextScreenIcon() }
                 Preference(
                     name = stringResource(R.string.settings_screen_preferences),
+                    description = stringResource(R.string.nx_voice)+" · "+stringResource(R.string.nx_clipboard),
                     onClick = onClickPreferences,
                     icon = R.drawable.ic_settings_preferences
                 ) { NextScreenIcon() }
                 Preference(
                     name = stringResource(R.string.settings_screen_appearance),
+                    description = stringResource(R.string.nx_themes)+" · "+stringResource(R.string.nx_size),
                     onClick = onClickAppearance,
                     icon = R.drawable.ic_settings_appearance
                 ) { NextScreenIcon() }
@@ -107,6 +109,11 @@ fun MainSettingsScreen(
                     name = stringResource(R.string.settings_screen_advanced),
                     onClick = onClickAdvanced,
                     icon = R.drawable.ic_settings_advanced
+                ) { NextScreenIcon() }
+                Preference(
+                    name = stringResource(R.string.nx_developer),
+                    onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo("developer") },
+                    icon = R.drawable.ic_settings_about
                 ) { NextScreenIcon() }
                 Preference(
                     name = stringResource(R.string.settings_screen_about),

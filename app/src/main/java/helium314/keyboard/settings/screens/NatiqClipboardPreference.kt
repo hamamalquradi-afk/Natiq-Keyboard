@@ -10,6 +10,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -392,15 +397,17 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                     }
                     if (matches == null) Text(stringResource(R.string.natiq_clipboard_search_loading))
                     else if (matches.isEmpty()) Text(stringResource(R.string.natiq_clipboard_no_results))
-                    else LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                    else LazyColumn(Modifier.heightIn(max = 280.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         items(matches.take(64), key = { it.entry.id }) { row ->
                             val isMarked = marked.containsKey(row.entry.id)
                             ListItem(
-                                modifier = if (selecting) Modifier.toggleable(isMarked, role = Role.Checkbox) { checked ->
+                                colors = ListItemDefaults.colors(containerColor=if(isMarked)
+                                    MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
+                                modifier = if (selecting) Modifier.clip(RoundedCornerShape(12.dp)).toggleable(isMarked, role = Role.Checkbox) { checked ->
                                     marked = if (checked) marked + (row.entry.id to row)
                                         else marked - row.entry.id
                                     bulkMessage = null
-                                } else Modifier.clickable { editing = row },
+                                } else Modifier.clip(RoundedCornerShape(12.dp)).clickable { editing = row },
                                 leadingContent = if (selecting) ({ Checkbox(checked = isMarked, onCheckedChange = null) })
                                     else null,
                                 headlineContent = {

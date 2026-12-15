@@ -88,15 +88,15 @@ android {
             if (variant.buildType in setOf("preview", "release")) variant.applicationId.set("com.natiq.keyboard")
             variant.outputs.forEach { output ->
                 if (variant.buildType == "release") {
-                    output.versionCode.set(4205)
-                    output.versionName.set("1.0.1")
+                    output.versionCode.set(4206)
+                    output.versionName.set("1.0.2")
                 }
                 if (variant.buildType == "preview") {
                     output.versionCode.set(4203)
                     output.versionName.set("0.1.1-preview")
                 }
                 if (output is com.android.build.api.variant.impl.VariantOutputImpl) {
-                    output.outputFileName = if (variant.buildType == "release") "NATIQ-V1.0.1-unsigned.apk" else if (variant.buildType == "preview") "NATIQ-Preview-V0.1.1.apk" else "HeliBoard_${defaultConfig.versionName}-${variant.buildType}.apk"
+                    output.outputFileName = if (variant.buildType == "release") "NATIQ-V1.0.2-unsigned.apk" else if (variant.buildType == "preview") "NATIQ-Preview-V0.1.1.apk" else "HeliBoard_${defaultConfig.versionName}-${variant.buildType}.apk"
                 }
             }
         }

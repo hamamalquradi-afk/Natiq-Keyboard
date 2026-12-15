@@ -201,6 +201,7 @@ fun <T: Any?> SearchScreen(
                         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
                     ) { innerPadding ->
                         LazyColumn(contentPadding = innerPadding) {
+                            if (items.isEmpty()) item { Text(stringResource(R.string.nx_empty), Modifier.padding(20.dp)) }
                             items(items) {
                                 itemContent(it)
                             }

@@ -188,6 +188,10 @@ public class LatinIME extends InputMethodService implements
 
     void finishNatiqVoiceComposition() { mInputLogic.mConnection.finishComposingText(); }
 
+    void showNatiqLevel(String language, int value) {
+        if (mSuggestionStripView != null) mSuggestionStripView.setNatiqLevel(language, value);
+    }
+
     void showNatiqVoiceStatus(boolean active, int text) {
         if (mSuggestionStripView != null) mSuggestionStripView.setNatiqVoiceStatus(active, text);
     }

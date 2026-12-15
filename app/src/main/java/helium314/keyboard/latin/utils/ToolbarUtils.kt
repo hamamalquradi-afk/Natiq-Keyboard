@@ -19,15 +19,28 @@ import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ToolbarKey.*
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.util.EnumMap
 import java.util.Locale
 
-fun createToolbarKey(context: Context, key: ToolbarKey): ImageButton {
-    val button = ImageButton(context, null, R.attr.suggestionWordStyle)
-    button.scaleType = ImageView.ScaleType.CENTER
+@JvmOverloads
+fun createToolbarKey(context: Context, key: ToolbarKey, label: Boolean = false): ImageButton {
+    val button = if (!label) ImageButton(context, null, R.attr.suggestionWordStyle) else
+        object : ImageButton(context, null, R.attr.suggestionWordStyle) {
+            private val ink = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                textAlign = android.graphics.Paint.Align.CENTER
+                textSize = resources.displayMetrics.scaledDensity * 11
+                color = Settings.getValues().mColors.get(helium314.keyboard.latin.common.ColorType.TOOL_BAR_KEY)
+            }
+            private val caption by lazy {
+                android.text.TextUtils.ellipsize(contentDescription, ink, (width-6).coerceAtLeast(1).toFloat(),
+                    android.text.TextUtils.TruncateAt.END).toString()
+            }
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                canvas.drawText(caption,width/2f,height-ink.descent,ink)
+            }
+        }.apply { setPadding(0,0,0,(resources.displayMetrics.scaledDensity*13).toInt()) }
+    button.scaleType = if(label) ImageView.ScaleType.CENTER_INSIDE else ImageView.ScaleType.CENTER
     button.tag = key
     button.contentDescription = key.name.lowercase().getStringResourceOrName("", context)
     setToolbarButtonActivatedState(button)
@@ -44,10 +57,10 @@ fun setToolbarButtonsActivatedStateOnPrefChange(buttonsGroup: ViewGroup, key: St
         && key?.startsWith(Settings.PREF_ONE_HANDED_MODE_PREFIX) == false)
         return
 
-    GlobalScope.launch {
-        delay(10) // need to wait until SettingsValues are reloaded
-        buttonsGroup.forEach { if (it is ImageButton) setToolbarButtonActivatedState(it) }
-    }
+    if (buttonsGroup.isAttachedToWindow) buttonsGroup.postDelayed({
+        if (buttonsGroup.isAttachedToWindow)
+            buttonsGroup.forEach { if (it is ImageButton) setToolbarButtonActivatedState(it) }
+    }, 10)
 }
 
 private fun setToolbarButtonActivatedState(button: ImageButton) {

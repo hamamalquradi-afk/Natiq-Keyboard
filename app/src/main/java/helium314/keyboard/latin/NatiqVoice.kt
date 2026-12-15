@@ -215,6 +215,7 @@ internal class NatiqVoice @JvmOverloads constructor(
         override fun onReadyForSpeech(params: Bundle?) {
             if (!callbackAllowed(id)) return
             ime.showNatiqVoiceStatus(true, R.string.natiq_voice_speak)
+            ime.showNatiqLevel(locale.language,0)
             // Announce readiness once per user-started session, not on each provider reconnect.
             if (!announcedStart) {
                 announcedStart = true
@@ -296,7 +297,13 @@ internal class NatiqVoice @JvmOverloads constructor(
                 error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT))
             else stop(true, R.string.natiq_voice_stopped)
         }
-        override fun onRmsChanged(rmsdB: Float) = Unit
+        private var lastMeter = 0L
+        override fun onRmsChanged(rmsdB: Float) {
+            val now=android.os.SystemClock.uptimeMillis()
+            if (!rmsdB.isFinite() || now-lastMeter<100 || id!=generation || !active) return
+            lastMeter=now
+            ime.showNatiqLevel(locale.language,((rmsdB+2)*5).toInt().coerceIn(0,100))
+        }
         override fun onBufferReceived(buffer: ByteArray?) = Unit
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
     }

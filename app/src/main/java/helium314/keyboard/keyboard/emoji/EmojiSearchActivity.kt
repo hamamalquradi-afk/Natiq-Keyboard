@@ -236,7 +236,7 @@ class EmojiSearchActivity : ComponentActivity() {
                             if (favorites.isEmpty()) {
                                 Text(stringResource(R.string.natiq_emoji_empty), color = Color(colors.get(ColorType.EMOJI_KEY_TEXT)))
                             }
-                            LazyRow(modifier = Modifier.fillMaxWidth()) {
+                            LazyRow(modifier = Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp),contentPadding=PaddingValues(horizontal=6.dp)) {
                                 items(favorites, key = { it }) { emoji ->
                                     TextButton(onClick = {
                                         if (editFavorites) toggleFavorite(emoji)
@@ -244,11 +244,13 @@ class EmojiSearchActivity : ComponentActivity() {
                                             directEmoji = emoji
                                             finish()
                                         }
-                                    }) { Text(emoji, fontSize = 24.sp) }
+                                    },contentPadding=PaddingValues(8.dp),colors=androidx.compose.material3.ButtonDefaults.textButtonColors(
+                                        containerColor=Color(colors.get(ColorType.EMOJI_KEY_TEXT)).copy(alpha=.09f)
+                                    )) { Text(emoji, fontSize = 25.sp,color=Color(colors.get(ColorType.EMOJI_KEY_TEXT))) }
                                 }
                             }
                         } else if (fallbackEmoji.isNotEmpty()) {
-                            LazyRow(modifier = Modifier.fillMaxWidth()) {
+                            LazyRow(modifier = Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp),contentPadding=PaddingValues(horizontal=6.dp)) {
                                 items(fallbackEmoji, key = { it }) { emoji ->
                                     TextButton(onClick = {
                                         if (editFavorites && favoritesEnabled) toggleFavorite(emoji)
@@ -256,7 +258,9 @@ class EmojiSearchActivity : ComponentActivity() {
                                             directEmoji = emoji
                                             finish()
                                         }
-                                    }) { Text(emoji, fontSize = 24.sp) }
+                                    },contentPadding=PaddingValues(8.dp),colors=androidx.compose.material3.ButtonDefaults.textButtonColors(
+                                        containerColor=Color(colors.get(ColorType.EMOJI_KEY_TEXT)).copy(alpha=.09f)
+                                    )) { Text(emoji, fontSize = 25.sp,color=Color(colors.get(ColorType.EMOJI_KEY_TEXT))) }
                                 }
                             }
                         } else {

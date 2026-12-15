@@ -5,6 +5,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import helium314.keyboard.latin.settings.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -116,6 +121,7 @@ private fun KeyboardScaleDialog(
                                 }
                         }
                     }
+                    helium314.keyboard.settings.TestField()
                     variants.forEachIndexed { i, variant ->
                         val key = keys[i]
                         var sliderPosition by remember { mutableFloatStateOf(prefs.getFloat(key, defaultValues[i])) }
@@ -131,6 +137,7 @@ private fun KeyboardScaleDialog(
                         // default animations make the dialog flash (see also DictionaryDialog)
                         AnimatedVisibility(visible, exit = fadeOut(), enter = fadeIn()) {
                             WithSmallTitle(variant.ifEmpty { stringResource(R.string.button_default) }) {
+                                ScaleSketch(baseKey,sliderPosition)
                                 Slider(
                                     value = sliderPosition,
                                     onValueChange = { sliderPosition = it },
@@ -199,5 +206,26 @@ private fun Preview() {
             dimensions = listOf("landscape", "split", "folded"),
             baseKey = ""
         )
+    }
+}
+
+@Composable
+private fun ScaleSketch(key:String, scale:Float) {
+    val color = MaterialTheme.colorScheme.primary
+    fun factor(name:String) = if (key==name) scale else 1f
+    Canvas(Modifier.fillMaxWidth().height(90.dp)) {
+        val row = size.height / 8f * factor(Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX)
+        val bottom = size.height * .04f * factor(Settings.PREF_BOTTOM_PADDING_SCALE_PREFIX)
+        val side = size.width * .035f * factor(Settings.PREF_SIDE_PADDING_SCALE_PREFIX)
+        val split = if(key==Settings.PREF_SPLIT_SPACER_SCALE_PREFIX) size.width*.13f*scale else 0f
+        val cell = (size.width - 2*side - split)/10
+        val gap = minOf(cell,row)*.12f*factor(Settings.PREF_KEY_GAP_SCALE_PREFIX)
+        val last = row*factor(Settings.PREF_BOTTOM_ROW_SCALE_PREFIX)
+        for (i in 0..3) for(j in 0..9) {
+            val x=side+j*cell+(if(j>=5) split else 0f)
+            val y=size.height-bottom-last-(3-i)*row
+            drawRoundRect(if(i==3)color else color.copy(alpha=.65f),Offset(x+gap/2,y),
+                Size(cell-gap,(if(i==3)last else row)-gap),CornerRadius(3f,3f))
+        }
     }
 }

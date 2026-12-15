@@ -6,12 +6,12 @@ object Links {
     const val DICTIONARY_DOWNLOAD_SUFFIX = "/raw/branch/main/"
     const val DICTIONARY_NORMAL_SUFFIX = "dictionaries/"
     const val DICTIONARY_EMOJI_CLDR_SUFFIX = "emoji_cldr_signal_dictionaries/"
-    const val GITHUB = "https://github.com/HeliBorg/HeliBoard"
-    const val LICENSE = "$GITHUB/blob/main/LICENSE"
-    const val WIKI_URL = "$GITHUB/wiki"
-    const val LAYOUT_WIKI_URL = "$WIKI_URL/2.-Layouts"
-    const val CUSTOM_LAYOUTS = "$GITHUB/discussions/categories/custom-layout"
-    const val CUSTOM_COLORS = "$GITHUB/discussions/categories/custom-colors"
+    const val GITHUB = "https://github.com/hamamalquradi-afk/Natiq-Keyboard"
+    const val LICENSE = "$GITHUB/blob/integration/natiq-v1.0-simple-first/LICENSE"
+    const val WIKI_URL = "$GITHUB/blob/integration/natiq-v1.0-simple-first/docs/USER_GUIDE.md"
+    const val LAYOUT_WIKI_URL = "$GITHUB/blob/integration/natiq-v1.0-simple-first/layouts.md"
+    const val CUSTOM_LAYOUTS = "$GITHUB/issues"
+    const val CUSTOM_COLORS = "$GITHUB/issues"
     const val GESTURE_DATA_VIDEO_PEERTUBE = "https://makertube.net/w/cQECfDkuLGR9eUQquUEo4K"
     const val GESTURE_DATA_VIDEO_YOUTUBE = "https://youtu.be/CyjumVTWtJA"
     const val GESTURE_DATA_WIKI = "$WIKI_URL/Tutorial:-How-to-Contribute-Gesture-Data"
@@ -19,7 +19,7 @@ object Links {
     const val BACKGROUND_GESTURE_DATA_VIDEO_YOUTUBE = "https://youtu.be/VJLzVEhY2PY"
     const val BACKGROUND_GESTURE_DATA_WIKI = "$WIKI_URL/Background-Gesture-Data-Gathering"
     const val SWIPE_O_SCOPE = "https://codeberg.org/eclexic/swipe-o-scope"
-    const val COMMUNITY_LINKS = "$GITHUB#to-community"
+    const val COMMUNITY_LINKS = "$GITHUB/issues"
 }
 
 val combiningRange = 0x300..0x35b

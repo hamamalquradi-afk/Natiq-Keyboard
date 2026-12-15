@@ -37,7 +37,7 @@
     <string name="natiq_ui_downloaded">Downloaded</string>
     <string name="natiq_ui_personal">Personal</string>
     <string name="natiq_ui_newest">Newest</string>
-    <string name="natiq_ui_popular_editor_picks">Popular · editor picks</string>
+    <string name="natiq_ui_popular_editor_picks">Editor picks</string>
     <string name="natiq_ui_fetch_the_index_only_from_github_the_server_">Fetch the index only from GitHub? The server sees your IP address. No typing data is sent.</string>
     <string name="natiq_ui_new_themes">New themes </string>
     <string name="natiq_ui_refresh">Refresh</string>

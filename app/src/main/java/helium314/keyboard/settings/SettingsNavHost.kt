@@ -2,6 +2,11 @@
 package helium314.keyboard.settings
 
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.ui.Modifier
+import androidx.navigation.compose.currentBackStackEntryAsState
+import helium314.keyboard.latin.R
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
@@ -57,14 +62,25 @@ fun SettingsNavHost(
         if (!navController.popBackStack()) onClickBack()
     }
 
+    val route=navController.currentBackStackEntryAsState().value?.destination?.route
+    Column(Modifier.fillMaxSize()) {
+    Box(Modifier.weight(1f)) {
     NavHost(
         navController = navController,
-        startDestination = startDestination ?: SettingsDestination.Settings,
+        startDestination = startDestination ?: if (helium314.keyboard.latin.BuildConfig.NATIQ) "home" else SettingsDestination.Settings,
         enterTransition = { slideInHorizontally(initialOffsetX = { +it * dir }, animationSpec = animation) },
         exitTransition = { slideOutHorizontally(targetOffsetX = { -it * dir }, animationSpec = animation) },
         popEnterTransition = { slideInHorizontally(initialOffsetX = { -it * dir }, animationSpec = animation) },
         popExitTransition = { slideOutHorizontally(targetOffsetX = { +it * dir }, animationSpec = animation) }
     ) {
+        composable("home") { ProductHome { navController.navigate(it) { launchSingleTop = true } } }
+        composable("gallery") { helium314.keyboard.settings.screens.Gallery(
+            LocalContext.current.getString(helium314.keyboard.latin.R.string.nx_themes), ::goBack) }
+        composable("developer") { DeveloperPage(::goBack) }
+        composable("vault") { SearchSettingsScreen(::goBack,LocalContext.current.getString(R.string.nx_clipboard),
+            listOf(helium314.keyboard.settings.screens.NATIQ_MANAGE_CLIPBOARD,
+                helium314.keyboard.settings.screens.NATIQ_CLIPBOARD_LOCK,helium314.keyboard.latin.database.NATIQ_RETENTION)) }
+        composable("voice") { VoicePage(::goBack) }
         composable(SettingsDestination.Settings) {
             MainSettingsScreen(
                 onClickAbout = { navController.navigate(SettingsDestination.About) },
@@ -140,8 +156,21 @@ fun SettingsNavHost(
             SubtypeScreen(initialSubtype = it.arguments?.getString("subtype")!!.toSettingsSubtype(), onClickBack = ::goBack)
         }
     }
-    if (target.value != SettingsDestination.Settings/* && target.value != navController.currentBackStackEntry?.destination?.route*/)
-        navController.navigate(route = target.value)
+    }
+    val tabs=listOf("home" to R.string.nx_home,"gallery" to R.string.nx_themes,SettingsDestination.Settings to R.string.nx_settings)
+    if (helium314.keyboard.latin.BuildConfig.NATIQ && tabs.any { it.first==route } && startDestination==null)
+        NavigationBar {
+            tabs.forEachIndexed { index,(path,label) ->
+                NavigationBarItem(selected=route==path,onClick={
+                    if(route!=path) navController.navigate(path) { popUpTo("home"); launchSingleTop=true }
+                },icon={ Text(listOf("⌂","◈","⚙")[index]) },label={Text(LocalContext.current.getString(label))})
+            }
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(target.value) {
+        if (target.value != SettingsDestination.Settings)
+            navController.navigate(target.value) { launchSingleTop = true }
+    }
 }
 
 object SettingsDestination {

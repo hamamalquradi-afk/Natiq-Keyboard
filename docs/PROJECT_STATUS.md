@@ -761,3 +761,7 @@ Integration base 44f2ee07f3aee4cb531736d5ff3c5ffe77763bb7. Release com.natiq.key
 [Platform run 49413880254](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/49413880254) used identical Preview and test APK digests on all three emulators. Mandatory results were 41/43 on 26, 40/43 on 31 and 40/43 on 35. The optional credential case timed out before PIN entry on 35. The new mixed-text Ctrl actions passed everywhere. Cleanup must remove only that test's synthetic copy. Computer mode must be visible before resolving the shared Ctrl label. The page switch changes layout on press and hit-tests again at the same coordinates, so both bottom rows need matching geometry. These corrections require another authorized verification round.
 
 All three emulators decoded 488 previews, reopened 10,001 encrypted text rows and ran the small bilingual prediction probe. Top-three hits per 12 sentences changed from 0 to 8 for ar-YE and en-GB and from 2 to 8 for en-US. No physical acceptance or production APK from this run.
+
+## NATIQ-MASTER-UPGRADE-010 · 1.0.2 / 4206
+
+Base 35df465040f460979a6237d20e194a870a55c399. [Implementation and acceptance matrix](NATIQ-010.md). The two integration-branch workflows are the single planned round. Trust the reports for the exact source SHA. Owner signing, real device acceptance and the [translation gate](TRANSLATION.md) remain outstanding.

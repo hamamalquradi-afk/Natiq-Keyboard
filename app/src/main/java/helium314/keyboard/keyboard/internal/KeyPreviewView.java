@@ -43,6 +43,30 @@ public class KeyPreviewView extends TextView {
         setGravity(Gravity.CENTER);
     }
 
+    private float mStudioRadius;
+    private final android.view.ViewOutlineProvider mStudioOutline = new android.view.ViewOutlineProvider() {
+        @Override public void getOutline(android.view.View view, android.graphics.Outline outline) {
+            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), mStudioRadius);
+        }
+    };
+
+    void applyStudio(helium314.keyboard.keyboard.StudioStyle style) {
+        if (style == null || style.getRadius() < 0) {
+            if (getOutlineProvider() == mStudioOutline) {
+                setClipToOutline(false);
+                setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+                setBackgroundTintList(null);
+            }
+            return;
+        }
+        mStudioRadius = style.getRadius() * getResources().getDisplayMetrics().density;
+        setOutlineProvider(mStudioOutline);
+        setClipToOutline(true);
+        invalidateOutline();
+        setBackgroundTintList(android.content.res.ColorStateList.valueOf(style.getFunction()));
+        setTextColor(style.getText());
+    }
+
     public void setPreviewVisual(final Key key, final KeyboardIconsSet iconsSet, final KeyDrawParams drawParams) {
         // What we show as preview should match what we show on a key top in onDraw().
         if (key.getIconName() != null) {
@@ -52,9 +76,11 @@ public class KeyPreviewView extends TextView {
         }
 
         setCompoundDrawables(null, null, null, null);
+        final var style = Settings.getValues().mColors instanceof helium314.keyboard.latin.common.DefaultColors colors
+                ? colors.getStudio() : null;
         setTextColor(drawParams.mPreviewTextColor);
         setTextSize(TypedValue.COMPLEX_UNIT_PX, key.selectPreviewTextSize(drawParams)
-                * Settings.getValues().mFontSizeMultiplier);
+                * Settings.getValues().mFontSizeMultiplier * (style == null ? 1f : style.getScale() / 100f));
         KeyboardTypeface.applyToTextView(this, key.getPreviewLabel(), key.selectPreviewTypeface(drawParams));
         // TODO Should take care of temporaryShiftLabel here.
         setTextAndScaleX(key.getPreviewLabel());

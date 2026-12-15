@@ -13,6 +13,42 @@ import org.junit.Test
 class NatiqArchivePlatformTest {
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
 
+    @Test fun vectorPlatesRenderDistinctAndSurviveExchange() {
+        val digests = mutableSetOf<String>()
+        assertEquals(10, StudioCollection.names.distinct().size)
+        for (i in StudioCollection.names.indices) {
+            val style = StudioCollection.style(i,false).checked()
+            assertNotEquals(style.name, StudioCollection.style(i,true).checked().name)
+            val output = java.io.ByteArrayOutputStream()
+            exportTheme(ctx,style,output)
+            assertEquals(style,importTheme(ctx,output.toByteArray().inputStream()))
+            val bitmap=android.graphics.Bitmap.createBitmap(320,160,android.graphics.Bitmap.Config.ARGB_8888)
+            val plate = StudioDrawable(ctx,style.copy(bg=android.graphics.Color.BLACK,
+                tools=android.graphics.Color.WHITE,effect=0),null)
+            plate.setBounds(0,0,320,160)
+            plate.draw(android.graphics.Canvas(bitmap))
+            val bytes=java.nio.ByteBuffer.allocate(bitmap.byteCount)
+            bitmap.copyPixelsToBuffer(bytes)
+            assertTrue(digests.add(bytes.array().artHash()))
+            bitmap.recycle()
+        }
+        val legacy = Json.decodeFromString<StudioStyle>("{}").checked()
+        assertEquals(-1,legacy.radius)
+        assertTrue(runCatching { legacy.copy(motif=11).checked() }.isFailure)
+        assertTrue(runCatching { legacy.copy(outline=4).checked() }.isFailure)
+    }
+
+    @Test fun productResourcesMatchApprovedIdentity() {
+        fun name(language:String):String {
+            val config=android.content.res.Configuration(ctx.resources.configuration)
+            config.setLocale(java.util.Locale(language))
+            return ctx.createConfigurationContext(config).getString(R.string.nx_bio_0)
+        }
+        assertEquals("همام القراضي",name("ar"))
+        assertEquals("Hammam Al-Qaradhi",name("en"))
+        assertEquals("com.natiq.keyboard",ctx.packageName)
+    }
+
     @Test fun catalogHasAllApprovedCollectionsAndDistinctDigests() {
         val items = ctx.assets.open("natiq-gallery.tsv").bufferedReader().useLines { lines ->
             lines.map { GalleryItem(it) }.toList()

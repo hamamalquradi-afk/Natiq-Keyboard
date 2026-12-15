@@ -20,6 +20,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -70,15 +74,26 @@ fun <T: Any> ReorderDialog(
                     ) { dragging ->
                         val elevation by animateDpAsState(if (dragging) 4.dp else 0.dp)
                         Surface(shadowElevation = elevation) {
+                            val earlier=stringResource(R.string.nx_up)
+                            val later=stringResource(R.string.nx_down)
+                            fun shift(delta:Int):Boolean {
+                                val at=reorderableItems.indexOfFirst { getKey(it)==getKey(item) }
+                                if (at<0 || at+delta !in reorderableItems.indices) return false
+                                reorderableItems=reorderableItems.toMutableList().apply { add(at+delta,removeAt(at)) }
+                                return true
+                            }
                             Row(
                                 modifier = Modifier
                                     .longPressDraggableHandle()
-                                    .heightIn(min = 36.dp),
+                                    .semantics { customActions=listOf(
+                                        CustomAccessibilityAction(earlier) { shift(-1) },
+                                        CustomAccessibilityAction(later) { shift(1) }) }
+                                    .heightIn(min = 48.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     painterResource(R.drawable.ic_drag_indicator),
-                                    "Reorder",
+                                    null,
                                     Modifier.padding(end = 6.dp),
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 )

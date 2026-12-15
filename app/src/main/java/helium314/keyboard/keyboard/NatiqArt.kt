@@ -36,11 +36,14 @@ data class StudioStyle(
     val effect: Int = 0, val speed: Int = 50, val density: Int = 12,
     val opacity: Int = 84, val light: Int = 100, val x: Int = 50, val y: Int = 50,
     val font: Int = 0, val scale: Int = 100, val shadow: Int = 0, val borders: Boolean = true,
-    val photoAlpha: Int = 100, val blur: Int = 0, val gif: Boolean = false
+    val photoAlpha: Int = 100, val blur: Int = 0, val gif: Boolean = false,
+    val radius: Int = -1, val outline: Int = 0, val motif: Int = 0,
+    val fit: Boolean = false, val highlight: Boolean = true
 ) {
     fun checked() = apply {
         require(listOf(bg,key,function,accent,text,suggestions,tools).all { Color.alpha(it)==255 })
         require(name.isNotBlank() && name.length <= 80 && (art.isEmpty() || art.matches(Regex("[a-f0-9]{64}"))))
+        require(radius in -1..32 && outline in 0..3 && motif in 0..10)
         require(!gif || art.isNotEmpty())
         require(effect != 8 || gif)
         require(effect in 0..8 && speed in 1..100 && density in 1..32 && opacity in 35..100)
@@ -170,6 +173,7 @@ internal class StudioDrawable(ctx: Context, private val s: StudioStyle, bitmap: 
         cubicTo(.6f,-1.5f,2f,-.4f,0f,1f)
         close()
     }
+    private val plate = if (s.motif == 0) null else StudioCollection.plate(s.motif)
     private val dst = RectF()
     private var nextCheck = 0L
     private var allowed = false
@@ -202,11 +206,21 @@ internal class StudioDrawable(ctx: Context, private val s: StudioStyle, bitmap: 
         }
         val frame = if (moving && allowed) frames?.frame(now,s.speed) else null
         (frame ?: image)?.let {
-            val scale = maxOf(w/it.width,h/it.height)*1.15f
+            val scale = if (s.fit) minOf(w/it.width,h/it.height) else maxOf(w/it.width,h/it.height)*1.15f
             val dx = (w-it.width*scale)*s.x/100
             val dy = (h-it.height*scale)*s.y/100
             dst.set(dx,dy,dx+it.width*scale,dy+it.height*scale)
             canvas.drawBitmap(it,null,dst,photo)
+        }
+        plate?.let {
+            canvas.save()
+            canvas.scale(w/200f,h/100f)
+            paint.style=Paint.Style.STROKE
+            paint.strokeWidth=.65f
+            paint.color=ColorUtils.setAlphaComponent(s.tools,90)
+            canvas.drawPath(it,paint)
+            paint.style=Paint.Style.FILL
+            canvas.restore()
         }
         if (moving && allowed) {
             if (s.effect!=8) {
