@@ -765,3 +765,7 @@ All three emulators decoded 488 previews, reopened 10,001 encrypted text rows an
 ## NATIQ-MASTER-UPGRADE-010 · 1.0.2 / 4206
 
 Base 35df465040f460979a6237d20e194a870a55c399. [Implementation and acceptance matrix](NATIQ-010.md). The two integration-branch workflows are the single planned round. Trust the reports for the exact source SHA. Owner signing, real device acceptance and the [translation gate](TRANSLATION.md) remain outstanding.
+
+### 010 single round · de8a1354a530353165bdd4e7a4c46be56d3207f3
+
+[Integration](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/49561542388) and [platform](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/49561542247) both stopped at compilePreviewKotlin in ToolbarUtils.kt:40. Paint.descent() requires invocation. The follow-up calls the method and was checked against API 37.0 android.jar. No tests ran, no Release APK was built, and all acceptance remains pending explicit permission for a corrected round.

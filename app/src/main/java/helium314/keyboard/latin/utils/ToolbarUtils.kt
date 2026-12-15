@@ -37,7 +37,7 @@ fun createToolbarKey(context: Context, key: ToolbarKey, label: Boolean = false):
             }
             override fun onDraw(canvas: android.graphics.Canvas) {
                 super.onDraw(canvas)
-                canvas.drawText(caption,width/2f,height-ink.descent,ink)
+                canvas.drawText(caption,width/2f,height-ink.descent(),ink)
             }
         }.apply { setPadding(0,0,0,(resources.displayMetrics.scaledDensity*13).toInt()) }
     button.scaleType = if(label) ImageView.ScaleType.CENTER_INSIDE else ImageView.ScaleType.CENTER
