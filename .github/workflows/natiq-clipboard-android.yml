@@ -4,6 +4,9 @@ on:
     branches: ['integration/natiq-v1.0-simple-first']
     paths:
       - 'tools/natiq-translation/**'
+      - 'app/src/main/java/helium314/keyboard/latin/Translation*.kt'
+      - 'app/src/main/java/helium314/keyboard/latin/LocalEngine.kt'
+      - 'app/src/androidTest/**/NatiqTranslationPlatformTest.kt'
       - '.github/scripts/natiq-gradle-transient-retry.sh'
       - '.github/workflows/natiq-clipboard-android.yml'
       - '.github/scripts/natiq-clipboard-android.sh'

@@ -25,87 +25,94 @@ class TranslationModels:ComponentActivity() {
     }
 
     @Composable private fun Screen() {
-        val preferences=remember { prefs() }
-        var wifi by remember { mutableStateOf(preferences.getBoolean("nx_wifi",false)) }
-        var query by remember { mutableStateOf("") }
-        var active by remember { mutableStateOf<Job?>(null) }
-        val scope=rememberCoroutineScope()
         Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             TextButton({finish()}) { Text(stringResource(R.string.mt_close)) }
             Text(stringResource(R.string.mt_models),style=MaterialTheme.typography.headlineSmall)
             if(!LanguagePack.supported(this@TranslationModels)) {
                 Text(stringResource(R.string.nx_blocked))
-                return@Column
+            } else {
+                Packs()
             }
-            Text(stringResource(R.string.mt_notice))
-            Text("Slimt · Mozilla Firefox Translations 2.2 · MPL-2.0")
-            OutlinedTextField(query,{query=it.take(48)},label={Text(stringResource(R.string.mt_search))},singleLine=true)
-            FilterChip(wifi,{wifi=!wifi;preferences.edit().putBoolean("nx_wifi",wifi).apply()},
-                { Text(stringResource(R.string.nx_wifi)) },enabled=active==null)
-            LanguagePack.packs.forEach { pack ->
-                key(pack.direction) {
-                    val ar=stringResource(R.string.mt_ar)
-                    val en=stringResource(R.string.mt_en)
-                    val title=if(pack.direction=="aren") "$ar → $en" else "$en → $ar"
-                    var ready by remember { mutableStateOf(false) }
-                    var checked by remember { mutableStateOf(false) }
-                    var confirm by remember { mutableStateOf(false) }
-                    var busy by remember { mutableStateOf(false) }
-                    var failed by remember { mutableStateOf(false) }
-                    var amount by remember { mutableLongStateOf(0L) }
-                    suspend fun inspect() = withContext(Dispatchers.IO) {
-                        val ctx=this@TranslationModels
-                        ready=pack.verified(pack.folder(ctx))
-                        amount=if(ready)pack.bytes else pack.downloaded(ctx)
-                        checked=true
+        }
+    }
+
+    @Composable private fun Packs() {
+        val preferences=remember { prefs() }
+        var wifi by remember { mutableStateOf(preferences.getBoolean("nx_wifi",false)) }
+        var query by remember { mutableStateOf("") }
+        val transfer = remember { mutableStateOf<Job?>(null) }
+        Text(stringResource(R.string.mt_notice))
+        Text("Slimt · Mozilla Firefox Translations 2.2 · MPL-2.0")
+        OutlinedTextField(query,{query=it.take(48)},label={Text(stringResource(R.string.mt_search))},singleLine=true)
+        FilterChip(wifi,{wifi=!wifi;preferences.edit().putBoolean("nx_wifi",wifi).apply()},
+            { Text(stringResource(R.string.nx_wifi)) },enabled=transfer.value==null)
+        for(pack in LanguagePack.packs) {
+            key(pack.direction) { PackRow(pack,query,wifi,transfer) }
+        }
+    }
+
+    @Composable private fun PackRow(pack:LanguagePack,query:String,wifi:Boolean,transfer:MutableState<Job?>) {
+        var active by transfer
+        val scope=rememberCoroutineScope()
+        val ar=stringResource(R.string.mt_ar)
+        val en=stringResource(R.string.mt_en)
+        val title=if(pack.direction=="aren") "$ar → $en" else "$en → $ar"
+        var ready by remember { mutableStateOf(false) }
+        var checked by remember { mutableStateOf(false) }
+        var confirm by remember { mutableStateOf(false) }
+        var busy by remember { mutableStateOf(false) }
+        var failed by remember { mutableStateOf(false) }
+        var amount by remember { mutableLongStateOf(0L) }
+        suspend fun inspect() = withContext(Dispatchers.IO) {
+            val ctx=this@TranslationModels
+            ready=pack.verified(pack.folder(ctx))
+            amount=if(ready)pack.bytes else pack.downloaded(ctx)
+            checked=true
+        }
+        LaunchedEffect(pack) { inspect() }
+        fun runTransfer(remove:Boolean) {
+            if(active!=null)return
+            failed=false
+            busy=true
+            active=scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        if(remove)pack.erase(this@TranslationModels)
+                        else pack.install(this@TranslationModels,wifi) { amount=it }
                     }
-                    LaunchedEffect(pack) { inspect() }
-                    fun runTransfer(remove:Boolean) {
-                        if(active!=null)return
-                        failed=false
-                        busy=true
-                        active=scope.launch {
-                            try {
-                                withContext(Dispatchers.IO) {
-                                    if(remove)pack.erase(this@TranslationModels)
-                                    else pack.install(this@TranslationModels,wifi) { amount=it }
-                                }
-                            } catch(e:CancellationException) { throw e }
-                            catch(_:Exception) { failed=true }
-                            finally {
-                                withContext(NonCancellable) {
-                                    try { inspect() } catch(_:Exception) { failed=true }
-                                    busy=false
-                                    active=null
-                                }
-                            }
-                        }
+                } catch(e:CancellationException) { throw e }
+                catch(_:Exception) { failed=true }
+                finally {
+                    withContext(NonCancellable) {
+                        try { inspect() } catch(_:Exception) { failed=true }
+                        busy=false
+                        active=null
                     }
-                    if(!busy && !"$title ${pack.direction}".contains(query.trim(),true))return@key
-                    HorizontalDivider()
-                    Text(title,style=MaterialTheme.typography.titleLarge)
-                    Text("$amount / ${pack.bytes} B")
-                    if(!checked || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if(ready)Text(stringResource(R.string.mt_ready))
-                    if(failed)Text(stringResource(R.string.mt_failed),color=MaterialTheme.colorScheme.error)
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        if(busy) TextButton({active?.cancel()}) { Text(stringResource(R.string.nx_pause)) }
-                        else {
-                            if(!ready) Button({runTransfer(false)},enabled=checked && active==null) {
-                                Text(stringResource(if(failed)R.string.nx_retry else if(amount>0)R.string.nx_resume else R.string.mt_download))
-                            }
-                            if(ready || amount>0 || failed) TextButton({confirm=true},enabled=active==null) {
-                                Text(stringResource(if(ready)R.string.mt_delete else R.string.nx_discard))
-                            }
-                            if(ready)TextButton({scope.launch { inspect() }},enabled=active==null) { Text(stringResource(R.string.mt_check)) }
-                        }
-                    }
-                    if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text(title)},
-                        confirmButton={TextButton({confirm=false;runTransfer(true)}) {Text(stringResource(R.string.mt_delete))}},
-                        dismissButton={TextButton({confirm=false}) {Text(stringResource(R.string.mt_cancel))}})
                 }
             }
         }
+        if(!busy && !"$title ${pack.direction}".contains(query.trim(),true)) return
+        HorizontalDivider()
+        Text(title,style=MaterialTheme.typography.titleLarge)
+        Text("$amount / ${pack.bytes} B")
+        if(!checked || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if(ready)Text(stringResource(R.string.mt_ready))
+        if(failed)Text(stringResource(R.string.mt_failed),color=MaterialTheme.colorScheme.error)
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            if(busy) TextButton({active?.cancel()}) { Text(stringResource(R.string.nx_pause)) }
+            else {
+                if(!ready) Button({runTransfer(false)},enabled=checked && active==null) {
+                    Text(stringResource(if(failed)R.string.nx_retry else if(amount>0)R.string.nx_resume else R.string.mt_download))
+                }
+                if(ready || amount>0 || failed) TextButton({confirm=true},enabled=active==null) {
+                    Text(stringResource(if(ready)R.string.mt_delete else R.string.nx_discard))
+                }
+                if(ready)TextButton({scope.launch { inspect() }},enabled=active==null) { Text(stringResource(R.string.mt_check)) }
+            }
+        }
+        if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text(title)},
+            confirmButton={TextButton({confirm=false;runTransfer(true)}) {Text(stringResource(R.string.mt_delete))}},
+            dismissButton={TextButton({confirm=false}) {Text(stringResource(R.string.mt_cancel))}})
     }
 }
