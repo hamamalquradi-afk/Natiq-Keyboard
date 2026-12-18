@@ -78,6 +78,17 @@ class NatiqClipboardImeTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext
     private val automation = instrumentation.uiAutomation
+    private var readingSearchPanel = false
+
+    // Switching between the AndroidView grid and Compose results replaces virtual
+    // descendants without changing the window ID. Read a fresh accessibility tree.
+    private fun fixtureWindows(): List<AccessibilityWindowInfo> {
+        if (readingSearchPanel && android.os.Build.VERSION.SDK_INT > 26) {
+            if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
+            else automation.setServiceInfo(automation.serviceInfo)
+        }
+        return automation.currentFixtureWindows()
+    }
 
     // Keep this last in NAME_ASCENDING order: an incomplete clear could leave
     // the keyboard panel open, but must not alter the results of other cases.
@@ -507,7 +518,7 @@ class NatiqClipboardImeTest {
             var stableSince = 0L
             while (SystemClock.uptimeMillis() < deadline) {
                 val now = SystemClock.uptimeMillis()
-                val button = automation.currentFixtureWindows().firstNotNullOfOrNull { window ->
+                val button = fixtureWindows().firstNotNullOfOrNull { window ->
                     if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) null
                     else window.root?.takeIf { root ->
                         findNode(root) { it.packageName == app.packageName && it.text?.toString() == title } != null
@@ -574,7 +585,7 @@ class NatiqClipboardImeTest {
         }
         fun inputQuery(query: String) {
             awaitSearchFocus()
-            val field = checkNotNull(automation.currentFixtureWindows().firstNotNullOfOrNull { window ->
+            val field = checkNotNull(fixtureWindows().firstNotNullOfOrNull { window ->
                 if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION || !window.isFocused) null
                 else window.root?.let { root ->
                     findNode(root) { it.packageName == app.packageName && it.isEditable && it.isFocused }
@@ -599,6 +610,7 @@ class NatiqClipboardImeTest {
             automation.waitForIdle(300, 8_000)
         }
         try {
+            readingSearchPanel = true
             openSearch()
             inputQuery("ضَحِك")
             waitFor("emoji search query applied before editing favorites") {
@@ -644,6 +656,7 @@ class NatiqClipboardImeTest {
             keyBounds(app.getString(R.string.natiq_layout_menu))
             hostText(PREFIX + emoji + SUFFIX)
         } finally {
+            readingSearchPanel = false
             helium314.keyboard.keyboard.emoji.NatiqEmojiFavorites.save(prefs, previous)
         }
     }
@@ -1134,7 +1147,7 @@ class NatiqClipboardImeTest {
     ): Rect {
         val end = SystemClock.uptimeMillis() + 12_000
         while (SystemClock.uptimeMillis() < end) {
-            for (window in automation.currentFixtureWindows()) {
+            for (window in fixtureWindows()) {
                 if (!windowFilter(window)) continue
                 val root = window.root ?: continue
                 find(root, matches)?.let { return it }
@@ -1142,7 +1155,11 @@ class NatiqClipboardImeTest {
             SystemClock.sleep(100)
         }
         val visible = ArrayList<String>()
-        for (window in automation.currentFixtureWindows()) {
+        for (window in fixtureWindows()) {
+            if (readingSearchPanel && window.type == AccessibilityWindowInfo.TYPE_APPLICATION) {
+                val editor = window.root?.let { root -> findNode(root) { it.isEditable && it.packageName == app.packageName } }
+                visible.add(0, "search editor visible=${editor != null}, focused=${editor?.isFocused}, length=${editor?.text?.length}")
+            }
             window.root?.let { summarizeFixture(it, visible) }
         }
         if (diagnoseModes) {
