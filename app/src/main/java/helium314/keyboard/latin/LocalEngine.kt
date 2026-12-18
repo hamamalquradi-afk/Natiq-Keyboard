@@ -9,6 +9,9 @@ import android.os.*
 import androidx.annotation.Keep
 import helium314.keyboard.keyboard.*
 import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -78,9 +81,21 @@ class TranslationService:Service() {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO.limitedParallelism(1))
     private var pending:Job?=null
     private var loaded:LanguagePack?=null
+    // Ruy caches packed weights by address in thread-local storage. A new model can
+    // reuse those addresses. End the worker (including its arena) before switching.
+    private var worker:ExecutorService?=null
     private fun unload() {
-        if(loaded!=null) LocalEngine.release()
         loaded=null
+        val old=worker ?: return
+        worker=null
+        try {
+            old.submit { LocalEngine.release() }.get()
+        } catch (_:java.util.concurrent.ExecutionException) {
+            // A failed native library load also makes release unavailable.
+        } finally {
+            old.shutdown()
+            old.awaitTermination(5,TimeUnit.SECONDS)
+        }
     }
     private val receiver=Messenger(Handler(Looper.getMainLooper()) { msg ->
         val id=msg.what
@@ -95,15 +110,20 @@ class TranslationService:Service() {
                 if(loaded!=pack) {
                     unload()
                     check(pack.verified(dir))
+                    worker=Executors.newSingleThreadExecutor()
                     loaded=pack
                 }
                 ensureActive()
                 val data=input.toByteArray()
-                try { LocalEngine.translate(dir.path.toByteArray(),data)?.decodeToString(throwOnInvalidSequence=true) }
+                try {
+                    checkNotNull(worker).submit<ByteArray?> {
+                        LocalEngine.translate(dir.path.toByteArray(),data)
+                    }.get()?.decodeToString(throwOnInvalidSequence=true)
+                }
                 finally { data.fill(0) }
             } catch(e:CancellationException) { throw e }
-              catch(_:Exception) { null }
-              catch(_:LinkageError) { loaded=null;null }
+              catch(_:Exception) { unload();null }
+              catch(_:LinkageError) { unload();null }
               catch(_:OutOfMemoryError) { unload();null }
             ensureActive()
             try {

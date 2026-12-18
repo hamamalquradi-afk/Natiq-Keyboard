@@ -29,7 +29,9 @@ class NatiqTranslationPlatformTest {
         assertTrue(ctx.bindService(Intent(ctx,TranslationService::class.java),service,Context.BIND_AUTO_CREATE))
         try {
             val worker=Messenger(checkNotNull(binder.poll(30,TimeUnit.SECONDS)))
-            for((id,pack) in LanguagePack.packs.withIndex()) {
+            // Repeated swaps exercise allocator address reuse across both directions.
+            for(id in 0 until 6) {
+                val pack=LanguagePack.packs[id % LanguagePack.packs.size]
                 val stage=pack.stage(ctx)
                 assertFalse(pack.folder(ctx).exists())
                 assertTrue(stage.mkdirs())
@@ -51,7 +53,7 @@ class NatiqTranslationPlatformTest {
                     android.util.Log.i("NATIQ-MT-QA","direction=${pack.direction} firstMs=${SystemClock.elapsedRealtime()-t}")
                     assertEquals(id+1,response.first)
                     assertNotEquals(source,response.second)
-                    assertTrue(response.second.contains(if(arabic)"hospital" else "مستشفى",true))
+                    assertTrue("Incorrect synthetic translation on swap $id for ${pack.direction}", response.second.contains(if(arabic)"hospital" else "مستشفى",true))
                     val vocab=File(pack.folder(ctx),"vocab")
                     vocab.appendBytes(byteArrayOf(1))
                     assertFalse(pack.verified(pack.folder(ctx)))

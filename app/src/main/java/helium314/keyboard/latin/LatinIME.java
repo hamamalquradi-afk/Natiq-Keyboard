@@ -1349,7 +1349,10 @@ public class LatinIME extends InputMethodService implements
             return;
         }
         final int stripHeight = mKeyboardSwitcher.isShowingStripContainer() ? mKeyboardSwitcher.getStripContainer().getHeight() : 0;
-        int visibleTopY = inputHeight - visibleKeyboardView.getHeight() - stripHeight;
+        // The translation panel replaces the strip above the keyboard wrapper.
+        final View panel = translation == null ? null : mInputView.findViewById(R.id.natiq_translation_panel);
+        final int panelHeight = panel != null && panel.isShown() ? panel.getHeight() : 0;
+        int visibleTopY = inputHeight - visibleKeyboardView.getHeight() - stripHeight - panelHeight;
         if (Settings.getValues().mIsFloatingKeyboard)
             visibleTopY = getResources().getDisplayMetrics().heightPixels;
 
@@ -2215,7 +2218,7 @@ public class LatinIME extends InputMethodService implements
         switch (level) {
             case TRIM_MEMORY_RUNNING_LOW, TRIM_MEMORY_RUNNING_CRITICAL, TRIM_MEMORY_COMPLETE -> {
                 KeyboardLayoutSet.Companion.onSystemLocaleChanged(); // clears caches, nothing else
-                endTranslation();
+                if (translation != null) translation.trim();
                 helium314.keyboard.keyboard.NatiqArtKt.trimStudioCache();
                 mKeyboardSwitcher.trimMemory();
             }

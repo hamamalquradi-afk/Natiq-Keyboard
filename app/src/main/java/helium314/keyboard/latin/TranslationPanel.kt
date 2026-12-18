@@ -97,7 +97,16 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
         manual=start<0
         originalStrip?.visibility=View.GONE
         panel.setBackgroundColor(Color.rgb(40,32,45))
-        panel.addView(HorizontalScrollView(ime).apply { addView(controls) })
+        val bar=LinearLayout(ime)
+        bar.addView(Button(ime).apply {
+            setText(R.string.mt_close)
+            isAllCaps=false
+            isFocusable=false
+            setOnClickListener { ime.endTranslation() }
+        })
+        bar.addView(HorizontalScrollView(ime).apply { addView(controls) },
+            LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1f))
+        panel.addView(bar)
         panel.addView(source)
         panel.addView(status)
         panel.visibility=View.VISIBLE
@@ -115,7 +124,6 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
             source.text=filter.ifEmpty { ime.getString(R.string.mt_find) }
             return
         }
-        action(R.string.mt_close) { ime.endTranslation() }
         val ar=pair=="aren"
         action(if(ar)R.string.mt_ar else R.string.mt_en) { choose(1) }
         action(R.string.mt_swap) { change(if(ar)"enar" else "aren") }
@@ -315,6 +323,14 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
             if(draft.isNotBlank() && choosing==0)schedule()
         }
         return false
+    }
+    fun trim() {
+        if(closed || !bound)return
+        invalidate()
+        ime.unbindService(this)
+        bound=false
+        remote=null
+        status.setText(R.string.mt_ready)
     }
     fun close() {
         if(closed)return

@@ -548,12 +548,15 @@ class NatiqClipboardImeTest {
             }
             throw AssertionError("No stable visible control in the emoji search activity: $control")
         }
-        fun openFavorites() {
+        fun awaitSearchFocus() {
             // The title and tabs are published before the new Search IME takes focus.
             waitFor("focused emoji search editor before selecting favorites", windowFilter = {
                 it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused
             }) { it.packageName == app.packageName && it.isEditable && it.isFocused }
             automation.waitForIdle(300, 8_000)
+        }
+        fun openFavorites() {
+            awaitSearchFocus()
             activateSearchControl(R.string.natiq_emoji_favorites)
             waitFor("favorites selected in the emoji search activity") {
                 it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.natiq_emoji_search)
@@ -570,12 +573,13 @@ class NatiqClipboardImeTest {
             }
         }
         fun inputQuery(query: String) {
-            fun findEditor(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-                if (node.packageName == app.packageName && node.isEditable) return node
-                return (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let(::findEditor) }
-            }
-            waitFor("editable local emoji search") { it.packageName == app.packageName && it.isEditable }
-            val field = checkNotNull(automation.currentFixtureWindows().firstNotNullOfOrNull { it.root?.let(::findEditor) })
+            awaitSearchFocus()
+            val field = checkNotNull(automation.currentFixtureWindows().firstNotNullOfOrNull { window ->
+                if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION || !window.isFocused) null
+                else window.root?.let { root ->
+                    findNode(root) { it.packageName == app.packageName && it.isEditable && it.isFocused }
+                }
+            })
             val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, query) }
             assertTrue("Query entered in local emoji search", field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
         }
