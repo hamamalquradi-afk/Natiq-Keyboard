@@ -603,9 +603,16 @@ class NatiqClipboardSettingsTest {
                 previousQuery?.let { previous ->
                     val clear = app.getString(R.string.natiq_theme_search_clear)
                     val clearButton = awaitNode("clear current theme query") { label(it, clear) }
-                    tap(checkNotNull(clickableAncestor(clearButton)))
+                    val action = checkNotNull(clickableAncestor(clearButton))
+                    assertTrue("Only tap controls from NATIQ settings", action.packageName == app.packageName)
+                    assertFalse("Settings control has empty bounds", Rect().also(action::getBoundsInScreen).isEmpty)
+                    // The dialog recentres when the result list shrinks. Use the actual
+                    // clear action instead of coordinates captured during the transition.
+                    assertTrue("Theme clear control must accept the click",
+                        action.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                     awaitSettled("previous query cleared before entering another") { visible ->
-                        visible.none { canSetText(it) && label(it, previous) }
+                        visible.any(::canSetText) && visible.none { label(it, clear) } &&
+                            visible.none { canSetText(it) && label(it, previous) }
                     }
                 }
                 val field = awaitNode("editable theme search") { canSetText(it) }

@@ -467,13 +467,12 @@ class NatiqClipboardImeTest {
             while (SystemClock.uptimeMillis() < deadline) {
                 val now = SystemClock.uptimeMillis()
                 val button = automation.currentFixtureWindows().firstNotNullOfOrNull { window ->
-                    if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION || !window.isFocused) null
+                    if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) null
                     else window.root?.takeIf { root ->
                         findNode(root) { it.packageName == app.packageName && it.text?.toString() == title } != null
                     }?.let { root ->
                         findNode(root) {
-                            it.packageName == app.packageName && it.text?.toString() == control &&
-                                it.isClickable && it.isEnabled
+                            it.packageName == app.packageName && it.text?.toString() == control
                         }
                     }
                 }
@@ -484,11 +483,24 @@ class NatiqClipboardImeTest {
                 }
                 if (button != null && bounds != null && now - stableSince >= 250) {
                     android.util.Log.i("NatiqImeFixture", "activate visible emoji search control resource=$label")
-                    // Never substitute stale coordinates for an invalidated Compose node.
-                    // Reacquire only when no action was dispatched. Never toggle twice.
-                    if (button.refresh() && button.isVisibleToUser && button.isEnabled &&
-                        button.isClickable && button.text?.toString() == control &&
-                        button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+                    // Compose can expose the label separately from the button action.
+                    // Stay inside the rendered control, never dispatch to the whole panel.
+                    var target: AccessibilityNodeInfo? = button
+                    while (target != null && target.isVisibleToUser && target.packageName == app.packageName) {
+                        val rect = Rect().also(target::getBoundsInScreen)
+                        if (!rect.contains(bounds.centerX(), bounds.centerY()) ||
+                            rect.height() > bounds.height() * 4) break
+                        if (target.isEnabled && AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK in target.actionList &&
+                            target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+                        target = target.parent
+                    }
+                    // The button may expose only text. Confirm the label is still in the
+                    // same location before sending a real touch to its visible centre.
+                    if (button.refresh() && button.isVisibleToUser && button.text?.toString() == control &&
+                        Rect().also(button::getBoundsInScreen) == bounds) {
+                        tap(bounds)
+                        return
+                    }
                     previousBounds = null
                 }
                 SystemClock.sleep(75)
