@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
@@ -185,14 +186,17 @@ class EmojiSearchActivity : ComponentActivity() {
             LocalContext.current.setTheme(KeyboardTheme.getKeyboardTheme(this).mStyleId)
             Surface(modifier = Modifier.fillMaxSize(), color = Color(0x80000000)) {
                 var heightDp by remember { mutableStateOf(0.dp) }
-                Column(modifier = Modifier.fillMaxSize().clickable(onClick = { cancel("outside_tap") })
+                Column(modifier = Modifier.fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets(bottom = heightDp))),
                     verticalArrangement = Arrangement.Bottom
                 ) {
+                    // Only the uncovered area dismisses search. A clickable ancestor can
+                    // merge the panel semantics and intercept accessibility activations.
+                    Spacer(Modifier.fillMaxWidth().weight(1f).clickable { cancel("outside_tap") })
                     val localDensity = LocalDensity.current
                     var heightPx by remember { mutableIntStateOf(0) }
                     Column(modifier = Modifier.wrapContentHeight().background(Color(colors.get(ColorType.MAIN_BACKGROUND)))
-                        .clickable(false) {}.onGloballyPositioned {
+                        .onGloballyPositioned {
                             val bottom = it.localToScreen(Offset(0f, it.size.height.toFloat())).y.toInt()
                             imeVisible = bottom < screenHeight - 100
                             Log.d(TAG, "imeVisible: $imeVisible, firstSearchDone: $firstSearchDone, imeOpened: $imeOpened, " +

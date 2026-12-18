@@ -773,3 +773,9 @@ Base 35df465040f460979a6237d20e194a870a55c399. [Implementation and acceptance ma
 ## MASTER-UPGRADE-011
 
 Recovered de8a1354 with local f5e74db2 Paint.descent() fix. [Ledger](NATIQ-010.md) supersedes provisional IDs. See [assets](THEMES.md) and [measured local comparison](TRANSLATION.md). Candidate incomplete. Check Actions for this SHA. No production runtime, signed content successor, physical third-party image-delivery evidence or signed upgrade proof. Test with a backup before owner signing and in-place upgrade. Verify retention, locks, clip bytes, favorites, settings, personal dictionary and themes. Never uninstall to work around a certificate mismatch.
+
+### 011 verification at 833e62a1df88ae840ad512e35ecea8a6174227ef
+
+[Integration](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/49642532098) produced 225 focused and 296 full JVM results with zero failures, errors or skips. Unsigned 4206 passed alignment and archive verification. [Platform](https://github.com/hamamalquradi-afk/Natiq-Keyboard/actions/runs/49642532207) passed 48/48 on API 26 and 47/48 each on 31 and 35. The optional PIN case failed separately on 35. Shared Preview and instrumentation digests matched across all three. The image receiver, verified pages and partial download cases passed. Do not accept that APK as final.
+
+On 31 the third emoji control activation at 20:50:29.415 preceded outside_tap at 20:50:29.432. Restrict dismissal to the exposed area and dispatch only through a refreshed clickable control. On 35 the final vault precondition failed after the synthetic capture test. The logs do not identify the remaining row. Remove the specific normal synthetic system clip before draining callbacks and deleting its history rows. Check for late sensitive capture and preserve the empty-vault assertion. Owner authorized one correction round. Translation and device acceptance remain open.

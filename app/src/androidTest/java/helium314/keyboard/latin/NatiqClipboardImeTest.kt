@@ -467,12 +467,13 @@ class NatiqClipboardImeTest {
             while (SystemClock.uptimeMillis() < deadline) {
                 val now = SystemClock.uptimeMillis()
                 val button = automation.currentFixtureWindows().firstNotNullOfOrNull { window ->
-                    if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) null
+                    if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION || !window.isFocused) null
                     else window.root?.takeIf { root ->
                         findNode(root) { it.packageName == app.packageName && it.text?.toString() == title } != null
                     }?.let { root ->
                         findNode(root) {
-                            it.packageName == app.packageName && it.text?.toString() == control
+                            it.packageName == app.packageName && it.text?.toString() == control &&
+                                it.isClickable && it.isEnabled
                         }
                     }
                 }
@@ -483,10 +484,12 @@ class NatiqClipboardImeTest {
                 }
                 if (button != null && bounds != null && now - stableSince >= 250) {
                     android.util.Log.i("NatiqImeFixture", "activate visible emoji search control resource=$label")
-                    // Compose exposes the real button click through Android accessibility.
-                    // Avoid a touch at pre-animation coordinates when that action is available.
-                    if (!button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(bounds)
-                    return
+                    // Never substitute stale coordinates for an invalidated Compose node.
+                    // Reacquire only when no action was dispatched. Never toggle twice.
+                    if (button.refresh() && button.isVisibleToUser && button.isEnabled &&
+                        button.isClickable && button.text?.toString() == control &&
+                        button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+                    previousBounds = null
                 }
                 SystemClock.sleep(75)
             }
@@ -812,7 +815,24 @@ class NatiqClipboardImeTest {
             assertTrue("Sensitive-marked plain text must not enter history", CAPTURE_MARKED !in history())
             assertTrue("Copy while no-personalized-learning is active must not enter history", CAPTURE_PRIVATE !in history())
         } finally {
-            dao.getAll().filter { it.text in samples }.forEach { dao.deleteUnpinnedEntry(it) }
+            // Stop the last synthetic source before draining queued primary-clip callbacks.
+            // Keep unexpected rows visible to the next test's fresh-vault assertion.
+            val system = systemClipboardService()
+            val normal = setOf(CAPTURE_CONTROL, CAPTURE_RESUMED)
+            instrumentation.runOnMainSync {
+                val clip = system.primaryClip
+                if (clip != null && clip.itemCount == 1 &&
+                    clip.description.label?.toString() == "NATIQ disposable test copy" &&
+                    clip.getItemAt(0).text?.toString() in normal)
+                    helium314.keyboard.compat.ClipboardManagerCompat.clearPrimaryClip(system)
+            }
+            instrumentation.waitForIdleSync()
+            assertTrue("Late private clipboard event entered history",
+                CAPTURE_MARKED !in history() && CAPTURE_PRIVATE !in history())
+            dao.getAll().filter { it.text in normal }.forEach {
+                assertTrue("Could not remove disposable copy", dao.deleteUnpinnedEntry(it))
+            }
+            assertTrue("Synthetic copies remain after cleanup", history().intersect(samples).isEmpty())
         }
     }
 
