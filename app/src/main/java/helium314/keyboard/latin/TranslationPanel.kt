@@ -1,0 +1,335 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin
+
+import android.app.KeyguardManager
+import android.content.*
+import android.graphics.Color
+import android.os.*
+import android.speech.SpeechRecognizer
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.view.View
+import android.view.inputmethod.ExtractedTextRequest
+import android.widget.*
+import helium314.keyboard.compat.ClipboardManagerCompat
+import helium314.keyboard.event.Event
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.utils.prefs
+
+internal object TranslationRules {
+    fun numbers(text:String)=Regex("\\p{Nd}+").findAll(text).map { match ->
+        match.value.map { Character.digit(it,10) }
+    }.toList()
+    fun safe(source:String,result:String)=result.isNotBlank() && result.length<=2048 &&
+        numbers(source)==numbers(result) && result.none { it in '\u202a'..'\u202e' || it in '\u2066'..'\u2069' }
+    fun edit(text:String,point:Int):String = when {
+        point==KeyCode.DELETE -> if(text.isEmpty())text else text.substring(0,text.offsetByCodePoints(text.length,-1))
+        !Character.isValidCodePoint(point) || Character.isISOControl(point) || point in 0xd800..0xdfff -> text
+        text.length+Character.charCount(point)>512 -> text
+        else -> text+String(Character.toChars(point))
+    }
+}
+
+/** A session owns at most one verified composing span, tied to one connection and editor. */
+class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):ServiceConnection {
+    private val editor=ime.currentInputEditorInfo
+    private val connection=ime.currentInputConnection
+    private val handler=Handler(Looper.getMainLooper())
+    private val originalStrip=(panel.parent as? View)?.findViewById<View>(R.id.strip_container)
+    private val oldVisibility=originalStrip?.visibility
+    private var draft=""
+    private var result=""
+    private var pair=if(ime.prefs().getString("mt_pair","aren")=="enar")"enar" else "aren"
+    private val pack get()=LanguagePack.packs.first { it.direction==pair }
+    private var serial=0
+    private var bound=false
+    private var remote:Messenger?=null
+    private var closed=false
+    private var speech:SpeechRecognizer?=null
+    private val screenOff=object:BroadcastReceiver() {
+        override fun onReceive(context:Context,intent:Intent) { ime.endTranslation() }
+    }
+    private var registered=false
+    private var start=-1
+    private var owned=""
+    private var confirmed=false
+    private var manual=false
+    private var choosing=0
+    private var filter=""
+    private var queryPending=false
+    private val controls=LinearLayout(ime)
+    private val source=line()
+    private val status=line()
+    private fun line()=TextView(ime).apply {
+        textSize=16f
+        setTextColor(Color.WHITE)
+        setPadding(14,4,14,6)
+        maxLines=2
+        ellipsize=android.text.TextUtils.TruncateAt.START
+    }
+    private fun action(id:Int,callback:()->Unit) {
+        controls.addView(Button(ime).apply {
+            setText(id)
+            isAllCaps=false
+            isFocusable=false
+            minWidth=0
+            setOnClickListener { if(valid())callback() else ime.endTranslation() }
+        })
+    }
+    private fun valid() = !closed && ime.isInputViewShown && editor!=null &&
+        ime.currentInputEditorInfo===editor && connection!=null && ime.currentInputConnection===connection &&
+        ime.translationAllowed() && !(ime.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceLocked
+    private fun cursor():Int {
+        val e=connection?.getExtractedText(ExtractedTextRequest().apply { hintMaxChars=4096;hintMaxLines=12 },0) ?: return -1
+        if(e.selectionStart<0 || e.selectionStart!=e.selectionEnd)return -1
+        return e.startOffset+e.selectionStart
+    }
+    fun open() {
+        if(!valid() || !LanguagePack.supported(ime)) {
+            Toast.makeText(ime,if(!valid()) R.string.mt_sensitive else R.string.nx_blocked,Toast.LENGTH_LONG).show()
+            ime.endTranslation()
+            return
+        }
+        androidx.core.content.ContextCompat.registerReceiver(ime,screenOff,IntentFilter(Intent.ACTION_SCREEN_OFF),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        registered=true
+        start=cursor()
+        manual=start<0
+        originalStrip?.visibility=View.GONE
+        panel.setBackgroundColor(Color.rgb(40,32,45))
+        panel.addView(HorizontalScrollView(ime).apply { addView(controls) })
+        panel.addView(source)
+        panel.addView(status)
+        panel.visibility=View.VISIBLE
+        render()
+    }
+    private fun render() {
+        controls.removeAllViews()
+        if(choosing!=0) {
+            action(R.string.mt_cancel) { choosing=0;render();schedule() }
+            for(id in listOf(R.string.mt_ar,R.string.mt_en)) {
+                val ar=id==R.string.mt_ar
+                if((ime.getString(id)+if(ar)" Arabic العربية" else " English الإنجليزية").contains(filter,true))
+                    action(id) { change(if(ar==(choosing==1))"aren" else "enar") }
+            }
+            source.text=filter.ifEmpty { ime.getString(R.string.mt_find) }
+            return
+        }
+        action(R.string.mt_close) { ime.endTranslation() }
+        val ar=pair=="aren"
+        action(if(ar)R.string.mt_ar else R.string.mt_en) { choose(1) }
+        action(R.string.mt_swap) { change(if(ar)"enar" else "aren") }
+        action(if(ar)R.string.mt_en else R.string.mt_ar) { choose(2) }
+        if(!pack.folder(ime).isDirectory)action(R.string.mt_download) { settings() }
+        action(R.string.mt_clear) { draft="";schedule() }
+        action(R.string.mt_selected) {
+            connection?.getSelectedText(0)?.takeIf { it.length in 1..512 }?.let {
+                draft=it.toString();manual=true;schedule()
+            }
+        }
+        action(R.string.mt_clipboard) {
+            if(!NatiqClipboardLock.isLocked(ime)) {
+                val clip=(ime.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
+                if(clip!=null && clip.itemCount>0 && ClipboardManagerCompat.getClipSensitivity(clip.description)!=true)
+                    clip.getItemAt(0).text?.takeIf { it.length in 1..512 }?.let { draft=it.toString(); schedule() }
+            }
+        }
+        if(Build.VERSION.SDK_INT>=31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ime))
+            action(R.string.mt_voice) { dictate() }
+        action(R.string.mt_models) { settings() }
+        source.text=draft.ifEmpty { ime.getString(R.string.mt_draft) }
+        status.setText(if(pack.folder(ime).isDirectory)R.string.mt_ready else R.string.mt_download)
+    }
+    private fun stopSpeech() {
+        val engine=speech ?: return
+        speech=null
+        runCatching { engine.cancel() }
+        runCatching { engine.destroy() }
+    }
+    @androidx.annotation.RequiresApi(31)
+    private fun dictate() {
+        if(speech!=null) { stopSpeech();render();return }
+        if(ime.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            ime.endTranslation()
+            ime.openNatiqVoiceSettings()
+            return
+        }
+        invalidate()
+        try {
+            val engine=SpeechRecognizer.createOnDeviceSpeechRecognizer(ime)
+            speech=engine
+            val request=serial
+            fun current()=speech===engine && request==serial && valid()
+            engine.setRecognitionListener(object:RecognitionListener {
+                override fun onReadyForSpeech(params:Bundle?) {}
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB:Float) {}
+                override fun onBufferReceived(buffer:ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onError(error:Int) {
+                    if(current()) { stopSpeech();status.setText(R.string.natiq_voice_unavailable) }
+                }
+                override fun onPartialResults(partialResults:Bundle?) {}
+                override fun onEvent(eventType:Int,params:Bundle?) {}
+                override fun onResults(results:Bundle?) {
+                    if(!current())return
+                    val phrase=results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    stopSpeech()
+                    if(!phrase.isNullOrBlank()) {
+                        draft=(draft+" "+phrase).trim().take(512)
+                        schedule()
+                    } else status.setText(R.string.natiq_voice_unavailable)
+                }
+            })
+            status.setText(R.string.natiq_voice_listening)
+            engine.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE,if(pair=="aren")"ar" else "en")
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
+        } catch(_:RuntimeException) { stopSpeech();status.setText(R.string.natiq_voice_unavailable) }
+    }
+    private fun settings() {
+        ime.endTranslation()
+        ime.startActivity(Intent(ime,TranslationModels::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    private fun choose(which:Int) {
+        invalidate()
+        choosing=which
+        filter=""
+        render()
+    }
+    private fun change(direction:String) {
+        pair=direction
+        ime.prefs().edit().putString("mt_pair",pair).apply()
+        choosing=0
+        render()
+        schedule()
+    }
+    fun key(event:Event):Boolean {
+        val code=event.keyCode
+        if(code==KeyCode.NATIQ_LAYOUTS) { ime.endTranslation();return true }
+        if(code==KeyCode.VOICE_INPUT && Build.VERSION.SDK_INT>=31 && valid() && SpeechRecognizer.isOnDeviceRecognitionAvailable(ime)) { dictate();return true }
+        if(code in intArrayOf(KeyCode.SHIFT,KeyCode.CAPS_LOCK,KeyCode.SYMBOL_ALPHA,KeyCode.ALPHA,KeyCode.SYMBOL,KeyCode.LANGUAGE_SWITCH))return false
+        if(!valid()) { ime.endTranslation();return true }
+        val point=if(code==KeyCode.DELETE)code else if(!event.isFunctionalKeyEvent)event.codePoint else return true
+        if(choosing!=0) { filter=TranslationRules.edit(filter,point);render() }
+        else { draft=TranslationRules.edit(draft,point);schedule() }
+        return true
+    }
+    fun text(value:String?) {
+        if(!valid() || choosing!=0 || value.isNullOrEmpty() || value.length+draft.length>512)return
+        draft+=value
+        schedule()
+    }
+    private fun invalidate() {
+        serial++
+        stopSpeech()
+        handler.removeCallbacksAndMessages(null)
+        queryPending=false
+        result=""
+    }
+    private fun schedule() {
+        invalidate()
+        render()
+        if(draft.isBlank()) {
+            if(owned.isNotEmpty() && ownsRange()) {
+                connection?.setComposingText("",1)
+                connection?.finishComposingText()
+                owned="";confirmed=false
+            }
+            return
+        }
+        if(!pack.folder(ime).isDirectory)return
+        status.setText(R.string.mt_loading)
+        handler.postDelayed({
+            if(valid()) {
+                queryPending=true
+                if(remote!=null) dispatch()
+                else if(!bound) {
+                    bound=runCatching { ime.bindService(Intent(ime,TranslationService::class.java),this,Context.BIND_AUTO_CREATE) }.getOrDefault(false)
+                    if(!bound)status.setText(R.string.mt_failed)
+                }
+            }
+        },if(draft.last() in ".!?؟。")120L else 340L)
+    }
+    private fun dispatch() {
+        if(!queryPending || !valid())return
+        queryPending=false
+        try {
+            remote?.send(Message.obtain().apply {
+                what=serial
+                replyTo=responses
+                data=Bundle().apply { putString("pair",pair);putString("draft",draft) }
+            })
+        } catch(_:RemoteException) { status.setText(R.string.mt_failed) }
+    }
+    override fun onServiceConnected(name:ComponentName,binder:IBinder) { remote=Messenger(binder);dispatch() }
+    override fun onServiceDisconnected(name:ComponentName) { remote=null;invalidate();status.setText(R.string.mt_failed) }
+    private val responses=Messenger(Handler(Looper.getMainLooper()) { msg ->
+        if(valid() && msg.what==serial)receive(msg.data.getString("output").orEmpty())
+        true
+    })
+    private fun ownsRange()=confirmed && owned.isNotEmpty() && cursor()==start+owned.length &&
+        connection?.getTextBeforeCursor(owned.length,0)?.toString()==owned
+    private fun receive(output:String) {
+        if(output.isBlank() || output.length>2048) { status.setText(R.string.mt_failed);return }
+        result=output
+        val safe=TranslationRules.safe(draft,output)
+        val canCompose=!manual && safe && (if(owned.isEmpty())cursor()==start else ownsRange())
+        if(canCompose) {
+            confirmed=false
+            val prior=owned
+            owned=output
+            if(connection?.setComposingText(output,1)==true) {
+                status.text=output
+                return
+            }
+            owned=prior
+        }
+        manual=true
+        status.text=ime.getString(if(safe)R.string.mt_manual else R.string.mt_guard)+" · "+output
+        val button=Button(ime).apply {
+            setText(R.string.mt_insert)
+            setOnClickListener {
+                if(!valid() || result!=output)return@setOnClickListener
+                if(owned.isNotEmpty() && !ownsRange()) { ime.endTranslation();return@setOnClickListener }
+                if(connection?.commitText(output,1)==true) {
+                    owned=""
+                    ime.endTranslation()
+                }
+            }
+        }
+        controls.addView(button,1)
+    }
+    fun moved(a:Int,b:Int,left:Int,right:Int):Boolean {
+        if(closed)return false
+        if(owned.isNotEmpty() && a==b && a==start+owned.length && left==start && right==a) {
+            confirmed=true
+            return true
+        }
+        if(owned.isNotEmpty() || (start>=0 && (a!=start || b!=start))) {
+            manual=true
+            confirmed=false
+            owned=""
+            invalidate()
+            status.setText(R.string.mt_manual)
+            if(draft.isNotBlank() && choosing==0)schedule()
+        }
+        return false
+    }
+    fun close() {
+        if(closed)return
+        invalidate()
+        if(valid() && ownsRange())connection?.finishComposingText()
+        closed=true
+        if(registered)ime.unregisterReceiver(screenOff)
+        if(bound)ime.unbindService(this)
+        remote=null
+        draft=""
+        owned=""
+        source.text=""
+        status.text=""
+        panel.removeAllViews()
+        panel.visibility=View.GONE
+        if(oldVisibility!=null)originalStrip?.visibility=oldVisibility
+    }
+}

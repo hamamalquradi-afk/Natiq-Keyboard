@@ -88,7 +88,7 @@ internal fun ProductHome(go: (String) -> Unit) {
             }
         }
         Text(stringResource(R.string.nx_translation),style=MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.nx_blocked))
+        FilledTonalButton({ctx.startActivity(Intent(ctx,helium314.keyboard.latin.TranslationModels::class.java))}) { Text(stringResource(R.string.mt_models)) }
         ProjectLinks()
     }
 }

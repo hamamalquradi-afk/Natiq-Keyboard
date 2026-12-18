@@ -219,16 +219,26 @@ class EmojiSearchActivity : ComponentActivity() {
                         }
                         if (favoritesEnabled) {
                             Row(modifier = Modifier.fillMaxWidth()) {
-                                TextButton(onClick = {
-                                    favoritesView = !favoritesView
-                                    favoriteStatus = null
-                                }) {
-                                    Text(stringResource(if (favoritesView) R.string.natiq_emoji_search else R.string.natiq_emoji_favorites),
-                                        color = Color(colors.get(ColorType.EMOJI_KEY_TEXT)))
-                                }
-                                TextButton(onClick = { editFavorites = !editFavorites; favoriteStatus = null }) {
-                                    Text(stringResource(if (editFavorites) R.string.natiq_emoji_done else R.string.natiq_emoji_manage),
-                                        color = Color(colors.get(ColorType.EMOJI_KEY_TEXT)))
+                                // Native buttons expose their label and action on one stable
+                                // accessibility node while the search IME is resizing.
+                                for (mode in 0..1) {
+                                    val label = if (mode == 0) {
+                                        if (favoritesView) R.string.natiq_emoji_search else R.string.natiq_emoji_favorites
+                                    } else if (editFavorites) R.string.natiq_emoji_done else R.string.natiq_emoji_manage
+                                    AndroidView(factory = { context ->
+                                        android.widget.Button(context, null, android.R.attr.borderlessButtonStyle).apply {
+                                            isAllCaps = false
+                                            isFocusableInTouchMode = false
+                                            setOnClickListener {
+                                                if (mode == 0) favoritesView = !favoritesView
+                                                else editFavorites = !editFavorites
+                                                favoriteStatus = null
+                                            }
+                                        }
+                                    }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), update = { button ->
+                                        button.setText(label)
+                                        button.setTextColor(colors.get(ColorType.EMOJI_KEY_TEXT))
+                                    })
                                 }
                             }
                             val status = favoriteStatus ?: if (editFavorites) {

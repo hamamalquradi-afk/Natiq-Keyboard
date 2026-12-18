@@ -15,6 +15,7 @@ android {
         manifest.srcFile("src/preview/AndroidManifest.xml")
         res.srcDir("src/preview/res")
         assets.srcDir("src/preview/assets")
+        jniLibs.srcDir("src/preview/jniLibs")
     }
     defaultConfig {
         buildConfigField("boolean", "NATIQ", "false")

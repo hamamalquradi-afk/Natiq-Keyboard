@@ -17,3 +17,5 @@ Create a password-protected backup before updating. Keep the package and signing
 اضغط مطولًا على صورة محفوظة ثم اختر المشاركة لإرسالها صراحةً إذا لم يقبل الحقل الصور. لا تشارك محتوى حساسًا. قد تنتهي صلاحية صورة المصدر قبل التقاطها. الحد ٨ ميبيبايت. في معرض الثيمات، جرّب المعاينة واختر لغة المفاتيح. يتطلب الاستئناف الجزئي دعم الخادم وقد يبدأ التنزيل من جديد.
 
 Long press a saved image to share it explicitly if an editor refuses insertion. Source grants can expire. The capture limit is 8 MiB. Test the gallery preview in either language. Resume depends on host support and can restart from zero.
+
+افتح نماذج الترجمة من الصفحة الرئيسية ونزّل الاتجاه المطلوب. اختر الترجمة من قائمة التخطيطات. تبدّل الأسهم اتجاه الترجمة، ويمكنك الضغط على اسم اللغة والكتابة لتصفيتها. تظهر الترجمة في حقل التطبيق وتبقى المسودة داخل اللوحة. الإغلاق يثبّت النص الحالي ولا يرسله. راجع الترجمة والأرقام قبل الإرسال. تتطلب الميزة أندرويد ٨ أو أحدث وبيئة ٦٤ بت مدعومة خارج وضع الذاكرة المنخفضة.

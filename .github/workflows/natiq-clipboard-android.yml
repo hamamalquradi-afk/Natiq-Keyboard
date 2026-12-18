@@ -3,6 +3,7 @@ on:
   push:
     branches: ['integration/natiq-v1.0-simple-first']
     paths:
+      - 'tools/natiq-translation/**'
       - '.github/scripts/natiq-gradle-transient-retry.sh'
       - '.github/workflows/natiq-clipboard-android.yml'
       - '.github/scripts/natiq-clipboard-android.sh'
@@ -65,6 +66,8 @@ jobs:
         shell: bash
         run: |
           sdkmanager --install 'platforms;android-37.0' 'ndk;28.0.13004108'
+          bash tools/natiq-translation/build.sh
+          python3 tools/natiq-translation/fixtures.py
           test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
           grep -E '^Pkg.Revision[[:space:]]*=[[:space:]]*28\.0\.13004108$' "$ANDROID_HOME/ndk/28.0.13004108/source.properties"
           python3 tools/natiq-preview-dictionaries/prepare.py "$RUNNER_TEMP/natiq-dicts"

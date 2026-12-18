@@ -12,6 +12,13 @@
     android:layout_gravity="bottom"
     android:orientation="vertical" >
 
+    <LinearLayout
+        android:id="@+id/natiq_translation_panel"
+        android:orientation="vertical"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone" />
+
     <include
         android:id="@+id/strip_container"
         layout="@layout/strip_container" />

@@ -98,6 +98,8 @@ printf 'show_ime_with_hard_keyboard=%s\n' "$show_ime" | tee -a "$dir/ime-selecti
 # These tests run with NATIQ configured as the active keyboard, as during normal use.
 # Do not overlap cold-start instrumentation with its inactive-IME shutdown path.
 platform_failed=0
+run_platform_suite translation-instrumentation helium314.keyboard.latin.NatiqTranslationPlatformTest 1 || platform_failed=1
+adb logcat -d -s NATIQ-MT-QA:I > "$dir/translation-timings.txt"
 run_platform_suite archive-art helium314.keyboard.latin.NatiqArchivePlatformTest 7 || platform_failed=1
 run_platform_suite offline-dictionaries helium314.keyboard.latin.NatiqDictionariesTest 2 || {
     adb logcat -d -s NATIQ-DICT-QA:I DictionaryFactory:E DictionaryInfoUtils:E > "$dir/dictionary-diagnostics.txt"
@@ -114,7 +116,7 @@ adb shell svc power stayon true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 
-# Keep all eleven editor/writing cases in one instrumented process: Android
+# Keep all fifteen editor/writing cases in one instrumented process: Android
 # force-stops the selected IME between invocations. The clear-history method is
 # last by name, so a failure cannot contaminate later touch cases.
 ime_class=helium314.keyboard.latin.NatiqClipboardImeTest
@@ -123,9 +125,9 @@ ime_failed=0
 if ! adb shell am instrument -w -r -e class "$ime_class" "$component" | tr -d '\r' | tee "$output"; then
     ime_failed=1
 fi
-grep -Fxq 'OK (14 tests)' "$output" || ime_failed=1
+grep -Fxq 'OK (15 tests)' "$output" || ime_failed=1
 ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$output" || ime_failed=1
-for name in fieldCtrlActionsOperateOnMixedHostText clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet editedClipboardTilePastesTheNewMultilingualTextWithoutOldContent protectedImageTileGrantsTheNativeReceiverTheOriginalPng typingModesKeepTheEditorTextAndCaret writingDiacriticsInsertCombiningMarksWithoutTheDisplayCircle decorationPreviewReplacesOnlyTheSelectedTextInTheHost emojiFavoritesAddReopenInsertAndRemoveThroughSearch writingShortcutsSelectAllInTheHostWithoutLeakingCtrl writingUndoAndRedoButtonsRestoreSupportedHostText writingUsesChosenNumeralsWithoutLeavingArabic writingUsesSingleGraphemeStepsDuringTouchSwipes writingWithPrivateInputKeepsMarkedAndProtectedCopiesOutOfHistory zzClearingClipboardHistoryKeepsPinnedTextAndAndroidClipboard; do
+for name in translationReplacesOnlyItsOwnHostRange fieldCtrlActionsOperateOnMixedHostText clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet editedClipboardTilePastesTheNewMultilingualTextWithoutOldContent protectedImageTileGrantsTheNativeReceiverTheOriginalPng typingModesKeepTheEditorTextAndCaret writingDiacriticsInsertCombiningMarksWithoutTheDisplayCircle decorationPreviewReplacesOnlyTheSelectedTextInTheHost emojiFavoritesAddReopenInsertAndRemoveThroughSearch writingShortcutsSelectAllInTheHostWithoutLeakingCtrl writingUndoAndRedoButtonsRestoreSupportedHostText writingUsesChosenNumeralsWithoutLeavingArabic writingUsesSingleGraphemeStepsDuringTouchSwipes writingWithPrivateInputKeepsMarkedAndProtectedCopiesOutOfHistory zzClearingClipboardHistoryKeepsPinnedTextAndAndroidClipboard; do
     # Require a successful status for each individually named case, not just the summary.
     awk -v test="$name" '
         $0 == "INSTRUMENTATION_STATUS: test=" test { matching=1 }

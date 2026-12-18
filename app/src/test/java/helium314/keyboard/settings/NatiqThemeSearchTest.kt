@@ -11,6 +11,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NatiqThemeSearchTest {
+    @Test fun translationMustNotSilentlyChangeNumbersOrSplitSurrogates() {
+        val rules=helium314.keyboard.latin.TranslationRules
+        assertTrue(rules.safe("رقم ١٢٣","Number 123"))
+        assertTrue(!rules.safe("AB-123","رقم 15 هو AB-123"))
+        assertTrue(!rules.safe("15 kg","كيلوغرام"))
+        assertTrue(!rules.safe("test",""))
+        assertTrue(!rules.safe("test","abc\u202edef"))
+        val word=rules.edit("ح",0x1f602)
+        assertEquals("ح😂",word)
+        assertEquals("ح",rules.edit(word,helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.DELETE))
+        assertEquals("a".repeat(512),rules.edit("a".repeat(512),98))
+    }
+
 
     @Test fun rangeRequiresExactLengthAndSameStrongValidator() {
         val digest="a".repeat(64)

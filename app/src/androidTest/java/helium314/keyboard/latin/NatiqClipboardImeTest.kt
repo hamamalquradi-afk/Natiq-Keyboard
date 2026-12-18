@@ -228,6 +228,47 @@ class NatiqClipboardImeTest {
         }
     }
 
+    @Test fun translationReplacesOnlyItsOwnHostRange() {
+        prepareClipboard()
+        val prefs=app.prefs()
+        val old=prefs.getString("mt_pair",null)
+        val pack=LanguagePack.packs.single { it.direction=="enar" }
+        val stage=pack.stage(app)
+        assertTrue("Use a fresh disposable model store",!pack.folder(app).exists() && stage.mkdirs())
+        try {
+            prepareMtFixture(instrumentation,pack,stage)
+            kotlinx.coroutines.runBlocking { pack.install(app,false) {} }
+            assertTrue(prefs.edit().putString("mt_pair","enar").commit())
+            val host=openHost()
+            selectMode(R.string.nx_translation)
+            waitFor("installed model available in translation panel") {
+                it.packageName==app.packageName && it.text?.toString()==app.getString(R.string.mt_ready)
+            }
+            fun expect(value:String) {
+                waitFor("only the translated composition between intact prefix and suffix") {
+                    it.packageName==host && it.contentDescription==EDITOR &&
+                        it.text?.toString()==PREFIX+value+SUFFIX &&
+                        it.textSelectionStart==PREFIX.length+value.length && it.textSelectionEnd==it.textSelectionStart
+                }
+            }
+            tapKey("h")
+            tapKey("e")
+            expect("هو")
+            tapKey("l")
+            tapKey("l")
+            tapKey("o")
+            expect("مرحبا")
+            tap(waitFor("close the translation panel",windowFilter={it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD}) {
+                it.packageName==app.packageName && it.text?.toString()==app.getString(R.string.mt_close)
+            })
+            assertMainKeyboard()
+            expect("مرحبا")
+        } finally {
+            prefs.edit().putString("mt_pair",old).commit()
+            kotlinx.coroutines.runBlocking { pack.erase(app) }
+        }
+    }
+
     @Test fun typingModesKeepTheEditorTextAndCaret() {
         prepareClipboard()
         val host = openHost()
@@ -556,6 +597,10 @@ class NatiqClipboardImeTest {
         try {
             openSearch()
             inputQuery("ضَحِك")
+            waitFor("emoji search query applied before editing favorites") {
+                it.packageName == app.packageName && it.isEditable && it.text?.toString() == "ضَحِك"
+            }
+            automation.waitForIdle(300, 8_000)
             activateSearchControl(R.string.natiq_emoji_manage)
             waitFor("add-to-favorites edit state") {
                 it.packageName == app.packageName && it.text?.toString() == app.getString(R.string.natiq_emoji_add_hint)

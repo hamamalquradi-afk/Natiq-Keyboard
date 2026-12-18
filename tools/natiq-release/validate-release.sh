@@ -43,6 +43,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
             assert sha256(art).hexdigest()==f[7] and len(art)==int(f[6])
             assert sha256(thumb).hexdigest()==f[15] and len(thumb)==int(f[14])
     assert len(hashes)==500
+    assert all('lib/'+abi+'/libnatiq_mt.so' in z.namelist() for abi in ('arm64-v8a','x86_64'))
+    assert not any('local-test/' in p or 'intgemm.alphas.bin' in p for p in z.namelist())
     assert z.testzip() is None
     assert all('lib/'+abi+'/libjni_latinime.so' in z.namelist() for abi in ['x86','x86_64','armeabi-v7a','arm64-v8a'])
     assert not any('whisper' in p.lower() or 'ggml' in p.lower() or p.endswith('.gguf') for p in z.namelist())

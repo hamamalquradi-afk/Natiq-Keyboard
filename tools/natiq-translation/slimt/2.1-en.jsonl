@@ -1,0 +1,100 @@
+{"group": "everyday", "text": "Where is the nearest hospital?", "ref": "أين أقرب مستشفى؟", "out": "أين أقرب مستشفى؟", "ms": 213.557, "cpu": {"process": 205123.0}, "kb": 193948}
+{"group": "everyday", "text": "I will arrive in ten minutes.", "ref": "سأصل بعد عشر دقائق.", "out": "سأصل بعد عشر دقائق.", "ms": 25.561, "cpu": {"process": 25573.0}, "kb": 194392}
+{"group": "everyday", "text": "Did you close the door?", "ref": "هل أغلقت الباب؟", "out": "هل اغلقت الباب؟", "ms": 27.774, "cpu": {"process": 27787.0}, "kb": 194520}
+{"group": "everyday", "text": "How was your day?", "ref": "كيف كان يومك؟", "out": "كيف كان يومك؟", "ms": 22.617, "cpu": {"process": 22629.0}, "kb": 194520}
+{"group": "everyday", "text": "I want two tickets to Aden.", "ref": "أريد تذكرتين إلى عدن.", "out": "أريد تذكرتين إلى عدن.", "ms": 28.25, "cpu": {"process": 28263.0}, "kb": 195160}
+{"group": "everyday", "text": "I have not received the message yet.", "ref": "لم أتلق الرسالة بعد.", "out": "لم أستلم الرسالة بعد.", "ms": 27.837, "cpu": {"process": 27849.0}, "kb": 195160}
+{"group": "everyday", "text": "Is this seat free?", "ref": "هل هذا المقعد شاغر؟", "out": "هل هذا المقعد مجاني؟", "ms": 23.002, "cpu": {"process": 23014.0}, "kb": 195312}
+{"group": "everyday", "text": "Please do not add sugar.", "ref": "لا تضف السكر من فضلك.", "out": "من فضلك لا تضيف السكر.", "ms": 26.366, "cpu": {"process": 26376.0}, "kb": 195440}
+{"group": "everyday", "text": "We planned to travel on Friday.", "ref": "خططنا للسفر يوم الجمعة.", "out": "خططنا للسفر يوم الجمعة.", "ms": 25.947, "cpu": {"process": 25960.0}, "kb": 195440}
+{"group": "everyday", "text": "I will call you after the meeting.", "ref": "سأتصل بك بعد الاجتماع.", "out": "سأتصل بك بعد الاجتماع", "ms": 24.525, "cpu": {"process": 24536.0}, "kb": 195440}
+{"group": "everyday", "text": "This is not my bag.", "ref": "هذه ليست حقيبتي.", "out": "هذه ليست حقيبتي", "ms": 23.447, "cpu": {"process": 23458.0}, "kb": 195568}
+{"group": "everyday", "text": "Where did I leave my keys?", "ref": "أين تركت مفاتيحي؟", "out": "أين تركت مفاتيحي؟", "ms": 23.734, "cpu": {"process": 23721.0}, "kb": 195568}
+{"group": "everyday", "text": "Thank you for your help.", "ref": "شكرًا على مساعدتك.", "out": "شكراً على مساعدتك", "ms": 20.938, "cpu": {"process": 20950.0}, "kb": 195568}
+{"group": "everyday", "text": "I missed the train.", "ref": "فاتني القطار.", "out": "لقد فوت القطار", "ms": 21.641, "cpu": {"process": 21563.0}, "kb": 195568}
+{"group": "everyday", "text": "Send me the shop address.", "ref": "أرسل لي عنوان المتجر.", "out": "أرسل لي عنوان المتجر", "ms": 22.34, "cpu": {"process": 22351.0}, "kb": 195696}
+{"group": "everyday", "text": "I need a short break.", "ref": "أحتاج إلى استراحة قصيرة.", "out": "أحتاج إلى استراحة قصيرة.", "ms": 27.179, "cpu": {"process": 27191.0}, "kb": 195696}
+{"group": "everyday", "text": "Maryam brought three books.", "ref": "أحضرت مريم ثلاثة كتب.", "out": "مريم جلبت ثلاثة كتب.", "ms": 26.519, "cpu": {"process": 26524.0}, "kb": 195696}
+{"group": "everyday", "text": "How much is this watch?", "ref": "كم سعر هذه الساعة؟", "out": "كم تبلغ هذه الساعة؟", "ms": 23.2, "cpu": {"process": 23211.0}, "kb": 195696}
+{"group": "everyday", "text": "The cafe is on the second floor.", "ref": "المقهى في الطابق الثاني.", "out": "المقهى في الطابق الثاني", "ms": 27.646, "cpu": {"process": 27658.0}, "kb": 195696}
+{"group": "everyday", "text": "I forgot to charge my phone.", "ref": "نسيت أن أشحن هاتفي.", "out": "نسيت أن أشحن هاتفي", "ms": 22.804, "cpu": {"process": 22814.0}, "kb": 195824}
+{"group": "msa", "text": "The ministry announced the competition results.", "ref": "أعلنت الوزارة نتائج المسابقة.", "out": "وأعلنت الوزارة نتائج المسابقة.", "ms": 25.888, "cpu": {"process": 25891.0}, "kb": 195824}
+{"group": "msa", "text": "The sun rises in the east.", "ref": "تشرق الشمس من الشرق.", "out": "تشرق الشمس في الشرق.", "ms": 25.34, "cpu": {"process": 25352.0}, "kb": 195824}
+{"group": "msa", "text": "The two parties did not agree on a date.", "ref": "لم يتفق الطرفان على الموعد.", "out": "ولم يتفق الطرفان على موعد.", "ms": 25.632, "cpu": {"process": 25644.0}, "kb": 195952}
+{"group": "msa", "text": "The number of visitors increased by 12 percent.", "ref": "ازداد عدد الزوار بنسبة 12 بالمئة.", "out": "وزاد عدد الزوار بنسبة 12%.", "ms": 30.88, "cpu": {"process": 30789.0}, "kb": 196464}
+{"group": "msa", "text": "The course begins on March 15.", "ref": "تبدأ الدورة في 15 مارس.", "out": "تبدأ الدورة في 15 مارس.", "ms": 26.035, "cpu": {"process": 26046.0}, "kb": 196500}
+{"group": "msa", "text": "Natural resources should be protected.", "ref": "ينبغي حماية الموارد الطبيعية.", "out": "يجب حماية الموارد الطبيعية.", "ms": 22.863, "cpu": {"process": 22874.0}, "kb": 196500}
+{"group": "msa", "text": "The flight was delayed because of fog.", "ref": "تأجلت الرحلة بسبب الضباب.", "out": "تأخرت الرحلة بسبب الضباب.", "ms": 27.789, "cpu": {"process": 27797.0}, "kb": 196628}
+{"group": "msa", "text": "The bridge is no more than two kilometers long.", "ref": "لا يتجاوز طول الجسر كيلومترين.", "out": "الجسر لا يزيد طوله عن كيلومترين.", "ms": 32.495, "cpu": {"process": 32506.0}, "kb": 196628}
+{"group": "msa", "text": "The researcher did not prove the hypothesis.", "ref": "لم يثبت الباحث صحة الفرضية.", "out": "ولم يثبت الباحث الفرضية.", "ms": 27.624, "cpu": {"process": 27686.0}, "kb": 196628}
+{"group": "msa", "text": "The city preserved its architectural heritage.", "ref": "حافظت المدينة على تراثها المعماري.", "out": "حافظت المدينة على تراثها المعماري.", "ms": 29.726, "cpu": {"process": 29736.0}, "kb": 196628}
+{"group": "msa", "text": "The park covers 400 square meters.", "ref": "تبلغ مساحة الحديقة 400 متر مربع.", "out": "تغطي الحديقة 400 متر مربع.", "ms": 25.94, "cpu": {"process": 25944.0}, "kb": 196884}
+{"group": "msa", "text": "The economy depends on agriculture.", "ref": "يعتمد الاقتصاد على الزراعة.", "out": "الاقتصاد يعتمد على الزراعة.", "ms": 22.257, "cpu": {"process": 22267.0}, "kb": 196884}
+{"group": "msa", "text": "The application must be registered before the end of the month.", "ref": "يجب تسجيل الطلب قبل نهاية الشهر.", "out": "يجب تسجيل الطلب قبل نهاية الشهر.", "ms": 28.262, "cpu": {"process": 28272.0}, "kb": 196884}
+{"group": "msa", "text": "The data is published annually.", "ref": "تُنشر البيانات سنويًا.", "out": "وتنشر البيانات سنويا.", "ms": 22.9, "cpu": {"process": 22911.0}, "kb": 196884}
+{"group": "msa", "text": "Everyone has the right to education.", "ref": "من حق الجميع الحصول على التعليم.", "out": "لكل شخص الحق في التعليم.", "ms": 25.261, "cpu": {"process": 25273.0}, "kb": 196884}
+{"group": "yemeni", "text": "What do you want from the market?", "ref": "أيش تشتي من السوق؟", "out": "ماذا تريد من السوق؟", "ms": 22.722, "cpu": {"process": 22733.0}, "kb": 196884}
+{"group": "yemeni", "text": "Where are you now, Ahmed?", "ref": "فين قدك يا أحمد؟", "out": "أين أنت الآن يا أحمد؟", "ms": 24.755, "cpu": {"process": 24758.0}, "kb": 196884}
+{"group": "yemeni", "text": "Are you still at home?", "ref": "عادك في البيت؟", "out": "هل مازلت في المنزل؟", "ms": 27.376, "cpu": {"process": 27387.0}, "kb": 196884}
+{"group": "yemeni", "text": "I have no change.", "ref": "ما بش معي فكة.", "out": "ليس لدي أي تغيير.", "ms": 22.398, "cpu": {"process": 22409.0}, "kb": 196884}
+{"group": "yemeni", "text": "I am already on my way.", "ref": "قدني في الطريق.", "out": "أنا بالفعل في طريقي.", "ms": 70.722, "cpu": {"process": 65700.0}, "kb": 196884}
+{"group": "yemeni", "text": "I will come to you tomorrow.", "ref": "با أجي لك بكرة.", "out": "سوف آتي إليك غداً", "ms": 30.853, "cpu": {"process": 30862.0}, "kb": 196884}
+{"group": "yemeni", "text": "How are you, brother?", "ref": "كيف حالك يا خي؟", "out": "كيف حالك يا أخي؟", "ms": 28.144, "cpu": {"process": 28001.0}, "kb": 196884}
+{"group": "yemeni", "text": "I want to go to Sanaa.", "ref": "اشتي أروح صنعاء.", "out": "أريد الذهاب إلى صنعاء.", "ms": 27.108, "cpu": {"process": 27121.0}, "kb": 196884}
+{"group": "yemeni", "text": "Whose car is this?", "ref": "ذي السيارة حق من؟", "out": "سيارة من هذه؟", "ms": 22.422, "cpu": {"process": 22434.0}, "kb": 196884}
+{"group": "yemeni", "text": "It is still raining.", "ref": "عاد المطر ينزل.", "out": "ما زالت تمطر.", "ms": 24.279, "cpu": {"process": 24291.0}, "kb": 196884}
+{"group": "yemeni", "text": "Have you eaten yet?", "ref": "قد أكلت ولا عادك؟", "out": "هل أكلت بعد؟", "ms": 22.407, "cpu": {"process": 22420.0}, "kb": 196884}
+{"group": "yemeni", "text": "Do you have time now?", "ref": "معك وقت دحين؟", "out": "هل لديك الوقت الآن؟", "ms": 22.568, "cpu": {"process": 22580.0}, "kb": 196884}
+{"group": "yemeni", "text": "What is your name?", "ref": "أيش اسمك؟", "out": "ما هو اسمك؟", "ms": 20.006, "cpu": {"process": 20016.0}, "kb": 196884}
+{"group": "yemeni", "text": "I could not call you.", "ref": "ما قدرتش أتصل بك.", "out": "لم أستطع الاتصال بك", "ms": 20.172, "cpu": {"process": 20182.0}, "kb": 196884}
+{"group": "yemeni", "text": "Leave it for later.", "ref": "خليها لبعدين.", "out": "اتركه في وقت لاحق.", "ms": 24.913, "cpu": {"process": 24895.0}, "kb": 196884}
+{"group": "dialect", "text": "How are you today?", "ref": "إزيك النهارده؟", "out": "كيف حالك اليوم؟", "ms": 23.376, "cpu": {"process": 23389.0}, "kb": 196884}
+{"group": "dialect", "text": "Where are you going?", "ref": "وين رايح؟", "out": "إلى أين أنت ذاهب؟", "ms": 23.25, "cpu": {"process": 22586.0}, "kb": 196884}
+{"group": "dialect", "text": "What are you doing?", "ref": "شو عم تعمل؟", "out": "ماذا تفعلين؟", "ms": 19.993, "cpu": {"process": 20003.0}, "kb": 196884}
+{"group": "dialect", "text": "How are you today?", "ref": "شلونك اليوم؟", "out": "كيف حالك اليوم؟", "ms": 22.856, "cpu": {"process": 22868.0}, "kb": 196884}
+{"group": "dialect", "text": "I want a glass of water.", "ref": "بدي كاسة مي.", "out": "أريد كوب من الماء.", "ms": 22.906, "cpu": {"process": 22919.0}, "kb": 196884}
+{"group": "dialect", "text": "I have no time.", "ref": "ما عنديش وقت.", "out": "ليس لدي وقت.", "ms": 19.834, "cpu": {"process": 19841.0}, "kb": 196884}
+{"group": "dialect", "text": "Is everything fine?", "ref": "واش كلشي بخير؟", "out": "هل كل شيء على ما يرام؟", "ms": 28.127, "cpu": {"process": 28134.0}, "kb": 196884}
+{"group": "dialect", "text": "Stay here for a while.", "ref": "خليك هنا شوية.", "out": "ابقي هنا لفترة.", "ms": 22.669, "cpu": {"process": 22680.0}, "kb": 196884}
+{"group": "dialect", "text": "We have not arrived yet.", "ref": "لسه ما وصلناش.", "out": "لم نصل بعد.", "ms": 19.855, "cpu": {"process": 19862.0}, "kb": 196884}
+{"group": "dialect", "text": "We will see each other tomorrow.", "ref": "بكرة نشوف بعض.", "out": "سنرى بعضنا البعض غداً.", "ms": 27.05, "cpu": {"process": 27057.0}, "kb": 196884}
+{"group": "technical", "text": "The connection to the server was lost.", "ref": "انقطع الاتصال بالخادم.", "out": "تم فقدان الاتصال بالخادم.", "ms": 30.299, "cpu": {"process": 30304.0}, "kb": 196884}
+{"group": "technical", "text": "The certificate has expired.", "ref": "انتهت صلاحية الشهادة.", "out": "انتهت صلاحية الشهادة.", "ms": 20.219, "cpu": {"process": 20230.0}, "kb": 196884}
+{"group": "technical", "text": "Restart the router.", "ref": "أعد تشغيل جهاز التوجيه.", "out": "أعد تشغيل جهاز التوجيه.", "ms": 22.41, "cpu": {"process": 22356.0}, "kb": 196884}
+{"group": "technical", "text": "Verify the file checksum.", "ref": "تحقق من بصمة الملف.", "out": "تحقق من فحوصات الملف.", "ms": 66.725, "cpu": {"process": 66735.0}, "kb": 197240}
+{"group": "technical", "text": "The database is encrypted.", "ref": "قاعدة البيانات مشفرة.", "out": "قاعدة البيانات مشفرة.", "ms": 23.229, "cpu": {"process": 23241.0}, "kb": 197240}
+{"group": "technical", "text": "Do not delete the backup.", "ref": "لا تحذف النسخة الاحتياطية.", "out": "لا تحذف النسخة الاحتياطية.", "ms": 27.869, "cpu": {"process": 27881.0}, "kb": 197240}
+{"group": "technical", "text": "The app works offline.", "ref": "التطبيق يعمل دون إنترنت.", "out": "التطبيق يعمل في وضع غير متصل.", "ms": 27.195, "cpu": {"process": 27206.0}, "kb": 197240}
+{"group": "technical", "text": "The available memory is 512 megabytes.", "ref": "حجم الذاكرة المتاحة 512 ميجابايت.", "out": "الذاكرة المتوفرة هي 512 ميغابايت.", "ms": 34.222, "cpu": {"process": 34222.0}, "kb": 197368}
+{"group": "technical", "text": "The model download did not finish.", "ref": "لم يكتمل تنزيل النموذج.", "out": "لم ينتهِ تنزيل النموذج.", "ms": 29.623, "cpu": {"process": 29633.0}, "kb": 197368}
+{"group": "technical", "text": "Close the window without saving.", "ref": "أغلق النافذة دون حفظ.", "out": "أغلق النافذة دون إنقاذ.", "ms": 22.223, "cpu": {"process": 22229.0}, "kb": 197368}
+{"group": "medical", "text": "I have had a headache for two days.", "ref": "أعاني من صداع منذ يومين.", "out": "لقد أصبت بالصداع لمدة يومين.", "ms": 32.247, "cpu": {"process": 32257.0}, "kb": 197368}
+{"group": "medical", "text": "Are you allergic to penicillin?", "ref": "هل لديك حساسية من البنسلين؟", "out": "هل لديك حساسية من البنسلين؟", "ms": 30.124, "cpu": {"process": 30127.0}, "kb": 197368}
+{"group": "medical", "text": "The temperature was measured twice.", "ref": "قيست درجة الحرارة مرتين.", "out": "تم قياس درجة الحرارة مرتين.", "ms": 24.679, "cpu": {"process": 24690.0}, "kb": 197368}
+{"group": "medical", "text": "There are no signs of infection.", "ref": "لا توجد علامات عدوى.", "out": "لا توجد علامات على العدوى.", "ms": 25.146, "cpu": {"process": 25157.0}, "kb": 197368}
+{"group": "medical", "text": "The test result is negative.", "ref": "نتيجة الفحص سلبية.", "out": "نتيجة الاختبار سلبية.", "ms": 20.327, "cpu": {"process": 20332.0}, "kb": 197368}
+{"group": "medical", "text": "The doctor requested a blood test.", "ref": "طلب الطبيب تحليل الدم.", "out": "طلب الطبيب إجراء فحص دم.", "ms": 25.361, "cpu": {"process": 25374.0}, "kb": 197368}
+{"group": "medical", "text": "The sample needs refrigeration.", "ref": "تحتاج العينة إلى التبريد.", "out": "العينة تحتاج إلى التبريد.", "ms": 25.066, "cpu": {"process": 25077.0}, "kb": 197368}
+{"group": "medical", "text": "The clinic appointment is at 9 am.", "ref": "موعد العيادة الساعة 9 صباحا.", "out": "موعد العيادة هو الساعة 9 صباحا.", "ms": 28.021, "cpu": {"process": 28031.0}, "kb": 197496}
+{"group": "medical", "text": "The pain increased with movement.", "ref": "ازداد الألم عند الحركة.", "out": "وازداد الألم مع الحركة.", "ms": 27.11, "cpu": {"process": 27118.0}, "kb": 197496}
+{"group": "medical", "text": "Where is the emergency department?", "ref": "أين قسم الطوارئ؟", "out": "أين قسم الطوارئ؟", "ms": 19.931, "cpu": {"process": 19940.0}, "kb": 197496}
+{"group": "long", "text": "When we reached the station we learned that the bus had left five minutes earlier, so we waited for the next bus.", "ref": "عندما وصلنا إلى المحطة علمنا أن الحافلة غادرت قبل خمس دقائق، فانتظرنا الحافلة التالية.", "out": "عندما وصلنا إلى المحطة علمنا أن الحافلة غادرت قبل خمس دقائق ، لذلك انتظرنا الحافلة التالية.", "ms": 74.103, "cpu": {"process": 74114.0}, "kb": 198136}
+{"group": "long", "text": "If the file cannot be opened after downloading, check the available space and then try again.", "ref": "إذا تعذر فتح الملف بعد التنزيل، فتحقق من المساحة المتاحة ثم حاول مرة أخرى.", "out": "إذا تعذر فتح الملف بعد التنزيل، فتحقق من المساحة المتاحة ثم حاول مرة أخرى.", "ms": 65.733, "cpu": {"process": 65746.0}, "kb": 198136}
+{"group": "long", "text": "Although the sky was clear in the morning, it rained heavily in the evening.", "ref": "رغم أن السماء كانت صافية في الصباح، فقد هطلت أمطار غزيرة في المساء.", "out": "على الرغم من أن السماء كانت صافية في الصباح ، إلا أنها أمطرت بكثافة في المساء.", "ms": 72.0, "cpu": {"process": 72013.0}, "kb": 198136}
+{"group": "long", "text": "I asked Sara to review the report before sending it to the team at the end of the week.", "ref": "طلبت من سارة أن تراجع التقرير قبل إرساله إلى الفريق في نهاية الأسبوع.", "out": "طلبت من سارة مراجعة التقرير قبل إرساله إلى الفريق في نهاية الأسبوع.", "ms": 53.008, "cpu": {"process": 52918.0}, "kb": 198136}
+{"group": "long", "text": "I cannot attend the meeting today because I am traveling, but I will send my notes before noon.", "ref": "لا أستطيع حضور الاجتماع اليوم لأنني مسافر، لكنني سأرسل ملاحظاتي قبل الظهر.", "out": "لا أستطيع حضور الاجتماع اليوم لأنني مسافر ، لكنني سأرسل ملاحظاتي قبل الظهر.", "ms": 58.574, "cpu": {"process": 58565.0}, "kb": 198136}
+{"group": "long", "text": "The store closed early because of a power outage in most neighborhoods of the city.", "ref": "أغلق المتجر أبوابه مبكرا بسبب انقطاع الكهرباء في معظم أحياء المدينة.", "out": "أغلق المتجر مبكرًا بسبب انزهار في معظم أحياء المدينة.", "ms": 59.561, "cpu": {"process": 59566.0}, "kb": 198136}
+{"group": "long", "text": "We rearranged the seats so all students could see the screen clearly.", "ref": "أعدنا ترتيب المقاعد حتى يتمكن جميع الطلاب من رؤية الشاشة بوضوح.", "out": "أعدنا ترتيب المقاعد حتى يتمكن جميع الطلاب من رؤية الشاشة بوضوح.", "ms": 44.505, "cpu": {"process": 44517.0}, "kb": 198264}
+{"group": "long", "text": "The delivery date will not change unless the supplier submits a written request before Thursday.", "ref": "لن يتغير موعد التسليم إلا إذا قدم المورد طلبا خطيا قبل يوم الخميس.", "out": "لن يتغير تاريخ التسليم ما لم يقدم المورد طلبًا كتابيًا قبل يوم الخميس.", "ms": 64.718, "cpu": {"process": 64719.0}, "kb": 198392}
+{"group": "long", "text": "When we finished reading the book we decided to discuss the last chapter at the next meeting.", "ref": "عندما انتهينا من قراءة الكتاب قررنا مناقشة الفصل الأخير في اللقاء القادم.", "out": "عندما انتهينا من قراءة الكتاب قررنا مناقشة الفصل الأخير في الاجتماع القادم.", "ms": 59.019, "cpu": {"process": 59002.0}, "kb": 198392}
+{"group": "long", "text": "You should make sure you have an intact copy of the photos before transferring them to the new phone.", "ref": "يجب أن تتأكد من وجود نسخة سليمة من الصور قبل نقلها إلى الهاتف الجديد.", "out": "يجب التأكد من أن لديك نسخة سليمة من الصور قبل نقلها إلى الهاتف الجديد.", "ms": 56.203, "cpu": {"process": 56215.0}, "kb": 198392}
+{"group": "mixed", "text": "Use Wi-Fi to download الملف.", "ref": "استخدم Wi-Fi لتنزيل الملف.", "out": "استخدم Wi-Fi لتنزيل ملف البيع.", "ms": 32.665, "cpu": {"process": 32676.0}, "kb": 198392}
+{"group": "mixed", "text": "Open README.md in المحرر.", "ref": "افتح README.md في المحرر.", "out": "افتح README.md في باد.", "ms": 37.118, "cpu": {"process": 37126.0}, "kb": 198392}
+{"group": "mixed", "text": "The order رقم is AB-123.", "ref": "رقم الطلب هو AB-123.", "out": "الترتيب رقم هو AB-123.", "ms": 30.843, "cpu": {"process": 30841.0}, "kb": 198392}
+{"group": "mixed", "text": "The Zoom meeting is at الساعة 10.", "ref": "اجتماع Zoom الساعة 10.", "out": "اجتماع Zoom في الساعة 10.", "ms": 28.101, "cpu": {"process": 28108.0}, "kb": 198392}
+{"group": "mixed", "text": "Send the PDF file to ليلى.", "ref": "أرسل ملف PDF إلى ليلى.", "out": "إرسال ملف PDF إلى ليه @.", "ms": 58.1, "cpu": {"process": 58111.0}, "kb": 198392}
+{"group": "mixed", "text": "Android 14 was installed بنجاح.", "ref": "تم تثبيت Android 14 بنجاح.", "out": "تم تثبيت Android 14 في المكواة.", "ms": 66.414, "cpu": {"process": 66426.0}, "kb": 198392}
+{"group": "mixed", "text": "A message from Ali about المشروع.", "ref": "رسالة من Ali عن المشروع.", "out": "رسالة من علي حول.", "ms": 23.222, "cpu": {"process": 23227.0}, "kb": 198392}
+{"group": "mixed", "text": "Does USB work هنا?", "ref": "هل يعمل USB هنا؟", "out": "هل يعمل USB هنا؟", "ms": 22.522, "cpu": {"process": 22533.0}, "kb": 198392}
+{"group": "mixed", "text": "Open NATIQ الآن.", "ref": "افتح تطبيق NATIQ الآن.", "out": "افتح NATIQ!", "ms": 53.183, "cpu": {"process": 53195.0}, "kb": 198392}
+{"group": "mixed", "text": "Flight XY42 arrived in صنعاء.", "ref": "وصلت الرحلة XY42 إلى صنعاء.", "out": "وصلت الرحلة XY42 إلى 74.", "ms": 102.879, "cpu": {"process": 100929.0}, "kb": 198392}

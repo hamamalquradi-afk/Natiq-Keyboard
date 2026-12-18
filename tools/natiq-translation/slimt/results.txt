@@ -1,0 +1,5 @@
+version direction count chrF2 digit_sequences_exact cold+first_ms warm_median_ms warm_p95_ms RSS_MiB mean_CPU_ms
+2.1 ar 100 64.34 9/9 205.77 31.99 81.1 195.29 39.1
+2.1 en 100 63.03 8/9 213.56 25.95 66.72 193.74 33.33
+2.2 ar 100 64.46 9/9 138.68 31.21 73.83 147.62 38.75
+2.2 en 100 61.29 8/9 210.84 23.9 78.11 146.4 32.27

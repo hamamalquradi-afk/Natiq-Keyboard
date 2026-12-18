@@ -3,6 +3,7 @@ on:
   push:
     branches: ['integration/natiq-v1.0-simple-first']
     paths:
+      - 'tools/natiq-translation/**'
       - '.github/scripts/natiq-gradle-transient-retry.sh'
       - 'app/**'
       - 'tools/natiq-preview-dictionaries/**'
@@ -35,6 +36,7 @@ jobs:
       - name: Verify pinned SDK and prepare licensed dictionaries
         run: |
           sdkmanager --install 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;28.0.13004108'
+          bash tools/natiq-translation/build.sh
           test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
           grep -E '^Pkg.Revision[[:space:]]*=[[:space:]]*28\.0\.13004108$' "$ANDROID_HOME/ndk/28.0.13004108/source.properties"
           python3 tools/natiq-preview-dictionaries/prepare.py "$RUNNER_TEMP/natiq-dicts"
