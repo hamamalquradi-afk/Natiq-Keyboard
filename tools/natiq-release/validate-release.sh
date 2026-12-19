@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
 set -euo pipefail
-apk=app/build/outputs/apk/release/NATIQ-V1.0.3-unsigned.apk
+apk=app/build/outputs/apk/release/NATIQ-V1.0.4-unsigned.apk
 audit="${1:?dictionary-audit.json required}"
 out="${2:?evidence directory required}"
 test -s "$apk"
 mkdir -p "$out"
 tools="$ANDROID_HOME/build-tools/36.0.0"
 "$tools/aapt2" dump badging "$apk" > "$out/badging.txt"
-grep -F "package: name='com.natiq.keyboard' versionCode='4207' versionName='1.0.3'" "$out/badging.txt"
+grep -F "package: name='com.natiq.keyboard' versionCode='4208' versionName='1.0.4'" "$out/badging.txt"
 if grep -q '^application-debuggable' "$out/badging.txt"; then exit 1; fi
 grep -F "android.permission.RECORD_AUDIO" "$out/badging.txt"
 "$tools/zipalign" -c -P 16 4 "$apk"

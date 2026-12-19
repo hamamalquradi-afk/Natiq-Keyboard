@@ -67,9 +67,15 @@ public final class PopupKeySpec {
         mIconName = KeySpecParser.getIconName(popupKeySpec);
     }
 
+    public boolean isArabicMark() {
+        return (mCode >= 0x64b && mCode <= 0x65f) || mCode == 0x670;
+    }
+
     @NonNull
     public Key buildKey(final int x, final int y, final int labelFlags, final int background, @NonNull final KeyboardParams params) {
-        return new Key(mLabel, mIconName, mCode, mOutputText, null, labelFlags, background, x, y,
+        // The reference glyph is display-only. Preserve the parser's code and output.
+        final String shown = isArabicMark() ? "◌" + (char)mCode : mLabel;
+        return new Key(shown, mIconName, mCode, mOutputText, null, labelFlags, background, x, y,
                 params.mDefaultAbsoluteKeyWidth, params.mDefaultAbsoluteRowHeight, params.mHorizontalGap, params.mVerticalGap);
     }
 

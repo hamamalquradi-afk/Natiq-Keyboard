@@ -193,8 +193,10 @@ class ClipboardHistoryManager(
                             if(!canAccess()) return@launch
                             require(used<data.size || input.read()==-1)
                             val mime=imageType(data,used)
-                            dao.saveProtectedMedia(timestamp,caption,listOf(mime),
+                            val saved=dao.saveProtectedMedia(timestamp,caption,listOf(mime),
                                 java.io.ByteArrayInputStream(data,0,used),prefs,canAccess)
+                            if(screenshotName(uri.lastPathSegment.orEmpty()) || caption?.contains("screenshot",true)==true)
+                                latinIME.clipIndex().edit().putBoolean("shot"+saved.id,true).apply()
                         } finally { data.fill(0) }
                     } finally { persistence.unlock() }
                 }
@@ -301,7 +303,74 @@ class ClipboardHistoryManager(
 
     // We do not want to update history while user is visualizing it, so we check retention only
     // when history is about to be shown
-    fun prepareClipboardHistory() = clipboardDao?.clearOldClips(true)
+    fun prepareClipboardHistory() {
+        clipboardDao?.clearOldClips(true)
+        scanScreenshots()
+    }
+
+    private var scan:Job?=null
+    // Only the explicitly selected directory, never a device-wide media scan.
+    fun scanScreenshots() {
+        if(!BuildConfig.NATIQ || Build.VERSION.SDK_INT<26 || scan?.isActive==true || locked()) return
+        val index=latinIME.clipIndex()
+        val tree=index.getString("tree",null) ?: return
+        val info=latinIME.currentInputEditorInfo ?: return
+        val settings=latinIME.prefs()
+        scan=accessScope.launch(Dispatchers.IO) {
+            val allowed={
+                isActive && !locked() && latinIME.currentInputEditorInfo===info &&
+                    index.getString("tree",null)==tree &&
+                    settings.getBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY,Defaults.PREF_ENABLE_CLIPBOARD_HISTORY) &&
+                    settings.getBoolean(Settings.PREF_CLIPBOARD_USE_FILES,Defaults.PREF_CLIPBOARD_USE_FILES) &&
+                    canCaptureNatiqClipboard(info,latinIME.mSettings.current.mIncognitoModeEnabled,
+                        latinIME.mSettings.current.mInputAttributes.mIsPasswordField)
+            }
+            val dao=clipboardDao ?: return@launch
+            if(!allowed()) {
+                if(isActive && index.getString("tree",null)==tree)
+                    index.edit().putLong("after",System.currentTimeMillis()).apply()
+                return@launch
+            }
+            try {
+                val uri=Uri.parse(tree)
+                val children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(uri,
+                    android.provider.DocumentsContract.getTreeDocumentId(uri))
+                val since=index.getLong("after",Long.MAX_VALUE)
+                val found=mutableListOf<Pair<Long,String>>()
+                latinIME.contentResolver.query(children,arrayOf("document_id","_display_name","last_modified","_size"),null,null,null)?.use { c ->
+                    while(isActive && c.moveToNext()) {
+                        val t=c.getLong(2)
+                        if(t>since && t<=System.currentTimeMillis() && screenshotName(c.getString(1).orEmpty()) &&
+                            c.getLong(3) in 1L..helium314.keyboard.latin.database.ClipboardMediaCrypto.MAX_CONTENT_BYTES.toLong())
+                            found.add(t to c.getString(0))
+                    }
+                }
+                for(group in found.groupBy { it.first }.toSortedMap().entries.take(12)) {
+                    for((time,id) in group.value) {
+                        if(!allowed()) return@launch
+                        val image=android.provider.DocumentsContract.buildDocumentUriUsingTree(uri,id)
+                        persistence.lock()
+                        try {
+                            checkNotNull(latinIME.contentResolver.openInputStream(image)).use { input ->
+                                saveScreenshot(latinIME,dao,time,input,allowed)
+                            }
+                            accessScope.launch { historyListener?.onClipsReset() }
+                        } finally { persistence.unlock() }
+                    }
+                    if(allowed()) index.edit().putLong("after",group.key).apply()
+                }
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(_:Exception) { if(allowed()) accessScope.launch { if(!locked()) imageError() } }
+        }
+    }
+
+    fun isShot(id:Long)=latinIME.clipIndex().getBoolean("shot"+id,false)
+    fun favorite(id:Long)=latinIME.clipIndex().getBoolean("star"+id,false)
+    fun toggleStar(entry:ClipboardHistoryEntry) {
+        if(getHistoryEntryContent(entry)==null) return
+        latinIME.clipIndex().edit().putBoolean("star"+entry.id,!favorite(entry.id)).apply()
+        historyListener?.onClipsReset()
+    }
 
     fun getHistorySize() = if (locked()) 0 else clipboardDao?.count() ?: 0
 

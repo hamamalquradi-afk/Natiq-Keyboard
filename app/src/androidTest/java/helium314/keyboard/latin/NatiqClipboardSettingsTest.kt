@@ -829,7 +829,10 @@ class NatiqClipboardSettingsTest {
             fun isResetExplanation(node: AccessibilityNodeInfo): Boolean =
                 node.text?.toString() == details || node.contentDescription?.toString() == details
             fun openReset() {
-                tap(checkNotNull(clickableAncestor(scrollToPreference(reset))))
+                automation.waitForIdle(350,8000)
+                val action=checkNotNull(clickableAncestor(scrollToPreference(reset)))
+                assertEquals(app.packageName,action.packageName.toString())
+                if(!action.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(action)
                 awaitNode("full explicit appearance reset confirmation", ::isResetExplanation)
             }
             openReset()
@@ -909,6 +912,8 @@ class NatiqClipboardSettingsTest {
         // Do not send navigation actions to the initial, still transitioning Compose tree.
         automation.waitForIdle(300, 8_000)
         val preferences = app.getString(R.string.settings_screen_preferences)
+        if(nodes().none { label(it,preferences) && clickableAncestor(it)!=null })
+            scrollToPreference(preferences)
         val preferencesControl = awaitNode("clickable Preferences menu in Settings home") { node ->
             label(node, preferences) && clickableAncestor(node) != null
         }

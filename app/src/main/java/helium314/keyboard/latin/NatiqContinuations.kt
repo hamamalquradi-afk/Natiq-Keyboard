@@ -41,6 +41,97 @@ internal object NatiqContinuations {
         "تصبح" to "على", "تصبح على" to "خير", "مع" to "السلامة خالص", "مع خالص" to "الشكر التحية"
     )
 
+    // Original short utterances. Derive counts for every suffix, not just sentence starts.
+    private val samples=mapOf(
+        "en" to """
+            i would like to know more about the meeting
+            i would like to send the report today
+            i would like to book an appointment tomorrow
+            please send me the address when you can
+            please send me the file before the meeting
+            please call me when you arrive home
+            call me when you have time
+            let me know when you are ready
+            let me know if you need help
+            i will be there in ten minutes
+            i will be back in a few minutes
+            i am on my way home now
+            we can meet at the office tomorrow morning
+            can we meet at the station today
+            what is the best time to call
+            what is your phone number
+            where is the nearest hospital
+            where is the nearest pharmacy
+            looking forward to seeing you soon
+            thanks for your time and help
+            i hope you are doing well
+            i hope you have a good day
+            i need to check the schedule
+            i need to make a reservation
+            are you free this evening
+            have you received my message
+            see you tomorrow morning at the office
+            sorry for the late reply
+            happy birthday to you
+            do you want to join us
+        """,
+        "ar" to """
+            كيف حالك اليوم يا صديقي
+            كيف حالك يا أخي
+            أريد أن أعرف موعد الاجتماع
+            أريد أن أرسل لك رسالة
+            أريد أن أحجز موعدا اليوم
+            أريد أن أذهب إلى البيت
+            سوف أذهب إلى المدرسة صباحا
+            سوف أذهب إلى السوق اليوم
+            سوف أذهب إلى العمل غدا
+            أنا ذاهب إلى المنزل الآن
+            من فضلك أرسل لي العنوان
+            هل يمكنك إرسال رقم الهاتف
+            هل يمكنك إرسال الملف اليوم
+            هل لديك وقت للحديث
+            هل أنت بخير اليوم
+            أين يقع أقرب مستشفى
+            أين تقع أقرب صيدلية
+            متى يبدأ الاجتماع القادم
+            ما هو الوقت المناسب للاتصال
+            أشكرك على حسن التعاون
+            بارك الله فيك يا أخي
+            جزاك الله خيرا على مساعدتك
+            الله يعطيك العافية يا غالي
+            كل سنة وأنت طيب
+            عيد مبارك وكل عام وأنتم بخير
+            صباح النور والسرور
+            مساء النور يا غالي
+            في أمان الله وحفظه
+            أشوفك على خير
+            كيف أخبارك يا طيب
+            كيف حالكم يا جماعة
+            أيش أخبارك اليوم
+            وين با تروح اليوم
+            عادك في البيت أو خرجت
+            أنا في صنعاء اليوم
+            متى با ترجع البيت
+            تمام الحمد لله بخير
+            على خير إن شاء الله
+            ممكن ترسل لي الموقع
+            اتصل بي عندما تصل
+        """
+    )
+    private val transitions by lazy {
+        samples.mapValues { (_,lines) ->
+            val counts=mutableMapOf<String,MutableMap<String,Int>>()
+            for(line in lines.trimIndent().lines()) {
+                val words=line.split(' ')
+                for(i in 1 until words.size) for(n in 1..minOf(i,3)) {
+                    val row=counts.getOrPut(words.subList(i-n,i).joinToString(" ")) { linkedMapOf() }
+                    row[words[i]]=(row[words[i]] ?: 0)+1
+                }
+            }
+            counts.mapValues { (_,row) -> row.keys.sortedByDescending { row[it] }.take(5) }
+        }
+    }
+    private val marks=Regex("[ًٌٍَُِّْٰـ]")
     fun candidates(context: NgramContext, language: String, prefix: String): List<String> {
         val rules = when (language) { "ar" -> ar; "en" -> en; else -> return emptyList() }
         var phrase = ""
@@ -48,7 +139,10 @@ internal object NatiqContinuations {
         for (distance in 1..3) {
             val word = context.getNthPrevWord(distance)?.toString() ?: break
             if (word.isBlank() || word.length > 32) break
-            phrase = (word.lowercase() + " " + phrase).trimEnd()
+            val token=if(language=="ar") marks.replace(word,"") else word.lowercase()
+            phrase = (token + " " + phrase).trimEnd()
+            val learned=transitions[language]?.get(phrase)
+            if (learned!=null && prefix.isEmpty()) result=learned.joinToString(" ")
             rules[phrase]?.let { result = it }
         }
         return result.split(' ').filter { it.length > prefix.length && it.startsWith(prefix,true) }

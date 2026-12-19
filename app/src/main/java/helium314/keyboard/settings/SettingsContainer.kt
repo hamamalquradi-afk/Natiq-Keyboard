@@ -56,16 +56,22 @@ class SettingsContainer(context: Context) {
 class Setting(
     context: Context,
     val key: String,
-    @StringRes titleId: Int,
-    @StringRes descriptionId: Int? = null,
+    @StringRes private val titleId: Int,
+    @StringRes private val descriptionId: Int? = null,
     private val content: @Composable (Setting) -> Unit
 ) {
-    val title = context.getString(titleId)
-    val description = descriptionId?.let { context.getString(it) }
+    private val resources=context.resources
+    val title get() = resources.getString(titleId)
+    val description = descriptionId?.let { resources.getString(it) }
 
     @Composable
     fun Preference() {
-        content(this)
+        val current=androidx.compose.ui.platform.LocalContext.current
+        val configuration=androidx.compose.ui.platform.LocalConfiguration.current
+        val localized=androidx.compose.runtime.remember(this,configuration) {
+            Setting(current,key,titleId,descriptionId,content)
+        }
+        content(localized)
     }
 }
 

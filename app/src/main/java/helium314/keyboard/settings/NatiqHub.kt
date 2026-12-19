@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings
 
+import helium314.keyboard.latin.clipIndex
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.*
@@ -144,10 +145,59 @@ private val destinations=listOf(
     SearchSettingsScreen(back,stringResource(title),emptyList()) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             if(route=="voice") {
+                val voicePrefs=context.prefs()
+                var mode by remember { mutableIntStateOf(voicePrefs.getInt("n4_voice_mode",1)) }
+                var seconds by remember { mutableIntStateOf(voicePrefs.getInt("n4_silence",10)) }
+                context.resources.getStringArray(R.array.n4_modes).forEachIndexed { i,label ->
+                    Row(Modifier.fillMaxWidth().clickable {
+                        mode=i
+                        voicePrefs.edit().putInt("n4_voice_mode",i).apply()
+                    },verticalAlignment=Alignment.CenterVertically) {
+                        RadioButton(mode==i,null,Modifier.padding(12.dp))
+                        Text(label)
+                    }
+                }
+                Text(stringResource(R.string.n4_pause))
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    listOf(3,5,10,15,30).forEach { n ->
+                        FilterChip(seconds==n,{
+                            seconds=n
+                            voicePrefs.edit().putInt("n4_silence",n).apply()
+                        },{Text(n.toString())})
+                    }
+                }
                 Text(stringResource(R.string.natiq_voice_disclosure))
                 Button({context.startActivity(Intent(context,SettingsActivity::class.java).putExtra(NatiqVoice.SETTINGS_EXTRA,true))}) {
                     Text(stringResource(R.string.natiq_voice_settings))
                 }
+            }
+            if(route=="vault" && android.os.Build.VERSION.SDK_INT>=26) {
+                val index=context.clipIndex()
+                var tree by remember { mutableStateOf(index.getString("tree",null)) }
+                var problem by remember { mutableStateOf(false) }
+                val picker=androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+                ) { uri ->
+                    if(uri!=null) try {
+                        val leaf=android.provider.DocumentsContract.getTreeDocumentId(uri).substringAfterLast('/').substringAfterLast(':')
+                        require(leaf.lowercase() in setOf("screenshots","screen shots","لقطات الشاشة"))
+                        context.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        tree=uri.toString()
+                        index.edit().putString("tree",tree).putLong("after",System.currentTimeMillis()).apply()
+                        problem=false
+                    } catch(_:Exception) { problem=true }
+                }
+                Text(stringResource(R.string.n4_folder_info))
+                OutlinedButton({
+                    val existing=tree
+                    if(existing==null) picker.launch(null)
+                    else {
+                        index.edit().remove("tree").remove("after").apply()
+                        runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(existing),Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                        tree=null
+                    }
+                }) { Text(stringResource(if(tree==null)R.string.n4_folder else R.string.n4_disable)) }
+                if(problem)Text(stringResource(R.string.n4_folder_error),color=MaterialTheme.colorScheme.error)
             }
             if(route=="security") {
                 Text(stringResource(R.string.mt_notice))

@@ -80,7 +80,12 @@ internal fun NatiqClipboardLockPreference(setting: Setting) {
 @Composable
 internal fun NatiqClipboardPreference(setting: Setting) {
     val context = LocalContext.current
-    var open by remember { mutableStateOf(false) }
+    var open by remember {
+        val intent=(context as? android.app.Activity)?.intent
+        val requested=intent?.getBooleanExtra("n4_search",false)==true
+        if(requested)intent?.removeExtra("n4_search")
+        mutableStateOf(requested)
+    }
     val revision by NatiqClipboardLock.changes.collectAsState()
     val locked = remember(revision) { NatiqClipboardLock.isLocked(context) }
     Preference(setting.title, onClick = { open = true }, description = setting.description)

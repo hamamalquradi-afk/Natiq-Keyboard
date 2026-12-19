@@ -1,0 +1,32 @@
+<resources>
+  <string name="n4_pause">مهلة الصمت بالثواني. قد يفرض مزود الصوت مهلة مختلفة.</string>
+  <string name="n4_folder_info">اختياري • فعّل السجل والصور ثم اختر مجلد لقطات الشاشة فقط. تُفحص اللقطات الجديدة عند فتح اللوحة أو الحافظة. يمكنك أيضًا نسخ الصورة يدويًا.</string>
+  <string name="n4_folder">اختيار مجلد لقطات الشاشة</string>
+  <string name="n4_disable">إيقاف استيراد اللقطات</string>
+  <string name="n4_folder_error">اختر مجلد لقطات الشاشة واسمح بقراءته.</string>
+  <string name="n4_star">إضافة إلى المفضلة</string>
+  <string name="n4_unstar">إزالة من المفضلة</string>
+  <string name="n4_expand">توسيع النص أو طيّه</string>
+  <string name="n4_local">التثبيت من الملفات</string>
+  <string name="n4_instructions">نزّل الملفات الثلاثة من موزيلا بالمتصفح ثم حددها معًا للتحقق منها. فتح الروابط يكشف عنوان الشبكة لموزيلا.</string>
+  <string name="n4_pick">تحديد الملفات الثلاثة</string>
+  <string name="n4_dns">تعذّر العثور على عنوان الخادم. تحقق من الشبكة أو استورد الملفات.</string>
+  <string name="n4_tls">تعذّر الاتصال الآمن. تحقق من ساعة الجهاز.</string>
+  <string name="n4_timeout">انتهت مهلة الاتصال. استأنف التنزيل أو استورد الملفات.</string>
+  <string name="n4_server">رفض الخادم التنزيل. أعد المحاولة أو ثبّت من الملفات.</string>
+  <string name="n4_import_error">حدّد الملفات الثلاثة القابلة للقراءة لهذا الاتجاه.</string>
+  <string-array name="n4_modes">
+    <item>عادي</item>
+    <item>مستمر</item>
+    <item>إيقاف يدوي (حتى ١٠ دقائق)</item>
+  </string-array>
+  <string-array name="n4_filters">
+    <item>الكل</item>
+    <item>النصوص</item>
+    <item>الصور</item>
+    <item>اللقطات</item>
+    <item>المثبتة</item>
+    <item>المفضلة</item>
+    <item>بحث</item>
+  </string-array>
+</resources>

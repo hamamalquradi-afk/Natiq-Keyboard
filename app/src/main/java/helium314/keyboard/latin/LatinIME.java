@@ -215,6 +215,7 @@ public class LatinIME extends InputMethodService implements
         mInputLogic.mConnection.beginBatchEdit();
         try { mInputLogic.mConnection.commitText(value, 1); }
         finally { mInputLogic.mConnection.endBatchEdit(); }
+        mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_PREDICTION);
     }
 
     void finishNatiqVoiceComposition() { mInputLogic.mConnection.finishComposingText(); }
@@ -1049,6 +1050,7 @@ public class LatinIME extends InputMethodService implements
             accessUtils.onStartInputViewInternal(mainKeyboardView, editorInfo, restarting);
         }
 
+        mClipboardHistoryManager.scanScreenshots();
         StatsUtils.onStartInputView(editorInfo.inputType,
                 Settings.getValues().mDisplayOrientation,
                 !isDifferentTextField);

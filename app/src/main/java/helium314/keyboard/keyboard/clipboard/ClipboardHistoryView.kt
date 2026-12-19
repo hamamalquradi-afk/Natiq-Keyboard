@@ -54,6 +54,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private val pinIconId: Int
     private val keyBackgroundId: Int
 
+    private val filterHeight get()=if(BuildConfig.NATIQ) (42*resources.displayMetrics.density).toInt() else 0
     private lateinit var clipboardRecyclerView: ClipboardHistoryRecyclerView
     private lateinit var placeholderView: TextView
     private val toolbarKeys = mutableListOf<ImageButton>()
@@ -110,12 +111,47 @@ class ClipboardHistoryView @JvmOverloads constructor(
         }
         placeholderView = findViewById(R.id.clipboard_empty_view)
         clipboardRecyclerView = findViewById<ClipboardHistoryRecyclerView>(R.id.clipboard_list).apply {
-            val colCount = resources.getInteger(R.integer.config_clipboard_keyboard_col_count)
+            val colCount = if(BuildConfig.NATIQ) 1 else resources.getInteger(R.integer.config_clipboard_keyboard_col_count)
             layoutManager = StaggeredGridLayoutManager(colCount, StaggeredGridLayoutManager.VERTICAL)
             @Suppress("deprecation") // "no cache" should be fine according to warning in https://developer.android.com/reference/android/view/ViewGroup#setPersistentDrawingCache(int)
             persistentDrawingCache = PERSISTENT_NO_CACHE
             clipboardLayoutParams.setListProperties(this)
             placeholderView = this@ClipboardHistoryView.placeholderView
+        }
+        if(BuildConfig.NATIQ) {
+            val row=LinearLayout(context)
+            val rail=android.widget.HorizontalScrollView(context)
+            rail.addView(row)
+            addView(rail,0,LayoutParams(-1,filterHeight))
+            placeholderView.text=context.getString(R.string.nx_empty)
+            val pad=(12*resources.displayMetrics.density).toInt()
+            resources.getStringArray(R.array.n4_filters).forEachIndexed { i,name ->
+                row.addView(TextView(context).apply {
+                    text=name
+                    gravity=android.view.Gravity.CENTER
+                    setPadding(pad,0,pad,0)
+                    setTextColor(colors.get(ColorType.KEY_TEXT))
+                    isSelected=i==0
+                    alpha=if(isSelected) 1f else .74f
+                    if(isSelected) setTypeface(null,android.graphics.Typeface.BOLD)
+                    setOnClickListener {
+                        if(i==6) {
+                            context.startActivity(android.content.Intent(context,helium314.keyboard.settings.SettingsActivity::class.java)
+                                .putExtra("n4_search",true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                        } else {
+                            clipboardAdapter.category=i
+                            clipboardAdapter.refreshPreviewHistory()
+                            clipboardRecyclerView.scrollToPosition(0)
+                            for(j in 0 until row.childCount) {
+                                val tab=row.getChildAt(j) as TextView
+                                tab.isSelected=i==j
+                                tab.alpha=if(i==j) 1f else .74f
+                                tab.setTypeface(null,if(i==j) 1 else 0)
+                            }
+                        }
+                    }
+                },LayoutParams(-2,filterHeight))
+            }
         }
         val clipboardStrip = KeyboardSwitcher.getInstance().clipboardStrip
         toolbarKeys.forEach {
@@ -189,6 +225,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
             layoutParams.width = keyboardWidth
             // new ClipboardLayoutParams means ClipboardAdapter has wrong gaps, but that's ok (only relevant when resizing floating keyboard)
             ClipboardLayoutParams(context).setListProperties(this)
+            layoutParams.height=(layoutParams.height-filterHeight).coerceAtLeast(1)
 
             // set side padding
             val keyboardAttr = context.obtainStyledAttributes(

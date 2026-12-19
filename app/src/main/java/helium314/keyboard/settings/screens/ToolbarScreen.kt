@@ -84,11 +84,13 @@ fun ToolbarScreen(
 
 fun createToolbarSettings(context: Context) = listOf(
     Setting(context, "nx_labels", R.string.nx_labels) { setting ->
-        SwitchPreference(setting, false) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
-        val ctx=LocalContext.current
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
-            getEnabledToolbarKeys(ctx.prefs()).filterNot { it==ToolbarKey.VOICE }.forEach { tool ->
-                Text(tool.name.lowercase().getStringResourceOrName("",ctx),Modifier.padding(8.dp))
+        androidx.compose.foundation.layout.Column {
+            SwitchPreference(setting, false) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+            val ctx=LocalContext.current
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                getEnabledToolbarKeys(ctx.prefs()).filterNot { it==ToolbarKey.VOICE }.forEach { tool ->
+                    Text(tool.name.lowercase().getStringResourceOrName("",ctx),Modifier.padding(8.dp))
+                }
             }
         }
     },

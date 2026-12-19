@@ -102,6 +102,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: natiq-unsigned-for-owner-signing-only
-          path: app/build/outputs/apk/release/NATIQ-V1.0.3-unsigned.apk
+          path: app/build/outputs/apk/release/NATIQ-V1.0.4-unsigned.apk
           if-no-files-found: error
           retention-days: 7

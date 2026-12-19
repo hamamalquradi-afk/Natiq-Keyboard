@@ -783,3 +783,12 @@ On 31 the third emoji control activation at 20:50:29.415 preceded outside_tap at
 ## 012 • Field recovery from 51cf774
 
 1.0.2 failed field acceptance. Corrected an unbounded horizontal Compose measurement in the gallery and added offline re-entry coverage. Added production HTTPS, interrupted installation, offline inference and UI capture stages on disposable emulators. The field download cause cannot be inferred from successful desktop requests. Review the final workflow evidence at the 4207 commit before signing. No new signing material, data reset or V2 speech engine.
+
+### NATIQ-RECOVERY-013 • 1.0.4 candidate / 4208
+
+Base 8681102. Owner confirmed gallery, static and animated application, persistence, settings navigation, voice input, bilingual suggestions, WhatsApp image paste and previous data on an S10+ with 1.0.3. Recheck on a signed upgrade. No reset or new key.
+
+- Under Clipboard, enable history and images. Choose the Screenshots folder if Android permits. Direct children with screenshot names and a new modification time are checked on input view and history entry. No device-wide file permission. Copy an image manually if the provider hides timestamps or uses custom names. Check duplicate protection, lock, history retention and original bytes in a receiver.
+- Translation uses pinned Mozilla 2.2 blobs. For a restricted CDN, use the three original links for one direction, transfer those files to the phone and select them together in Install from files. Verify both directions in airplane mode. Never send a draft to diagnose a transfer.
+- Compare the local continuation helper on the 24 cases in NatiqFieldTest. The sample overlaps seed material and measures regression coverage only. Provider microphone timing, mixed editor usage, landscape popups, energy and actual in-place upgrade remain field checks.
+- Check the two Actions runs at this revision for final gates. Owner signing only. No production acceptance based on source review.

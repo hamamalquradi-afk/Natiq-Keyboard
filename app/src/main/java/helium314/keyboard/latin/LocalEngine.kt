@@ -77,6 +77,45 @@ internal data class LanguagePack(val direction:String,val files:Map<String,Conte
         recover(ctx)
         verified(folder(ctx)) && run { probe(ctx,false);true }
     }
+    // Use opaque document streams. Never trust an external filename or extract archives.
+    suspend fun importFiles(ctx:Context, documents:List<android.net.Uri>, progress:(Long)->Unit) {
+        lock.withLock {
+            require(documents.size == files.size && documents.all { it.scheme=="content" })
+            val dir=stage(ctx)
+            dir.mkdirs()
+            if(dir.usableSpace < bytes+8388608L) throw java.io.IOException("Storage")
+            val scratch=File(dir,"import.part")
+            val remaining=files.toMutableMap()
+            var total=0L
+            try {
+                for(uri in documents) {
+                    val limit=remaining.values.maxOf { it.bytes }
+                    var size=0L
+                    checkNotNull(ctx.contentResolver.openInputStream(uri)).use { input ->
+                        scratch.outputStream().use { out ->
+                            val buffer=ByteArray(65536)
+                            while(true) {
+                                currentCoroutineContext().ensureActive()
+                                val n=input.read(buffer)
+                                if(n<0) break
+                                size+=n
+                                if(n==0 || size>limit) throw java.io.IOException("Invalid digest")
+                                out.write(buffer,0,n)
+                                progress(total+size)
+                            }
+                        }
+                    }
+                    val digest=scratch.sha256()
+                    val name=remaining.entries.singleOrNull { it.value.hash==digest && it.value.bytes==size }?.key
+                        ?: throw java.io.IOException("Invalid digest")
+                    check(scratch.renameTo(File(dir,name)))
+                    remaining.remove(name)
+                    total+=size
+                }
+            } finally { scratch.delete() }
+        }
+    }
+
     suspend fun install(ctx:Context,wifi:Boolean,phase:(Int)->Unit={},progress:(Long)->Unit)=lock.withLock {
         val dir=stage(ctx)
         val dest=folder(ctx)

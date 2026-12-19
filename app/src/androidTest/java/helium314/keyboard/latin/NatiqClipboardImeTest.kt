@@ -78,6 +78,16 @@ class NatiqClipboardImeTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext
     private val automation = instrumentation.uiAutomation
+    private fun evidence(name:String) {
+        if(android.os.Build.VERSION.SDK_INT!=31) return
+        SystemClock.sleep(350)
+        val bmp=checkNotNull(automation.takeScreenshot())
+        try {
+            java.io.File(app.cacheDir,"nr-$name.jpg").outputStream().use {
+                assertTrue(bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,it))
+            }
+        } finally { bmp.recycle() }
+    }
     private var readingSearchPanel = false
 
     // Switching between the AndroidView grid and Compose results replaces virtual
@@ -121,6 +131,7 @@ class NatiqClipboardImeTest {
             }
             awaitTile(pinned)
             awaitTile(unpinned)
+            evidence("clipboard-pins")
             val clear = revealClipboardToolbarButton(R.string.clear_clipboard, towardStart = true)
             assertTrue("The visible Clear history control did not accept its Android click action",
                 clear.first.performAction(AccessibilityNodeInfo.ACTION_CLICK))
@@ -220,12 +231,27 @@ class NatiqClipboardImeTest {
         val seeded = dao.saveProtectedMedia(System.currentTimeMillis(), null, listOf("image/png"),
             png.inputStream(), app.prefs()) { true }
         try {
+            val imported=saveScreenshot(app,dao,System.currentTimeMillis(),png.inputStream()) { true }
+            assertEquals(seeded.id,imported.id)
+            assertTrue(app.clipIndex().getBoolean("shot"+imported.id,false))
             val host = openHost(imageCase = true)
             openClipboard()
             val imageLabel = app.getString(R.string.natiq_saved_clipboard_image)
             // The thumbnail replaces the placeholder asynchronously and can change a
             // wrap-content tile's height. Touch the settled, visible part of the card.
-            tap(waitForStableImageTile(imageLabel))
+            if(android.os.Build.VERSION.SDK_INT==31) {
+                val labels=app.resources.getStringArray(R.array.n4_filters)
+                for(which in listOf(2,3,0)) {
+                    tap(waitFor("clipboard category",windowFilter={it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD}) {
+                        it.packageName==app.packageName && it.text?.toString()==labels[which]
+                    })
+                    waitForStableImageTile(imageLabel)
+                    evidence("category-$which")
+                }
+            }
+            val settled=waitForStableImageTile(imageLabel)
+            evidence("clipboard-image")
+            tap(settled)
             waitFor("identical PNG received through native EditText") {
                 it.packageName == host && it.contentDescription == EDITOR && fixtureState(it)?.toString() == expectedDigest
             }
@@ -235,6 +261,7 @@ class NatiqClipboardImeTest {
             }
             assertMainKeyboard()
         } finally {
+            app.clipIndex().edit().remove("shot"+seeded.id).apply()
             dao.deleteUnpinnedEntry(seeded)
         }
     }
@@ -269,6 +296,7 @@ class NatiqClipboardImeTest {
             tapKey("l")
             tapKey("o")
             expect("مرحبا")
+            evidence("translation-output")
             tap(waitFor("close the translation panel",windowFilter={it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD}) {
                 it.packageName==app.packageName && it.text?.toString()==app.getString(R.string.mt_close)
             })
@@ -324,6 +352,7 @@ class NatiqClipboardImeTest {
 
         assertArabicEditor("")
         selectMode(R.string.natiq_layout_diacritics)
+        evidence("marks-layout")
         tapKey("\u064e") // Fatha. The dotted circle is a key label, not inserted.
         assertArabicEditor("\u064e")
         tapKey("\u0651") // Shadda, after the existing combining mark.
@@ -741,6 +770,29 @@ class NatiqClipboardImeTest {
             assertTrue("Numeral preference must not switch language", richImm.currentSubtypeLocale.language == "ar")
             tapBoth("1", "\u0661\u0661")
             assertTrue("Returning from Symbols must restore Arabic", richImm.currentSubtypeLocale.language == "ar")
+            if(android.os.Build.VERSION.SDK_INT==31) {
+                for((name,letter) in listOf("alif" to 'ا',"dad" to 'ض',"jim" to 'ج')) {
+                    val view=checkNotNull(switcher.mainKeyboardView)
+                    val key=checkNotNull(switcher.keyboard?.getKey(letter.code))
+                    val point=IntArray(2)
+                    instrumentation.runOnMainSync { view.getLocationOnScreen(point) }
+                    val down=SystemClock.uptimeMillis()
+                    fun inject(action:Int) {
+                        val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,
+                            point[0]+view.paddingLeft+key.x+key.width/2f,
+                            point[1]+view.paddingTop+key.y+key.height/2f,0)
+                        event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+                        try { assertTrue(automation.injectInputEvent(event,true)) } finally { event.recycle() }
+                    }
+                    inject(MotionEvent.ACTION_DOWN)
+                    try {
+                        SystemClock.sleep(800)
+                        evidence("popup-$name")
+                        instrumentation.runOnMainSync { assertTrue(view.isShowingPopupKeysPanel) }
+                    } finally { inject(MotionEvent.ACTION_CANCEL) }
+                    SystemClock.sleep(300)
+                }
+            }
         } finally {
             instrumentation.runOnMainSync {
                 switcher.switchToSubtype(originalSubtype)

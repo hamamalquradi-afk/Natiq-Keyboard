@@ -68,6 +68,9 @@ class NatiqClipboardCredentialTest {
 
             instrumentation.runOnMainSync { NatiqClipboardLock.requestUnlock(settings) }
             await("system credential dialog for wrong PIN") { field() != null }
+            // SystemUI can replace the cancellation sheet during its exit animation.
+            automation.waitForIdle(450,5000)
+            await("new system credential dialog has settled") { field()!=null }
             val initialError = errorText()
             submit(WRONG_FIXTURE_PIN)
             await("Android rejects one intentionally wrong synthetic PIN") {

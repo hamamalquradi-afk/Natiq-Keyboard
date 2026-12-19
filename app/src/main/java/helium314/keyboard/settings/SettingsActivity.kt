@@ -99,6 +99,9 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (helium314.keyboard.latin.BuildConfig.NATIQ)
+            window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         if (BuildConfig.NATIQ
             && intent?.getBooleanExtra(helium314.keyboard.latin.NatiqVoice.SETTINGS_EXTRA, false) == true) {
             showNatiqVoiceOptions()
@@ -148,7 +151,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                             }
                         }
                     else {
-                        SettingsNavHost(onClickBack = { this.finish() }, startDestination = if (intent?.action == android.content.Intent.ACTION_MAIN) null else SettingsDestination.Settings)
+                        SettingsNavHost(onClickBack = { this.finish() }, startDestination = if (intent?.getBooleanExtra("n4_search",false)==true) "vault" else if (intent?.action == android.content.Intent.ACTION_MAIN) null else SettingsDestination.Settings)
                         if (showWelcomeWizard) {
                             val done = {
                                 prefs.edit().putBoolean("nx_setup_seen",true).apply()

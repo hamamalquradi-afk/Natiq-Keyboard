@@ -355,11 +355,13 @@ internal fun Gallery(title: String, create:Boolean=false, close: () -> Unit) {
         ctx.getString(R.string.natiq_ui_downloaded),ctx.getString(R.string.natiq_ui_personal),ctx.getString(R.string.natiq_ui_bundled),ctx.getString(R.string.natiq_ui_newest),
         ctx.getString(R.string.natiq_ui_popular_editor_picks))
     val rows=remember(query,filter,cat,revision,favorites,catalog,personal,local) {
+        val exact=query.trim().takeIf { it.matches(Regex("d[0-9]{2}-[0-9]{2}-[0-9]{3}")) }
         (collection+personal+bundled+catalog).filter {
             val item=it.source
             val motion=(item?.motion ?: it.built?.effect ?: (if(it.id.startsWith(STUDIO))studioStyle(ctx,it.id)?.effect else null) ?: 0)>0
             (cat.isEmpty() || item?.fields?.get(1)==cat) &&
-                NatiqThemeSearch.matches(query,it.title,item?.fields?.take(5)?.joinToString(" ") ?: it.id) &&
+                (if(exact!=null)
+                    item?.id==exact else NatiqThemeSearch.matches(query,it.title,item?.fields?.take(5)?.joinToString(" ") ?: it.id)) &&
                 when(filter) {
                     1 -> !motion
                     2 -> motion
@@ -423,7 +425,7 @@ internal fun Gallery(title: String, create:Boolean=false, close: () -> Unit) {
             LazyVerticalGrid(columns=GridCells.Adaptive(148.dp),
                 horizontalArrangement=Arrangement.spacedBy(10.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                item(span={GridItemSpan(maxLineSpan)}) {
+                if(query.isBlank()) item(span={GridItemSpan(maxLineSpan)}) {
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                         listOf(R.string.natiq_ui_choose_image,R.string.nx_personal,R.string.nx_groups).forEachIndexed { i,id ->
                             FilledTonalButton({
@@ -438,13 +440,13 @@ internal fun Gallery(title: String, create:Boolean=false, close: () -> Unit) {
                         }
                     }
                 }
-                item(span={GridItemSpan(maxLineSpan)}) {
+                if(query.isBlank()) item(span={GridItemSpan(maxLineSpan)}) {
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                         TextButton(enabled=!busy && index.isNotEmpty(),onClick={refreshPrompt=true}) { Text(ctx.getString(R.string.natiq_ui_refresh_index)) }
                         FilterChip(wifi,{wifi=!wifi;prefs.edit {putBoolean("nx_wifi",wifi)}},{Text(ctx.getString(R.string.nx_wifi))})
                     }
                 }
-                item(span={GridItemSpan(maxLineSpan)}) {
+                if(query.isBlank()) item(span={GridItemSpan(maxLineSpan)}) {
                         Choices(listOf(ctx.getString(R.string.nx_off),ctx.getString(R.string.nx_auto),ctx.getString(R.string.nx_eco)),quality) {
                             quality=it
                             prefs.edit { putInt("nx_motion",it) }

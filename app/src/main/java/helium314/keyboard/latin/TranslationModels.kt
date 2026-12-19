@@ -70,12 +70,19 @@ class TranslationModels:ComponentActivity() {
         var error by remember { mutableIntStateOf(0) }
         var phase by remember { mutableIntStateOf(R.string.nr_verify) }
         fun fail(e:Exception) {
-            error=when(e.message) {
+            error=when {
+                e is java.net.UnknownHostException -> R.string.n4_dns
+                e is java.net.SocketTimeoutException -> R.string.n4_timeout
+                e is javax.net.ssl.SSLException -> R.string.n4_tls
+                e is SecurityException || e is IllegalArgumentException -> R.string.n4_import_error
+                e.message?.startsWith("HTTP ")==true -> R.string.n4_server
+                else -> when(e.message) {
                 "Wi-Fi required" -> R.string.nx_wifi
                 "Storage" -> R.string.nr_storage
                 "Engine" -> R.string.nr_engine
                 "Invalid digest" -> R.string.nr_hash
                 else -> if(e is java.io.IOException) R.string.nr_network else R.string.mt_failed
+            }
             }
             prefs().edit().putString("nr_failure",resources.getResourceEntryName(error)).apply()
         }
@@ -94,7 +101,7 @@ class TranslationModels:ComponentActivity() {
             try { inspect() } catch(e:CancellationException) { throw e }
             catch(e:Exception) { fail(e);checked=true }
         }
-        fun runTransfer(remove:Boolean) {
+        fun runTransfer(remove:Boolean, local:List<android.net.Uri>?=null) {
             if(active!=null)return
             error=0
             phase=R.string.mt_download
@@ -103,7 +110,13 @@ class TranslationModels:ComponentActivity() {
                 try {
                     withContext(Dispatchers.IO) {
                         if(remove)pack.erase(this@TranslationModels)
-                        else pack.install(this@TranslationModels,wifi,{phase=it}) { amount=it }
+                        else {
+                            if(local!=null) {
+                                pack.importFiles(this@TranslationModels,local) { amount=it }
+                                phase=R.string.nr_verify
+                            }
+                            pack.install(this@TranslationModels,wifi,{phase=it}) { amount=it }
+                        }
                     }
                 } catch(e:CancellationException) { throw e }
                 catch(e:Exception) { fail(e) }
@@ -116,6 +129,9 @@ class TranslationModels:ComponentActivity() {
                 }
             }
         }
+        val picker=androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()
+        ) { uris -> if(uris.isNotEmpty()) runTransfer(false,uris) }
         if(!busy && !"$title ${pack.direction}".contains(query.trim(),true)) return
         Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -142,6 +158,22 @@ class TranslationModels:ComponentActivity() {
                     Text(stringResource(if(ready)R.string.mt_delete else R.string.nx_discard))
                 }
                 if(ready)TextButton({runTransfer(false)},enabled=active==null) { Text(stringResource(R.string.mt_check)) }
+            }
+        }
+        if(!ready && !busy) {
+            var show by remember { mutableStateOf(false) }
+            TextButton({show=!show}) { Text(stringResource(R.string.n4_local)) }
+            if(show) {
+                Text(stringResource(R.string.n4_instructions))
+                pack.files.forEach { (name,file) ->
+                    TextButton({
+                        try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(file.url().toString()))) }
+                        catch(_:android.content.ActivityNotFoundException) { error=R.string.nr_network }
+                    }) { Text("Mozilla · $name · ${file.bytes} B") }
+                }
+                OutlinedButton({picker.launch(arrayOf("*/*"))},enabled=checked && active==null) {
+                    Text(stringResource(R.string.n4_pick))
+                }
             }
         }
         } }

@@ -1129,7 +1129,22 @@ public class Key implements Comparable<Key> {
                     mPopupKeys = null;
                     actionFlags |= ACTION_FLAGS_IS_REPEATABLE;
                 } else {
-                    mPopupKeys = tempPopupKeys;
+                    // Keep the default alternative first, then group the combining marks.
+                    final java.util.ArrayList<PopupKeySpec> ordered = new java.util.ArrayList<>();
+                    final java.util.LinkedHashMap<Integer,PopupKeySpec> marks = new java.util.LinkedHashMap<>();
+                    for (PopupKeySpec spec : tempPopupKeys) {
+                        if (spec.isArabicMark()) marks.putIfAbsent(spec.mCode, spec);
+                        else ordered.add(spec);
+                    }
+                    if (!marks.isEmpty()) {
+                        if (tempPopupKeys[0].isArabicMark()) ordered.add(0, marks.remove(tempPopupKeys[0].mCode));
+                        for (char c : "ًٌٍَُِّْٰ".toCharArray()) {
+                            PopupKeySpec spec = marks.remove((int)c);
+                            if (spec != null) ordered.add(spec);
+                        }
+                        ordered.addAll(marks.values());
+                    }
+                    mPopupKeys = ordered.toArray(new PopupKeySpec[0]);
                     actionFlags |= ACTION_FLAGS_ENABLE_LONG_PRESS;
                 }
             } else {

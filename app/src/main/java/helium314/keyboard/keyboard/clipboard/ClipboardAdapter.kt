@@ -48,13 +48,24 @@ class ClipboardAdapter(
     }
 
     var clipboardHistoryManager: ClipboardHistoryManager? = null
+    internal var category=0
     private var visibleEntries = emptyList<ClipboardHistoryEntry>()
 
     // Item count and binding must read the same main-thread generation, even
     // when a background database change has not reached its UI callback yet.
     @SuppressLint("NotifyDataSetChanged")
     internal fun refreshPreviewHistory() {
-        visibleEntries = clipboardHistoryManager?.visibleHistorySnapshot().orEmpty()
+        val manager=clipboardHistoryManager
+        visibleEntries = manager?.visibleHistorySnapshot().orEmpty().filter { entry ->
+            when(category) {
+                1 -> entry.filename==null
+                2 -> entry.mimeTypes?.any { it.startsWith("image/") }==true
+                3 -> entry.filename!=null && manager?.isShot(entry.id)==true
+                4 -> entry.isPinned
+                5 -> manager?.favorite(entry.id)==true
+                else -> true
+            }
+        }
         notifyDataSetChanged()
     }
 
@@ -114,6 +125,13 @@ class ClipboardAdapter(
             view: View
     ) : RecyclerView.ViewHolder(view), View.OnClickListener, View.OnTouchListener, View.OnLongClickListener {
 
+        private val star=TextView(view.context).apply {
+            text="★"
+            setTextColor(itemTextColor)
+            visibility=View.GONE
+            contentDescription=context.getString(R.string.natiq_ui_favorites)
+            (view as ViewGroup).addView(this,0,ViewGroup.LayoutParams(-2,-2))
+        }
         private val pinnedIconView: ImageView
         private val contentTextView: TextView
         private val contentImageView: ImageView
@@ -154,6 +172,7 @@ class ClipboardAdapter(
                 isProtected && clipboardHistoryManager?.canShowProtectedThumbnail(it) != true
             }
             if (next !== boundEntry) {
+                contentTextView.maxLines=4
                 // Discard a queued click or long press if this view was rebound.
                 itemView.cancelPendingInputEvents()
                 itemView.isPressed = false
@@ -173,6 +192,9 @@ class ClipboardAdapter(
             } else {
                 contentTextView.text = historyEntry.text?.take(1000) // truncate displayed text for performance reasons
             }
+            star.visibility=if(clipboardHistoryManager?.favorite(historyEntry.id)==true) View.VISIBLE else View.GONE
+            contentTextView.textDirection=View.TEXT_DIRECTION_FIRST_STRONG
+            contentImageView.maxHeight=(104*itemView.resources.displayMetrics.density).toInt()
             pinnedIconView.visibility = if (historyEntry.isPinned) View.VISIBLE else View.GONE
             contentImageView.visibility = if (historyEntry.filename != null) View.VISIBLE else View.GONE
             contentTextView.visibility = if (contentTextView.text.isNullOrEmpty()) View.GONE else View.VISIBLE
@@ -237,14 +259,23 @@ class ClipboardAdapter(
 
         override fun onLongClick(view: View): Boolean {
             val entry=boundEntry ?: return false
-            if (parseProtectedClipboardFilename(entry.filename)==null) {
+            if (!BuildConfig.NATIQ) {
                 clipboardHistoryManager?.toggleClipPinned(entry)
             } else android.widget.PopupMenu(view.context,view).apply {
                 menu.add(0,1,0,if(entry.isPinned) R.string.nx_unpin else R.string.nx_pin)
-                menu.add(0,2,1,R.string.nx_share_image)
+                if(parseProtectedClipboardFilename(entry.filename)!=null) menu.add(0,2,1,R.string.nx_share_image)
+                menu.add(0,3,2,if(clipboardHistoryManager?.favorite(entry.id)==true) R.string.n4_unstar else R.string.n4_star)
+                if(!entry.isPinned)menu.add(0,4,3,R.string.mt_delete)
+                if(entry.filename==null) menu.add(0,5,4,R.string.n4_expand)
                 setOnMenuItemClickListener { action ->
-                    if (action.itemId==2) clipboardHistoryManager?.shareImage(entry)
-                    else clipboardHistoryManager?.toggleClipPinned(entry)
+                    if(boundEntry!==entry || clipboardHistoryManager?.getHistoryEntryContent(entry)==null) return@setOnMenuItemClickListener false
+                    when(action.itemId) {
+                        1 -> clipboardHistoryManager?.toggleClipPinned(entry)
+                        2 -> clipboardHistoryManager?.shareImage(entry)
+                        3 -> clipboardHistoryManager?.toggleStar(entry)
+                        4 -> clipboardHistoryManager?.removeEntry(entry)
+                        5 -> contentTextView.maxLines=if(contentTextView.maxLines==4) 32 else 4
+                    }
                     true
                 }
                 show()

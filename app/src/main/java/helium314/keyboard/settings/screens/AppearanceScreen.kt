@@ -66,6 +66,7 @@ fun AppearanceScreen(
     val items = listOf(
         R.string.settings_screen_theme,
         Settings.PREF_THEME_STYLE,
+        if (BuildConfig.NATIQ) NATIQ_RESTORE_THEME else null,
         Settings.PREF_ICON_STYLE,
         Settings.PREF_ACCENT_SHIFTED_ICON,
         Settings.PREF_CUSTOM_ICON_NAMES,
@@ -78,7 +79,6 @@ fun AppearanceScreen(
         SettingsWithoutKey.BACKGROUND_IMAGE,
         SettingsWithoutKey.BACKGROUND_IMAGE_LANDSCAPE,
         if (BuildConfig.NATIQ) "natiq_gallery" else null,
-        if (BuildConfig.NATIQ) NATIQ_RESTORE_THEME else null,
         if (BuildConfig.NATIQ) Settings.PREF_NATIQ_BACKGROUND_OPACITY else null,
         if (BuildConfig.NATIQ) Settings.PREF_NATIQ_BACKGROUND_BRIGHTNESS else null,
         if (BuildConfig.NATIQ) Settings.PREF_NATIQ_BACKGROUND_FIT else null,

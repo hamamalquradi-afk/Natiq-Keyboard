@@ -298,15 +298,23 @@ public final class PopupKeysKeyboard extends Keyboard {
                 dividerWidth = 0;
             }
             final PopupKeySpec[] popupKeys = key.getPopupKeys();
-            final int defaultColumns = key.getPopupKeysColumnNumber();
-            final int spaceForKeys = keyboard.mId.getWidth() / keyWidth;
+            boolean marks = false;
+            for (PopupKeySpec spec : popupKeys) marks |= spec.isArabicMark();
+            int defaultColumns = key.getPopupKeysColumnNumber();
+            if (marks) {
+                defaultColumns = 5;
+                for (int columns : new int[]{4,5,6}) {
+                    if (popupKeys.length % columns == 0) { defaultColumns = columns; break; }
+                }
+            }
+            final int spaceForKeys = keyboard.mId.getWidth() / (keyWidth + dividerWidth);
             int finalNumColumns = spaceForKeys >= Math.min(popupKeys.length, defaultColumns)
                     ? defaultColumns
                     : (spaceForKeys > 0 ? spaceForKeys : defaultColumns);
             if (finalNumColumns < 1) finalNumColumns = 1; // avoid exception in setParameters
             mParams.setParameters(popupKeys.length, finalNumColumns, keyWidth,
                     rowHeight, key.getX() + key.getWidth() / 2, keyboard.mId.getWidth(),
-                    key.isPopupKeysFixedColumn(), key.isPopupKeysFixedOrder(), dividerWidth);
+                    marks || key.isPopupKeysFixedColumn(), marks || key.isPopupKeysFixedOrder(), dividerWidth);
         }
 
         private static int getMaxKeyWidth(final Key parentKey, final int minKeyWidth,

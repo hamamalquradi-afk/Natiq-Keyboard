@@ -37,6 +37,8 @@ internal class NatiqVoice @JvmOverloads constructor(
     private var generation = 0L
     private var receiverRegistered = false
     private var preferLocal = false
+    private var mode = 1
+    private var silenceMs = 10000L
     private var retries = 0
     private var segmentedSupported = false
     private var probingSegments = false
@@ -79,6 +81,8 @@ internal class NatiqVoice @JvmOverloads constructor(
         val connection = ime.currentInputConnection ?: return
         val position = ime.prepareNatiqVoiceEditor()
         if (position < 0 || ime.currentInputConnection !== connection) return
+        mode = ime.prefs().getInt("n4_voice_mode",1).coerceIn(0,2)
+        silenceMs = silenceTarget(ime.prefs().getInt("n4_silence",10))
         editor = connection
         start = position
         expected = position
@@ -152,7 +156,7 @@ internal class NatiqVoice @JvmOverloads constructor(
 
     private fun touchActivity() {
         handler.removeCallbacks(inactivity)
-        handler.postDelayed(inactivity, 30_000)
+        handler.postDelayed(inactivity, if(mode==2) 120_000L else maxOf(30_000L, silenceMs+8000L))
     }
 
     private fun beginSegment(restarting: Boolean) {
@@ -174,8 +178,8 @@ internal class NatiqVoice @JvmOverloads constructor(
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                 if (preferLocal) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 8000L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 5000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, silenceMs)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, silenceMs*3/4)
             }
             // Do not delay microphone start for an asynchronous capability query. Use its
             // result only for the next request to this provider. Actual segment callbacks
@@ -250,7 +254,7 @@ internal class NatiqVoice @JvmOverloads constructor(
         override fun onEndOfSegmentedSession() {
             if (!callbackAllowed(id)) return
             retainPartial()
-            restart(0)
+            if(mode==0) stop(true,R.string.natiq_voice_stopped) else restart(150)
         }
 
         override fun onResults(results: Bundle?) {
@@ -260,7 +264,7 @@ internal class NatiqVoice @JvmOverloads constructor(
             val value = candidate(results)
             if (value.isEmpty()) return onError(SpeechRecognizer.ERROR_NO_MATCH)
             commit(value)
-            restart(0)
+            if(mode==0) stop(true,R.string.natiq_voice_stopped) else restart(150)
         }
 
         private fun commit(value: String) {
@@ -293,8 +297,8 @@ internal class NatiqVoice @JvmOverloads constructor(
                 return
             }
             retainPartial()
-            if (++retries <= 3) restart(natiqRetryDelay(retries, error == SpeechRecognizer.ERROR_NO_MATCH ||
-                error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT))
+            val silent=error==SpeechRecognizer.ERROR_NO_MATCH || error==SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+            if (++retries <= retryBudget(mode,silent)) restart(natiqRetryDelay(retries,silent))
             else stop(true, R.string.natiq_voice_stopped)
         }
         private var lastMeter = 0L
@@ -418,3 +422,11 @@ internal class NatiqVoiceText {
 
 internal fun natiqRetryDelay(attempt: Int, silence: Boolean) =
     if (silence) 100L * attempt else 450L * attempt
+
+internal fun silenceTarget(seconds:Int)=if(seconds in setOf(3,5,10,15,30)) seconds*1000L else 10000L
+internal fun retryBudget(mode:Int,silent:Boolean)=when {
+    !silent -> 3
+    mode==0 -> 0
+    mode==2 -> 12
+    else -> 6
+}

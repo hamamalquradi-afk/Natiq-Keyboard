@@ -7,11 +7,22 @@ expected=${1:?Expected SHA-256 of the unsigned APK}
 [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
 key="$HOME/natiq-secure/natiq-release.p12"
 cert=493606e11b2ded557fa7ee878f932ef20e6852d7a7501acdc4923ed41f512856
-unsigned=NATIQ-V1.0.3-unsigned.apk
-signed=NATIQ-V1.0.3-signed.apk
+unsigned=NATIQ-V1.0.4-unsigned.apk
+signed=NATIQ-V1.0.4-signed.apk
 tmp=$(mktemp -d)
 trap 'unlink "$tmp/input.apk" 2>/dev/null || :; unlink "$tmp/out.apk" 2>/dev/null || :; rmdir "$tmp" || :' EXIT
-cp "$unsigned" "$tmp/input.apk"
+# Only use the named member. Never extract paths from another archive.
+if [[ -f "$unsigned" ]] && printf '%s  %s\n' "$expected" "$unsigned" | sha256sum -c - >/dev/null; then
+    cp "$unsigned" "$tmp/input.apk"
+else
+    for archive in *.zip *.ZIP; do
+        [[ -f "$archive" ]] || continue
+        if unzip -Z1 "$archive" 2>/dev/null | grep -Fx "$unsigned" >/dev/null; then
+            unzip -p "$archive" "$unsigned" > "$tmp/input.apk"
+            if printf '%s  %s\n' "$expected" "$tmp/input.apk" | sha256sum -c - >/dev/null; then break; fi
+        fi
+    done
+fi
 printf '%s  %s\n' "$expected" "$tmp/input.apk" | sha256sum -c -
 apksigner sign --ks "$key" --ks-type PKCS12 --ks-key-alias natiq --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$tmp/out.apk" "$tmp/input.apk"
 report=$(apksigner verify --verbose --print-certs "$tmp/out.apk")

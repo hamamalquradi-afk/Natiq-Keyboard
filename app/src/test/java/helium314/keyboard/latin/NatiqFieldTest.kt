@@ -49,4 +49,41 @@ class NatiqFieldTest {
         assertTrue(NatiqContinuations.candidates(context("أنا","في"),"en","").isEmpty())
         assertTrue(NatiqContinuations.candidates(context("thank","you."),"en","").isEmpty())
     }
+
+    @Test fun configuredSilenceAndProviderBounds() {
+        for(seconds in listOf(3,5,10,15,30)) assertEquals(seconds*1000L,silenceTarget(seconds))
+        assertEquals(10000L,silenceTarget(-1))
+        assertEquals(0,retryBudget(0,true))
+        assertEquals(3,retryBudget(2,false))
+        assertTrue(retryBudget(1,true) in 4 until retryBudget(2,true))
+        val state=NatiqVoiceText()
+        repeat(60) {
+            val word="word$it"
+            val expected=if(it==0)word else " $word"
+            assertEquals(expected,state.partial(word))
+            assertNull(state.partial(word))
+            assertEquals(expected,state.final(word))
+            assertFalse(state.hasPartial)
+        }
+    }
+
+    @Test fun limitedScreenshotFilter() {
+        for(name in listOf("Screenshot_2026.png","Screenshot 21.JPEG","لقطة شاشة ٧.webp")) assertTrue(screenshotName(name))
+        for(name in listOf("photo.png","screenshot.mp4","Screenshot.jpg.exe")) assertFalse(screenshotName(name))
+    }
+
+    @Test fun contextualPredictionBenchmark() {
+        val cases=mapOf(
+            "ar" to listOf("السَّلَام عليكم","كيف حالك اليوم","أريد أن أرسل","سوف أذهب إلى العمل","متى يبدأ الاجتماع","بارك الله فيك","في أمان الله","كيف أخبارك يا","هل يمكنك إرسال","أنا في الطريق","كل عام وأنتم بخير","على سبيل المثال"),
+            "en" to listOf("how are you","thank you very much","would like to book","please send me the","i hope you are","i will be there","we can meet at","where is the nearest","what is your phone","are you free this","see you next week","as soon as possible"))
+        for((lang,items) in cases) {
+            val ranks=items.map { sample ->
+                val words=sample.split(" ")
+                val ctx=context(*words.dropLast(1).takeLast(3).toTypedArray())
+                NatiqContinuations.candidates(ctx,lang,"").indexOf(words.last())
+            }
+            println("benchmark $lang "+listOf(1,3,5).map { k -> ranks.count { it in 0 until k } })
+            assertTrue(ranks.all { it in 0..2 }, "$lang: $ranks")
+        }
+    }
 }

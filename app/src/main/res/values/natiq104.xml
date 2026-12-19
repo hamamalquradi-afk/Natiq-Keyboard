@@ -1,0 +1,32 @@
+<resources>
+  <string name="n4_pause">Pause target in seconds. The speech provider may use its own limit.</string>
+  <string name="n4_folder_info">Optional • Enable history and images, then select only Screenshots. New screenshot files are checked when the keyboard or clipboard opens. You can also copy an image manually.</string>
+  <string name="n4_folder">Choose Screenshots folder</string>
+  <string name="n4_disable">Stop importing screenshots</string>
+  <string name="n4_folder_error">Select the Screenshots folder and grant read access.</string>
+  <string name="n4_star">Add to favorites</string>
+  <string name="n4_unstar">Remove from favorites</string>
+  <string name="n4_expand">Expand or collapse</string>
+  <string name="n4_local">Install from files</string>
+  <string name="n4_instructions">Download these three files from Mozilla in your browser. Select the three together for verification. Opening links shares your network address with Mozilla.</string>
+  <string name="n4_pick">Choose three files</string>
+  <string name="n4_dns">Cannot resolve the server address. Check your network or import files.</string>
+  <string name="n4_tls">Secure connection failed. Check the device clock.</string>
+  <string name="n4_timeout">Connection timed out. Resume or import files.</string>
+  <string name="n4_server">Server refused the download. Retry or install from files.</string>
+  <string name="n4_import_error">Select all three readable files for this direction.</string>
+  <string-array name="n4_modes">
+    <item>Standard</item>
+    <item>Continuous</item>
+    <item>Manual stop (up to 10 minutes)</item>
+  </string-array>
+  <string-array name="n4_filters">
+    <item>All</item>
+    <item>Text</item>
+    <item>Images</item>
+    <item>Screenshots</item>
+    <item>Pinned</item>
+    <item>Favorites</item>
+    <item>Search</item>
+  </string-array>
+</resources>

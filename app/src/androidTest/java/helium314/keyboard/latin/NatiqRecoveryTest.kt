@@ -143,6 +143,7 @@ class NatiqRecoveryTest {
                 node("gallery import") { it.text?.toString()==main.getString(R.string.natiq_ui_import) }
                 node("complete catalog") { it.isEditable && prefs.getInt("nr_catalog",0)==1010 }
                 if(it==0)shot("gallery")
+                ui.waitForIdle(350,5000)
                 click(main.getString(R.string.natiq_ui_close))
                 node("return to dashboard") { it.text?.toString()==main.getString(R.string.nx_shortcuts) || it.text?.toString()==main.getString(R.string.nx_welcome) }
                 SystemClock.sleep(400)
@@ -157,6 +158,8 @@ class NatiqRecoveryTest {
                 val item=all.single { it.id==id }
                 assertNotNull(readArt(ctx,item.hash))
                 route("gallery")
+                node("gallery search") { it.isEditable && it.packageName==ctx.packageName }
+                ui.waitForIdle(300,5000)
                 search(id)
                 click(item.title(activity.resources.configuration.locale.language=="ar"))
                 shot("preview-$id")
@@ -184,6 +187,11 @@ class NatiqRecoveryTest {
                 inst.runOnMainSync { resources.updateConfiguration(config,resources.displayMetrics) }
                 prefs.edit().putInt("nx_mode",if(language=="ar")2 else 1).commit()
                 val home=launch(true)
+                inst.runOnMainSync {
+                    home.resources.updateConfiguration(config,home.resources.displayMetrics)
+                    home.window.decorView.layoutDirection=config.layoutDirection
+                    home.window.decorView.dispatchConfigurationChanged(config)
+                }
                 shot("$language-home")
                 val activity=launch(false)
                 inst.runOnMainSync {
@@ -201,7 +209,11 @@ class NatiqRecoveryTest {
                     shot("$language-$path")
                 }
                 val models=inst.startActivitySync(Intent(ctx,TranslationModels::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                SystemClock.sleep(2200)
                 shot("$language-translation")
+                val scroll=node("scrollable model manager") { it.isScrollable }
+                scroll.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                shot("$language-installed")
                 inst.runOnMainSync { models.finish();activity.finish() }
             }
             prefs.edit().putInt("nx_mode",3).commit()
