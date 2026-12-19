@@ -66,6 +66,7 @@ fun AppearanceScreen(
     val items = listOf(
         R.string.settings_screen_theme,
         Settings.PREF_THEME_STYLE,
+        Settings.PREF_THEME_COLORS,
         if (BuildConfig.NATIQ) NATIQ_RESTORE_THEME else null,
         Settings.PREF_ICON_STYLE,
         Settings.PREF_ACCENT_SHIFTED_ICON,
@@ -73,7 +74,6 @@ fun AppearanceScreen(
         Settings.PREF_THEME_KEY_BORDERS,
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
             Settings.PREF_THEME_DAY_NIGHT else null,
-        Settings.PREF_THEME_COLORS,
         if (dayNightMode) Settings.PREF_THEME_COLORS_NIGHT else null,
         Settings.PREF_NAVBAR_COLOR,
         SettingsWithoutKey.BACKGROUND_IMAGE,

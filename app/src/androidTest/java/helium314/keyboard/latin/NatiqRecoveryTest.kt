@@ -144,7 +144,22 @@ class NatiqRecoveryTest {
                 node("complete catalog") { it.isEditable && prefs.getInt("nr_catalog",0)==1010 }
                 if(it==0)shot("gallery")
                 ui.waitForIdle(350,5000)
-                click(main.getString(R.string.natiq_ui_close))
+                val close=main.getString(R.string.natiq_ui_close)
+                if(Build.VERSION.SDK_INT==26) {
+                    // Oreo can acknowledge an accessibility click on an outgoing focus node.
+                    val target=node("visible gallery close") { it.packageName==ctx.packageName && it.text?.toString()==close }
+                    val rect=android.graphics.Rect().also(target::getBoundsInScreen)
+                    assertFalse(rect.isEmpty)
+                    val down=SystemClock.uptimeMillis()
+                    for(action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)) {
+                        val event=android.view.MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,rect.exactCenterX(),rect.exactCenterY(),0)
+                        event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+                        try { assertTrue(ui.injectInputEvent(event,true)) } finally { event.recycle() }
+                        SystemClock.sleep(65)
+                    }
+                } else click(close)
+                ui.waitForIdle(400,5000)
+                if(it==0)shot("gallery-return")
                 node("return to dashboard") { it.text?.toString()==main.getString(R.string.nx_shortcuts) || it.text?.toString()==main.getString(R.string.nx_welcome) }
                 SystemClock.sleep(400)
             }

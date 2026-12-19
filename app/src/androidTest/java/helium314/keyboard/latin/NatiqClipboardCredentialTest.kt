@@ -64,6 +64,10 @@ class NatiqClipboardCredentialTest {
                 if (field() != null) shell("input keyevent KEYCODE_BACK")
             }
             awaitSettings()
+            // Wait for the previous SystemUI sheet to detach before requesting another.
+            automation.waitForIdle(650,5000)
+            awaitSettings()
+            await("cancelled PIN view detached") { field()==null }
             assertTrue("Cancelling must leave clipboard locked", NatiqClipboardLock.isLocked(app))
 
             instrumentation.runOnMainSync { NatiqClipboardLock.requestUnlock(settings) }

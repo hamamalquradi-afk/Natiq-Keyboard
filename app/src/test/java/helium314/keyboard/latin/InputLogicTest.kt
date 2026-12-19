@@ -580,12 +580,33 @@ class InputLogicTest {
         putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(word))
     }
 
+    @Test fun configuredSilenceIsPassedToEachNewSession() {
+        val prefs=latinIME.prefs()
+        val previous=prefs.all["n4_silence"] as? Int
+        try {
+            for(seconds in listOf(3,5,10,15,30)) {
+                prefs.edit { putInt("n4_silence",seconds) }
+                val (voice,provider)=newVoiceSession()
+                try {
+                    val intent=provider.lastRecognizerIntent
+                    assertEquals(seconds*1000L,intent.getLongExtra(
+                        RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,0L))
+                    assertEquals(seconds*750L,intent.getLongExtra(
+                        RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,0L))
+                } finally { voice.stop(true) }
+                assertFalse(voice.active)
+            }
+        } finally {
+            prefs.edit { if(previous==null) remove("n4_silence") else putInt("n4_silence",previous) }
+        }
+    }
+
     @Test fun fieldVoiceRequestsLongerPausesAndRetainsPartialOnNetworkLoss() {
         val (voice, provider) = newVoiceSession()
         try {
-            assertEquals(8000L,provider.lastRecognizerIntent.getLongExtra(
+            assertEquals(10000L,provider.lastRecognizerIntent.getLongExtra(
                 RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,0L))
-            assertEquals(5000L,provider.lastRecognizerIntent.getLongExtra(
+            assertEquals(7500L,provider.lastRecognizerIntent.getLongExtra(
                 RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,0L))
             provider.triggerOnPartialResults(speechResult("مرحبا"))
             val retry = voiceTimerScheduledBy { provider.triggerOnError(SpeechRecognizer.ERROR_NETWORK) }

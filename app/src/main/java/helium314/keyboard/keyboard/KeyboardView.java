@@ -87,6 +87,7 @@ public class KeyboardView extends View {
     /** The keys that should be drawn */
     private final HashSet<Key> mInvalidatedKeys = new HashSet<>();
     /** The working rectangle for clipping */
+    private final Rect mMarkBounds = new Rect();
     private final Rect mClipRect = new Rect();
     /** The keyboard bitmap buffer for faster updates */
     private Bitmap mOffscreenBuffer;
@@ -502,7 +503,31 @@ public class KeyboardView extends View {
                 paint.clearShadowLayer();
             }
             blendAlpha(paint, params.mAnimAlpha);
-            canvas.drawText(label, 0, label.length(), labelX, labelBaseline, paint);
+            if (this instanceof PopupKeysKeyboardView && label.length() == 2 && label.charAt(0) == '◌'
+                    && Character.getType(label.charAt(1)) == Character.NON_SPACING_MARK) {
+                // Android font fallback may put a combining mark to the right of U+25CC.
+                // Position the two ink bounds independently, leaving the key code untouched.
+                final float size = paint.getTextSize();
+                final float scale = paint.getTextScaleX();
+                final Paint.Align align = paint.getTextAlign();
+                paint.setTextAlign(Paint.Align.LEFT);
+                paint.setTextScaleX(1f);
+                final boolean below = label.charAt(1) == 0x650 || label.charAt(1) == 0x64d
+                        || label.charAt(1) == 0x655 || label.charAt(1) == 0x65c || label.charAt(1) == 0x65f;
+                final float unit = Math.min(keyWidth, keyHeight);
+                final float sign = below ? 1f : -1f;
+                for (int i=0; i<2; i++) {
+                    paint.setTextSize(unit * (i==0 ? 0.54f : 0.78f));
+                    paint.getTextBounds(label,i,i+1,mMarkBounds);
+                    canvas.drawText(label,i,i+1,centerX-mMarkBounds.exactCenterX(),
+                            centerY + sign * unit * (i==0 ? -0.09f : 0.20f) - mMarkBounds.exactCenterY(), paint);
+                }
+                paint.setTextAlign(align);
+                paint.setTextSize(size);
+                paint.setTextScaleX(scale);
+            } else {
+                canvas.drawText(label, 0, label.length(), labelX, labelBaseline, paint);
+            }
             // Turn off drop shadow and reset x-scale.
             paint.clearShadowLayer();
             paint.setTextScaleX(1.0f);

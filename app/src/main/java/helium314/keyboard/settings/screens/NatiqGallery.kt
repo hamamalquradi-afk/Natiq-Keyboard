@@ -398,7 +398,13 @@ internal fun Gallery(title: String, create:Boolean=false, close: () -> Unit) {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
             TextButton(enabled=!busy,onClick={importer.launch(arrayOf("*/*"))}) { Text(ctx.getString(R.string.natiq_ui_import)) }
-            TextButton(onClick=close) { Text(ctx.getString(R.string.natiq_ui_close)) }
+            val focus=androidx.compose.ui.platform.LocalFocusManager.current
+            val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+            TextButton(onClick={
+                focus.clearFocus(force=true)
+                keyboard?.hide()
+                close()
+            }) { Text(ctx.getString(R.string.natiq_ui_close)) }
         }
         val groups=remember(catalog) { catalog.map { it.source!!.fields }.distinctBy { it[1] } }
         val browse = filter==0 && query.isBlank() && cat.isEmpty()
