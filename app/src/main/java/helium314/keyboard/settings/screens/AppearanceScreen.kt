@@ -461,7 +461,7 @@ private fun Preview() {
     initPreview(LocalContext.current)
     Theme(previewDark) {
         Surface {
-            AppearanceScreen { }
+            AppearanceScreen(onClickBack = {})
         }
     }
 }
