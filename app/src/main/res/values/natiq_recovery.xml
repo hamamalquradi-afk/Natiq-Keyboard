@@ -1,0 +1,32 @@
+<resources>
+    <string name="nr_verify">Checking files and starting Slimt</string>
+    <string name="nr_install">Installing on this device</string>
+    <string name="nr_auto">Detect Arabic or English while typing</string>
+    <string name="nr_compat">Android 8+ · 64-bit ARM or x86 · standard memory required</string>
+    <string name="nr_storage">Free storage space and try again</string>
+    <string name="nr_engine">The local engine could not open this model. Check compatibility and retry.</string>
+    <string name="nr_hash">Integrity check failed. Retry to replace the damaged file.</string>
+    <string name="nr_network">Could not reach Mozilla or finish the transfer. Check connectivity and resume.</string>
+    <string name="nr_paused">Paused · progress saved</string>
+    <string name="nr_missing">Not installed</string>
+    <string name="nr_sound">Sound and vibration</string>
+    <string name="nr_gestures">Gestures and input</string>
+    <string name="nr_security">Privacy and security</string>
+    <string name="nr_diagnostics">Local diagnostics</string>
+    <string name="nr_support">About and support</string>
+    <string name="nr_writing">Languages and writing</string>
+    <string name="nr_looks">Keyboard appearance</string>
+    <string name="nr_tools">Writing tools</string>
+    <string name="nr_device">Device and data</string>
+    <string name="nr_copy">Copy translation</string>
+    <string name="nr_clear">Clear report</string>
+    <string name="nr_export">Export report</string>
+    <string name="nr_models">Language packs on device</string>
+    <string name="nr_last">Last transfer error</string>
+    <string name="nr_crashes">Local crash reports</string>
+    <string name="nr_assets">Local artwork files</string>
+    <string name="nr_memory">Available memory</string>
+    <string name="nr_permissions">App permissions</string>
+    <string name="nr_personal">Create a theme</string>
+    <string name="nr_search">Search settings</string>
+</resources>

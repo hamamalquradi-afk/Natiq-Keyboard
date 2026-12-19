@@ -1,0 +1,32 @@
+<resources>
+    <string name="nr_verify">التحقق من الملفات وتشغيل المحرك</string>
+    <string name="nr_install">جارٍ التثبيت على الجهاز</string>
+    <string name="nr_auto">اكتشاف العربية أو الإنجليزية أثناء الكتابة</string>
+    <string name="nr_compat">يتطلب أندرويد ٨ أو أحدث ومعالج ARM أو x86 بنظام ٦٤ بت وجهازًا غير محدود الذاكرة</string>
+    <string name="nr_storage">حرّر مساحة تخزين ثم أعد المحاولة</string>
+    <string name="nr_engine">تعذّر فتح النموذج محليًا. تحقّق من توافق الجهاز وأعد المحاولة.</string>
+    <string name="nr_hash">فشل التحقق من سلامة الملف. أعد المحاولة لاستبداله.</string>
+    <string name="nr_network">تعذّر الاتصال بموزيلا أو إكمال النقل. تحقّق من الشبكة واستأنف التنزيل.</string>
+    <string name="nr_paused">متوقف مؤقتًا · تم حفظ التقدم</string>
+    <string name="nr_missing">غير مثبّت</string>
+    <string name="nr_sound">الصوت والاهتزاز</string>
+    <string name="nr_gestures">الإيماءات والإدخال</string>
+    <string name="nr_security">الخصوصية والأمان</string>
+    <string name="nr_diagnostics">التشخيص المحلي</string>
+    <string name="nr_support">حول ناطق والدعم</string>
+    <string name="nr_writing">اللغات والكتابة</string>
+    <string name="nr_looks">مظهر لوحة المفاتيح</string>
+    <string name="nr_tools">أدوات الكتابة</string>
+    <string name="nr_device">الجهاز والبيانات</string>
+    <string name="nr_copy">نسخ الترجمة</string>
+    <string name="nr_clear">مسح التقرير</string>
+    <string name="nr_export">تصدير التقرير</string>
+    <string name="nr_models">حزم اللغات على الجهاز</string>
+    <string name="nr_last">آخر خطأ في النقل</string>
+    <string name="nr_crashes">تقارير الأعطال المحلية</string>
+    <string name="nr_assets">ملفات التصاميم المحلية</string>
+    <string name="nr_memory">الذاكرة المتوفرة</string>
+    <string name="nr_permissions">أذونات التطبيق</string>
+    <string name="nr_personal">إنشاء ثيم</string>
+    <string name="nr_search">البحث في الإعدادات</string>
+</resources>

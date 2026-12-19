@@ -11,6 +11,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NatiqThemeSearchTest {
+    @Test fun translationDirectionAndProtectedCharacters() {
+        val rules=helium314.keyboard.latin.TranslationRules
+        assertEquals("aren",rules.direction("١٢ أين؟"))
+        assertEquals("enar",rules.direction("Hello!"))
+        assertNull(rules.direction("١٢٣ 😂"))
+        assertTrue(rules.safe("هل أنت بخير؟ 😂","Are you OK? 😂"))
+        assertFalse(rules.safe("hello 😂","مرحبا"))
+        assertEquals("hi\n",rules.edit("hi",10))
+        assertFalse(rules.safe("hi\nhi","مرحبا مرحبا"))
+    }
+
     @Test fun translationMustNotSilentlyChangeNumbersOrSplitSurrogates() {
         val rules=helium314.keyboard.latin.TranslationRules
         assertTrue(rules.safe("رقم ١٢٣","Number 123"))

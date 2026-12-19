@@ -53,6 +53,7 @@ private const val NATIQ_RESTORE_THEME = "natiq_restore_default_theme"
 @Composable
 fun AppearanceScreen(
     onClickBack: () -> Unit,
+    dimensions:Boolean=false,
 ) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
@@ -110,8 +111,12 @@ fun AppearanceScreen(
     )
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = stringResource(R.string.settings_screen_appearance),
-        settings = items
+        title = stringResource(if(dimensions)R.string.nx_size else R.string.settings_screen_appearance),
+        settings = if(dimensions) listOf(Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX,
+            Settings.PREF_SIDE_PADDING_SCALE_PREFIX,Settings.PREF_BOTTOM_PADDING_SCALE_PREFIX,
+            Settings.PREF_BOTTOM_ROW_SCALE_PREFIX,Settings.PREF_FONT_SCALE,Settings.PREF_HINT_FONT_SCALE,
+            Settings.PREF_THEME_KEY_BORDERS,Settings.PREF_KEY_GAP_SCALE_PREFIX,
+            Settings.PREF_ENABLE_SPLIT_KEYBOARD,Settings.PREF_SPLIT_SPACER_SCALE_PREFIX) else items
     )
 }
 

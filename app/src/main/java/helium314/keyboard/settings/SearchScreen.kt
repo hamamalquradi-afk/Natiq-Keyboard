@@ -32,6 +32,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -63,7 +64,7 @@ fun SearchSettingsScreen(
 ) {
     SearchScreen(
         onClickBack = onClickBack,
-        title = { Text(title) },
+        title = { Text(title,style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary) },
         content = {
             if (content != null) content()
             else {
@@ -139,11 +140,14 @@ fun <T: Any?> SearchScreen(
                 else onClickBack()
             }
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainer,
+                color = MaterialTheme.colorScheme.background,
             ) {
                 Column {
                     TopAppBar(
                         title = title,
+                        colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.background,
+                            navigationIconContentColor=MaterialTheme.colorScheme.primary,
+                            actionIconContentColor=MaterialTheme.colorScheme.primary),
                         windowInsets = WindowInsets(0),
                         navigationIcon = {
                             BackButton {
@@ -200,7 +204,7 @@ fun <T: Any?> SearchScreen(
                     Scaffold(
                         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
                     ) { innerPadding ->
-                        LazyColumn(contentPadding = innerPadding) {
+                        LazyColumn(contentPadding = innerPadding,verticalArrangement=androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp)) {
                             if (items.isEmpty()) item { Text(stringResource(R.string.nx_empty), Modifier.padding(20.dp)) }
                             items(items) {
                                 itemContent(it)

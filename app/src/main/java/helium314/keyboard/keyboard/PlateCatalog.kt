@@ -64,6 +64,7 @@ internal object PlateCatalog {
         val header=parse(index)
         require(header.first()=="2|1|4206")
         header.drop(1).forEach { descriptor ->
+            try {
             val (name,count,hash)=descriptor.split('|')
             require(name.matches(Regex("[A-Za-z]+")))
             val page=ctx.assets.open("plates/$name.tsv").use { it.readBytes() }
@@ -72,6 +73,10 @@ internal object PlateCatalog {
             require(lines.size==count.toInt())
             validate(lines,rows)
             rows.addAll(lines)
+            } catch (bad:Exception) {
+                if(refresh) throw bad
+                android.util.Log.w("NATIQ", "Invalid bundled theme page")
+            }
         }
         if(bundledOnly)return rows
         var previous=index.artHash()

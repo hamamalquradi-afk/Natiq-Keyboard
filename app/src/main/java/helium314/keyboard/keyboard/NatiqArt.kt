@@ -23,7 +23,7 @@ import kotlin.math.sin
 internal const val STUDIO = "natiq_studio:"
 internal const val CATALOG = "https://raw.githubusercontent.com/hamamalquradi-afk/Natiq-Keyboard/refs/heads/integration/natiq-v1.0-simple-first/themes/v1/"
 internal fun ByteArray.artHash() = MessageDigest.getInstance("SHA-256").digest(this)
-    .joinToString("") { "%02x".format(it) }
+    .joinToString("") { "%02x".format(java.util.Locale.ROOT,it) }
 
 @Serializable
 data class StudioStyle(
@@ -124,6 +124,7 @@ internal class GalleryItem(line: String) {
         val data=try {
             ctx.assets.open("plates/$id.webp").use { it.readBytes() }
         } catch (_:java.io.FileNotFoundException) {
+            if(cached.isFile && (cached.length()!=file.bytes || cached.sha256()!=file.hash)) cached.delete()
             if(!cached.isFile && fetch)ContentTransfer.fetch(ctx,file,cached,wifi)
             if(cached.length()!=file.bytes)return null
             cached.readBytes()
@@ -220,7 +221,7 @@ internal class StudioDrawable(ctx: Context, private val s: StudioStyle, bitmap: 
         val now = SystemClock.uptimeMillis()
         val moving = isVisible && s.effect>0 && (s.effect!=8 || frames!=null)
         if (moving && now>=nextCheck) {
-            allowed = canMove()
+            allowed = try { canMove() } catch (_: SecurityException) { false }
             nextCheck = now+3000
         }
         val frame = if (moving && allowed) frames?.frame(now,s.speed) else null

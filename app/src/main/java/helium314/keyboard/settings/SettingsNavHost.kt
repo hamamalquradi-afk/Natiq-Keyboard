@@ -75,13 +75,20 @@ fun SettingsNavHost(
     ) {
         composable("home") { ProductHome { navController.navigate(it) { launchSingleTop = true } } }
         composable("gallery") { helium314.keyboard.settings.screens.Gallery(
-            LocalContext.current.getString(helium314.keyboard.latin.R.string.nx_themes), ::goBack) }
+            LocalContext.current.getString(helium314.keyboard.latin.R.string.nx_themes), false, ::goBack) }
         composable("developer") { DeveloperPage(::goBack) }
-        composable("vault") { SearchSettingsScreen(::goBack,LocalContext.current.getString(R.string.nx_clipboard),
-            listOf(helium314.keyboard.settings.screens.NATIQ_MANAGE_CLIPBOARD,
-                helium314.keyboard.settings.screens.NATIQ_CLIPBOARD_LOCK,helium314.keyboard.latin.database.NATIQ_RETENTION)) }
-        composable("voice") { VoicePage(::goBack) }
+        composable("personal") {
+            helium314.keyboard.settings.screens.Gallery(LocalContext.current.getString(R.string.nx_themes),true,::goBack)
+        }
+        composable("dimensions") { AppearanceScreen(onClickBack=::goBack,dimensions=true) }
+        composable("diagnostics") { Diagnostics(::goBack) }
+        for(page in listOf("voice","vault","security","sound","gestures")) {
+            composable(page) { SpecialPage(page,::goBack) { navController.navigate(it) { launchSingleTop=true } } }
+        }
         composable(SettingsDestination.Settings) {
+            if(helium314.keyboard.latin.BuildConfig.NATIQ)
+                NatiqHub(::goBack) { navController.navigate(it) { launchSingleTop=true } }
+            else
             MainSettingsScreen(
                 onClickAbout = { navController.navigate(SettingsDestination.About) },
                 onClickTextCorrection = { navController.navigate(SettingsDestination.TextCorrection) },
@@ -159,7 +166,7 @@ fun SettingsNavHost(
     }
     val tabs=listOf("home" to R.string.nx_home,"gallery" to R.string.nx_themes,SettingsDestination.Settings to R.string.nx_settings)
     if (helium314.keyboard.latin.BuildConfig.NATIQ && tabs.any { it.first==route } && startDestination==null)
-        NavigationBar {
+        NavigationBar(containerColor=MaterialTheme.colorScheme.surfaceContainer) {
             tabs.forEachIndexed { index,(path,label) ->
                 NavigationBarItem(selected=route==path,onClick={
                     if(route!=path) navController.navigate(path) { popUpTo("home"); launchSingleTop=true }

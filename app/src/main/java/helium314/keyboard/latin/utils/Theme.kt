@@ -2,6 +2,8 @@
 package helium314.keyboard.latin.utils
 
 import android.os.Build
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -32,12 +34,16 @@ fun Theme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         mode == 3 || mode == 2 || (mode != 1 && dark) -> {
             val surface = if (mode == 3) Color.Black else Color(0xff0f172a)
-            darkColorScheme(primary=Color(0xff7dd3fc), onPrimary=Color(0xff082f49),
+            darkColorScheme(primary=Color(0xff6ee7ce), onPrimary=Color(0xff042e27),
+                surfaceContainer=if(mode==3)Color(0xff101010) else Color(0xff18243a),
+                surfaceContainerLow=if(mode==3)Color.Black else Color(0xff131e31),
+                surfaceContainerHigh=if(mode==3)Color(0xff171717) else Color(0xff23324a),
+                primaryContainer=Color(0xff154942),onPrimaryContainer=Color(0xffafffe7),
                 secondary=Color(0xff5eead4), background=surface, surface=surface,
                 secondaryContainer=Color(0xff134e4a),onSecondaryContainer=Color(0xffccfbf1))
         }
-        else -> lightColorScheme(primary=Color(0xff155e75),secondary=Color(0xff0f766e),
-            background=Color(0xfff5f7fa),surface=Color(0xfff5f7fa),
+        else -> lightColorScheme(primary=Color(0xff006b5b),secondary=Color(0xff0f766e),
+            surfaceContainer=Color.White,surfaceContainerLow=Color(0xffeef5f4),surfaceContainerHigh=Color(0xffe3f1ef),primaryContainer=Color(0xffc6f4e8),onPrimaryContainer=Color(0xff003d32),background=Color(0xfff5f7fa),surface=Color(0xfff5f7fa),
             secondaryContainer=Color(0xffccfbf1),onSecondaryContainer=Color(0xff134e4a))
     }
     MaterialTheme(
@@ -47,7 +53,8 @@ fun Theme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit
             titleMedium = material3.titleMedium.copy(fontWeight = FontWeight.Bold),
             titleSmall = material3.titleSmall.copy(fontWeight = FontWeight.Bold)
         ),
-        //shapes = Shapes(),
+        shapes=androidx.compose.material3.Shapes(small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(18.dp),
+            large=RoundedCornerShape(22.dp),extraLarge=RoundedCornerShape(26.dp)),
         content = content
     )
 }

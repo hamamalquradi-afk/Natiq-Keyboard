@@ -31,7 +31,7 @@ internal fun File.sha256():String {
             hash.update(buffer,0,count)
         }
     }
-    return hash.digest().joinToString("") { "%02x".format(it) }
+    return hash.digest().joinToString("") { "%02x".format(java.util.Locale.ROOT,it) }
 }
 
 internal data class ContentFile(val kind:ContentKind,val path:String,val bytes:Long,val hash:String) {
@@ -95,12 +95,12 @@ internal object ContentTransfer {
                 if(part.length()<asset.bytes) {
                     val offset=part.length()
                     val old=if(tag.length() in 1L..256L) tag.readText() else null
-                    require(dir.usableSpace>asset.bytes-offset+8388608)
-                    require(dir.listFiles().orEmpty().sumOf { it.length() }+asset.bytes-offset<192L*1024*1024)
+                    if(dir.usableSpace<=asset.bytes-offset+8388608) throw IOException("Storage")
+                    if(dir.listFiles().orEmpty().sumOf { it.length() }+asset.bytes-offset>=192L*1024*1024) throw IOException("Storage")
                     val conn=connect(asset.url())
                     try {
-                        conn.connectTimeout=10000
-                        conn.readTimeout=15000
+                        conn.connectTimeout=25000
+                        conn.readTimeout=60000
                         conn.instanceFollowRedirects=false
                         conn.setRequestProperty("Accept-Encoding","identity")
                         if(offset>0 && old!=null) {

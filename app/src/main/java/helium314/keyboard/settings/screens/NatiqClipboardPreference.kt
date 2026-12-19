@@ -337,7 +337,9 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
         AlertDialog(
             properties = secureWindow,
             onDismissRequest = close,
-            title = { Text(stringResource(R.string.natiq_clipboard_manage)) },
+            shape = MaterialTheme.shapes.extraLarge,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = { Text(stringResource(R.string.natiq_clipboard_manage),style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary) },
             text = {
                 Column {
                     ClipboardFolderMenu(folders, filter, R.string.natiq_clipboard_all_folders) { filter = it; clearSelection() }

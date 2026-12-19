@@ -192,6 +192,32 @@ share_failed=0
 run_platform_suite share-instrumentation helium314.keyboard.latin.NatiqClipboardSharePlatformTest 1 ||
     share_failed=1
 
+# Real content and rendered UI on disposable emulators only, after the original isolation tests.
+recovery=helium314.keyboard.latin.NatiqRecoveryTest
+if [[ "$actual_api" == 31 ]]; then
+    run_platform_suite live-art-instrumentation "$recovery#downloadProductionArt" 1 || platform_failed=1
+    run_platform_suite live-mt-instrumentation "$recovery#downloadProductionPacks" 1 || platform_failed=1
+    adb shell svc wifi disable
+    adb shell svc data disable
+    adb shell cmd connectivity airplane-mode enable
+    sleep 4
+    run_platform_suite offline-mt-instrumentation "$recovery#offlineBothDirections" 1 || platform_failed=1
+fi
+run_platform_suite gallery-instrumentation "$recovery#repeatedGallery" 1 || platform_failed=1
+if [[ "$actual_api" == 31 ]]; then
+    run_platform_suite offline-art-instrumentation "$recovery#applyWhileOffline" 1 || platform_failed=1
+    adb shell cmd connectivity airplane-mode disable
+    adb shell svc wifi enable
+    adb shell svc data enable
+    run_platform_suite rendered-instrumentation "$recovery#renderedPages" 1 || platform_failed=1
+fi
+mkdir -p "$dir/screens"
+while read -r image; do
+    [[ "$image" =~ ^nr-[a-z0-9_-]+[.]jpg$ ]] || continue
+    adb exec-out run-as com.natiq.keyboard cat "cache/$image" > "$dir/screens/$image"
+done < <(adb shell run-as com.natiq.keyboard ls cache | tr -d '\r')
+test -s "$dir/screens/nr-gallery.jpg" || platform_failed=1
+
 # Authenticate through Android Settings, not by writing NATIQ lock state.
 # Owner decision 2026-12-12: this feature is optional, not a phase gate.
 # Keep the exact test and record failures separately from the required result.

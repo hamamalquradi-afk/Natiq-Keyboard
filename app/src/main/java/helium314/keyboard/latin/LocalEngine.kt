@@ -4,6 +4,8 @@ package helium314.keyboard.latin
 import android.app.ActivityManager
 import android.app.Service
 import android.content.Context
+import android.content.ComponentName
+import android.content.ServiceConnection
 import android.content.Intent
 import android.os.*
 import androidx.annotation.Keep
@@ -36,24 +38,76 @@ internal data class LanguagePack(val direction:String,val files:Map<String,Conte
         if(staged.length()==file.bytes && staged.sha256()==file.hash) file.bytes
         else ContentTransfer.partial(ctx,file.hash).length().coerceAtMost(file.bytes)
     }
-    suspend fun install(ctx:Context,wifi:Boolean,progress:(Long)->Unit)=lock.withLock {
+    private fun recover(ctx:Context):File {
+        val dest=folder(ctx)
+        val old=File(ctx.noBackupFilesDir,dest.name+".previous")
+        if(!dest.exists() && old.isDirectory) check(old.renameTo(dest))
+        return old
+    }
+    // Probe only pinned paths in the private worker. No user input or downloaded code.
+    private suspend fun probe(ctx:Context,staged:Boolean) {
+        val reply=CompletableDeferred<Boolean>()
+        val listener=Messenger(Handler(Looper.getMainLooper()) {
+            val expected=if(direction=="aren") "hospital" else "مستشفى"
+            reply.complete(it.data.getString("output").orEmpty().contains(expected,true))
+            true
+        })
+        val connection=object:ServiceConnection {
+            override fun onServiceConnected(name:ComponentName,service:IBinder) {
+                try {
+                    Messenger(service).send(Message.obtain().apply {
+                        what=1
+                        replyTo=listener
+                        data=Bundle().apply {
+                            putString("pair",direction)
+                            putBoolean("staged",staged)
+                            putString("draft",if(direction=="aren") "أين أقرب مستشفى؟" else "Where is the nearest hospital?")
+                        }
+                    })
+                } catch (_:RemoteException) { reply.complete(false) }
+            }
+            override fun onServiceDisconnected(name:ComponentName) { reply.complete(false) }
+        }
+        check(ctx.bindService(Intent(ctx,TranslationService::class.java),connection,Context.BIND_AUTO_CREATE))
+        try {
+            if(withTimeoutOrNull(45000L) { reply.await() }!=true) throw java.io.IOException("Engine")
+        } finally { ctx.unbindService(connection) }
+    }
+    suspend fun installed(ctx:Context)=lock.withLock {
+        recover(ctx)
+        verified(folder(ctx)) && run { probe(ctx,false);true }
+    }
+    suspend fun install(ctx:Context,wifi:Boolean,phase:(Int)->Unit={},progress:(Long)->Unit)=lock.withLock {
         val dir=stage(ctx)
         val dest=folder(ctx)
-        if(verified(dest))return@withLock
+        val old=recover(ctx)
+        if(verified(dest)) {
+            probe(ctx,false)
+            return@withLock
+        }
+        if(ctx.noBackupFilesDir.usableSpace < bytes-downloaded(ctx)+8388608L) throw java.io.IOException("Storage")
         dir.mkdirs()
         var done=0L
         for((name,file) in files) {
             ContentTransfer.fetch(ctx,file,File(dir,name),wifi,{ progress(done+it) })
             done+=file.bytes
         }
+        phase(R.string.nr_verify)
         ensureValid(dir)
+        probe(ctx,true)
+        phase(R.string.nr_install)
         currentCoroutineContext().ensureActive()
-        if(dest.exists())check(dest.deleteRecursively())
-        check(dir.renameTo(dest))
+        if(old.exists())check(old.deleteRecursively())
+        if(dest.exists())check(dest.renameTo(old))
+        if(!dir.renameTo(dest)) {
+            recover(ctx)
+            throw java.io.IOException("Storage")
+        }
+        if(old.exists())old.deleteRecursively()
     }
     private fun ensureValid(dir:File) { check(verified(dir)) }
     suspend fun erase(ctx:Context)=lock.withLock {
-        for(dir in listOf(folder(ctx),stage(ctx))) if(dir.exists())check(dir.deleteRecursively())
+        for(dir in listOf(folder(ctx),stage(ctx),File(ctx.noBackupFilesDir,folder(ctx).name+".previous"))) if(dir.exists())check(dir.deleteRecursively())
         files.values.forEach { ContentTransfer.discard(ctx,it.hash) }
     }
     companion object {
@@ -101,13 +155,14 @@ class TranslationService:Service() {
         val id=msg.what
         val target=msg.replyTo
         val pair=msg.data.getString("pair")
+        val staged=msg.data.getBoolean("staged")
         val input=msg.data.getString("draft").orEmpty()
         pending?.cancel()
         if(target!=null && input.length in 1..512)pending=scope.launch {
             val output=try {
                 val pack=LanguagePack.packs.single { it.direction==pair }
-                val dir=pack.folder(this@TranslationService)
-                if(loaded!=pack) {
+                val dir=if(staged)pack.stage(this@TranslationService) else pack.folder(this@TranslationService)
+                if(staged || loaded!=pack) {
                     unload()
                     check(pack.verified(dir))
                     worker=Executors.newSingleThreadExecutor()
@@ -120,7 +175,7 @@ class TranslationService:Service() {
                         LocalEngine.translate(dir.path.toByteArray(),data)
                     }.get()?.decodeToString(throwOnInvalidSequence=true)
                 }
-                finally { data.fill(0) }
+                finally { data.fill(0); if(staged)unload() }
             } catch(e:CancellationException) { throw e }
               catch(_:Exception) { unload();null }
               catch(_:LinkageError) { unload();null }

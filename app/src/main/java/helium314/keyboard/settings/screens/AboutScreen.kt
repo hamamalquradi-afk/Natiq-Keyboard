@@ -69,6 +69,8 @@ fun AboutScreen(
         settings = items
     ) {
         Column(androidx.compose.ui.Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
+            androidx.compose.material3.Text("NATIQ | ناطق",style=androidx.compose.material3.MaterialTheme.typography.headlineMedium,
+                color=androidx.compose.material3.MaterialTheme.colorScheme.primary)
             items.forEach { helium314.keyboard.settings.SettingsActivity.settingsContainer[it]?.Preference() }
             helium314.keyboard.settings.ProjectLinks()
         }
@@ -191,6 +193,10 @@ fun createAboutSettings(context: Context) = listOf(
             scope.launch(Dispatchers.IO) {
                 ctx.getActivity()?.contentResolver?.openOutputStream(uri)?.use { os ->
                     os.writer().use { writer ->
+                        if(helium314.keyboard.latin.BuildConfig.NATIQ) {
+                            writer.write("NATIQ "+helium314.keyboard.latin.BuildConfig.VERSION_NAME+" · API "+android.os.Build.VERSION.SDK_INT)
+                            return@launch
+                        }
                         val logcat = Runtime.getRuntime().exec("logcat -d -b all *:W").inputStream.use { it.reader().readText() }
                         val internal = Log.getLog().joinToString("\n")
                         writer.write(logcat + "\n\n" + internal)
@@ -202,6 +208,8 @@ fun createAboutSettings(context: Context) = listOf(
             name = setting.title,
             description = setting.description,
             onClick = {
+                if (helium314.keyboard.latin.BuildConfig.NATIQ) helium314.keyboard.settings.SettingsDestination.navigateTo("diagnostics")
+                else {
                 val date = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Calendar.getInstance().time)
                 val intent = IntentUtils.getResolvableTypeIntent(ctx, "text/plain")
                     .setAction(Intent.ACTION_CREATE_DOCUMENT)
@@ -211,6 +219,7 @@ fun createAboutSettings(context: Context) = listOf(
                             .replace(" ", "_") + "_log_$date.txt"
                     )
                 launcher.launch(intent)
+                }
             },
             icon = R.drawable.ic_settings_about_log
         )

@@ -17,14 +17,21 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.utils.prefs
 
 internal object TranslationRules {
+    fun direction(text:String):String? {
+        val ar=text.count { it.isLetter() && it.code in 0x0600..0x06ff }
+        val en=text.count { it in 'a'..'z' || it in 'A'..'Z' }
+        return when { ar>en -> "aren";en>ar -> "enar";else -> null }
+    }
+    private fun protected(text:String)=text.filter { it.isSurrogate() || it in '☀'..'➿' || it=='\n' || it in "?!؟،,.؛;:" }
+        .replace('؟','?').replace('،',',').replace('؛',';')
     fun numbers(text:String)=Regex("\\p{Nd}+").findAll(text).map { match ->
         match.value.map { Character.digit(it,10) }
     }.toList()
     fun safe(source:String,result:String)=result.isNotBlank() && result.length<=2048 &&
-        numbers(source)==numbers(result) && result.none { it in '\u202a'..'\u202e' || it in '\u2066'..'\u2069' }
+        numbers(source)==numbers(result) && protected(source)==protected(result) && result.none { it in '\u202a'..'\u202e' || it in '\u2066'..'\u2069' }
     fun edit(text:String,point:Int):String = when {
         point==KeyCode.DELETE -> if(text.isEmpty())text else text.substring(0,text.offsetByCodePoints(text.length,-1))
-        !Character.isValidCodePoint(point) || Character.isISOControl(point) || point in 0xd800..0xdfff -> text
+        !Character.isValidCodePoint(point) || (Character.isISOControl(point) && point!=10) || point in 0xd800..0xdfff -> text
         text.length+Character.charCount(point)>512 -> text
         else -> text+String(Character.toChars(point))
     }
@@ -39,6 +46,7 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
     private val oldVisibility=originalStrip?.visibility
     private var draft=""
     private var result=""
+    private var auto=ime.prefs().getBoolean("mt_detect",false)
     private var pair=if(ime.prefs().getString("mt_pair","aren")=="enar")"enar" else "aren"
     private val pack get()=LanguagePack.packs.first { it.direction==pair }
     private var serial=0
@@ -129,6 +137,15 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
         action(R.string.mt_swap) { change(if(ar)"enar" else "aren") }
         action(if(ar)R.string.mt_en else R.string.mt_ar) { choose(2) }
         if(!pack.folder(ime).isDirectory)action(R.string.mt_download) { settings() }
+        action(R.string.nr_copy) {
+            if(result.isNotBlank()) {
+                val clip=ClipData.newPlainText("NATIQ",result)
+                if(Build.VERSION.SDK_INT>=24) clip.description.extras=PersistableBundle().apply {
+                    putBoolean("android.content.extra.IS_SENSITIVE",true)
+                }
+                (ime.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
+            }
+        }
         action(R.string.mt_clear) { draft="";schedule() }
         action(R.string.mt_selected) {
             connection?.getSelectedText(0)?.takeIf { it.length in 1..512 }?.let {
@@ -206,6 +223,7 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
         render()
     }
     private fun change(direction:String) {
+        auto=false
         pair=direction
         ime.prefs().edit().putString("mt_pair",pair).apply()
         choosing=0
@@ -218,7 +236,7 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
         if(code==KeyCode.VOICE_INPUT && Build.VERSION.SDK_INT>=31 && valid() && SpeechRecognizer.isOnDeviceRecognitionAvailable(ime)) { dictate();return true }
         if(code in intArrayOf(KeyCode.SHIFT,KeyCode.CAPS_LOCK,KeyCode.SYMBOL_ALPHA,KeyCode.ALPHA,KeyCode.SYMBOL,KeyCode.LANGUAGE_SWITCH))return false
         if(!valid()) { ime.endTranslation();return true }
-        val point=if(code==KeyCode.DELETE)code else if(!event.isFunctionalKeyEvent)event.codePoint else return true
+        val point=if(code==KeyCode.SHIFT_ENTER)10 else if(code==KeyCode.DELETE)code else if(!event.isFunctionalKeyEvent)event.codePoint else return true
         if(choosing!=0) { filter=TranslationRules.edit(filter,point);render() }
         else { draft=TranslationRules.edit(draft,point);schedule() }
         return true
@@ -237,6 +255,7 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
     }
     private fun schedule() {
         invalidate()
+        if(auto)TranslationRules.direction(draft)?.let { pair=it }
         render()
         if(draft.isBlank()) {
             if(owned.isNotEmpty() && ownsRange()) {
@@ -251,6 +270,7 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
         handler.postDelayed({
             if(valid()) {
                 queryPending=true
+                handler.postDelayed(timeout,45000L)
                 if(remote!=null) dispatch()
                 else if(!bound) {
                     bound=runCatching { ime.bindService(Intent(ime,TranslationService::class.java),this,Context.BIND_AUTO_CREATE) }.getOrDefault(false)
@@ -272,8 +292,11 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
     }
     override fun onServiceConnected(name:ComponentName,binder:IBinder) { remote=Messenger(binder);dispatch() }
     override fun onServiceDisconnected(name:ComponentName) { remote=null;invalidate();status.setText(R.string.mt_failed) }
+    private val timeout=Runnable {
+        if(valid()) { invalidate();status.setText(R.string.mt_failed) }
+    }
     private val responses=Messenger(Handler(Looper.getMainLooper()) { msg ->
-        if(valid() && msg.what==serial)receive(msg.data.getString("output").orEmpty())
+        if(valid() && msg.what==serial) { handler.removeCallbacks(timeout);receive(msg.data.getString("output").orEmpty()) }
         true
     })
     private fun ownsRange()=confirmed && owned.isNotEmpty() && cursor()==start+owned.length &&

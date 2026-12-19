@@ -17,6 +17,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -63,7 +66,11 @@ fun ToolbarKeysCustomizer(
                 items(ToolbarKey.entries) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clickable { showKeyCustomizer = it }.fillParentMaxWidth()
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillParentMaxWidth()
+                            .clip(androidx.compose.material3.MaterialTheme.shapes.medium)
+                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer)
+                            .clickable { showKeyCustomizer = it }.heightIn(min=52.dp)
                     ) {
                         KeyboardIconsSet.instance.GetIconOrEmpty(it.name)
                         Text(it.name.lowercase().getStringResourceOrName("", ctx))

@@ -1,6 +1,16 @@
-# NATIQ 011 • 1.0.2 requirement ledger
+# NATIQ 012 • 1.0.3 requirement ledger
 
-Owner definitions supersede the provisional 010 mapping. Rows share evidence when the same implementation serves multiple requirements. Evidence identifies source observations and test targets, not a prediction of CI outcomes. Refer to the Actions runs at this commit for executed results. Device and visual acceptance remain open. Slimt is a candidate pending acceptance.
+Owner definitions supersede the provisional 010 mapping. Rows share evidence when the same implementation serves multiple requirements. Evidence identifies source observations and test targets, not a prediction of CI outcomes. Refer to the Actions runs at this commit for executed results. Device and visual acceptance remain open. The owner signed 1.0.2 and rejected its field behavior. The 012 changes below supersede the earlier source observations. Status refers to the strictest outstanding check. See NatiqRecoveryTest and the final Actions artifacts for runtime evidence. No phone sign-off is implied.
+
+| IDs | 012 review and verification |
+|---|---|
+| 001–018, 083–084, 091–102 | Product, NatiqHub, SettingsNavHost, Theme, Preference, LanguageScreen and ThreeButtonAlertDialog share adaptive cards, appearance modes, sections and direct routes. Compare renderedPages against the field captures. Verify large fonts, foldables, onboarding, saved state and every deep link on device. |
+| 019–028, 085–090, 123–125 | Preserve dictation, Ctrl, secure media and editor behavior. Reuse the IME, clipboard, credential and search suites. Real receivers, voice providers and hardware input remain field checks. |
+| 029–043, 126–139 | Use ContentTransfer, TranslationModels, TranslationPanel and LocalEngine. Run downloadProductionPacks, offlineBothDirections and translationReplacesOnlyItsOwnHostRange. Verify mixed scripts, network interruption, cellular, metered and ARM64 behavior on hardware. |
+| 044–057, 073–082, 113–122 | Preserve existing artwork, IDs, pages and favorites. Validate hashes in validate-release.sh, gallery re-entry, original and new downloads and applied styles in NatiqRecoveryTest. Aesthetic review, actual frame rate and publication of successor pages remain open. |
+| 058–072, 140–142 | No new runtime dependency, schema reset or signing changes. Verify the APK and JVM tests, process diagnostics, migration and energy use. Direct upgrade and independent signed updates require owner checks. |
+| 103–112 | Keep developer copy, attribution and contacts. Compare developer and About captures in both directions. |
+
 
 ID | Owner requirement | Existing | Change or remaining work | Files | Evidence or verification target | Status
 ---|---|---|---|---|---|---
@@ -39,7 +49,7 @@ NAT-032 | Source-language selector | Local 2.2 language packs | Validate mobile 
 NAT-033 | Target-language selector | Local 2.2 language packs | Validate mobile behavior and quality | TranslationPanel.kt, LocalEngine.kt, TranslationModels.kt | NatiqTranslationPlatformTest, NatiqClipboardImeTest and docs/TRANSLATION.md | Device acceptance pending
 NAT-034 | Searchable language list | Local 2.2 language packs | Validate mobile behavior and quality | TranslationPanel.kt, LocalEngine.kt, TranslationModels.kt | NatiqTranslationPlatformTest, NatiqClipboardImeTest and docs/TRANSLATION.md | Device acceptance pending
 NAT-035 | Language-direction swap | Local 2.2 language packs | Validate mobile behavior and quality | TranslationPanel.kt, LocalEngine.kt, TranslationModels.kt | NatiqTranslationPlatformTest, NatiqClipboardImeTest and docs/TRANSLATION.md | Device acceptance pending
-NAT-036 | Automatic source-language detection | Local 2.2 language packs | Validate mobile behavior and quality | TranslationPanel.kt, LocalEngine.kt, TranslationModels.kt | NatiqTranslationPlatformTest, NatiqClipboardImeTest and docs/TRANSLATION.md | Open, only manual language choice
+NAT-036 | Automatic source-language detection | Local 2.2 language packs | Validate mobile behavior and quality | TranslationPanel.kt, LocalEngine.kt, TranslationModels.kt | NatiqTranslationPlatformTest, NatiqClipboardImeTest and docs/TRANSLATION.md | Script majority with explicit opt-in and manual override, mixed language field check pending
 NAT-037 | Remember selected language pair | Local 2.2 language packs | Validate mobile behavior and quality | TranslationPanel.kt, LocalEngine.kt, TranslationModels.kt | NatiqTranslationPlatformTest, NatiqClipboardImeTest and docs/TRANSLATION.md | Device acceptance pending
 NAT-038 | Offline translation after model download | Local 2.2 language packs | Validate mobile behavior and quality | TranslationPanel.kt, LocalEngine.kt, TranslationModels.kt | NatiqTranslationPlatformTest, NatiqClipboardImeTest and docs/TRANSLATION.md | Device acceptance pending
 NAT-039 | Explicit selected-text and clipboard translation | Local 2.2 language packs | Validate mobile behavior and quality | TranslationPanel.kt, LocalEngine.kt, TranslationModels.kt | NatiqTranslationPlatformTest, NatiqClipboardImeTest and docs/TRANSLATION.md | Device acceptance pending

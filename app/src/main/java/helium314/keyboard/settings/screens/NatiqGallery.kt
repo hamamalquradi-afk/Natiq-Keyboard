@@ -66,7 +66,7 @@ internal fun GalleryPreference(title: String) {
 }
 
 @Composable
-internal fun Gallery(title: String, close: () -> Unit) {
+internal fun Gallery(title: String, create:Boolean=false, close: () -> Unit) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
     val scope = rememberCoroutineScope()
@@ -82,18 +82,36 @@ internal fun Gallery(title: String, close: () -> Unit) {
             PlateCatalog.load(ctx,legacy,bundledOnly=true)
         }
     }
-    LaunchedEffect(ctx) { index=readIndex(false) }
+    var retry by remember { mutableIntStateOf(0) }
+    var degraded by remember { mutableStateOf(false) }
+    LaunchedEffect(ctx,retry) {
+        try {
+            val loaded=readIndex(false)
+            index=loaded
+            degraded=loaded.size<988
+        } catch (cancel:CancellationException) { throw cancel }
+          catch (_:Exception) { degraded=true }
+    }
     val collection = remember(ar) { StudioCollection.names.indices.map { i ->
         val style = StudioCollection.style(i, ar)
         Tile("plate_$i", style.name, built=style)
     } }
     var pickPhoto by remember { mutableStateOf(false) }
-    var categories by remember { mutableStateOf(false) }
+    var categories by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var previewLang by remember { mutableIntStateOf(if (ar) 1 else 2) }
-    val catalog = remember(index,ar) { index.map { line ->
-        val item = GalleryItem(line)
-        Tile("gallery_"+item.id,item.title(ar),item)
-    } }
+    val catalog by produceState<List<Tile>>(emptyList(),index,ar) {
+        val raw=index
+        value=withContext(Dispatchers.Default) {
+            raw.mapNotNull { line ->
+                try {
+                    val item=GalleryItem(line)
+                    val style=item.style(ar).checked()
+                    Tile("gallery_"+item.id,style.name,item)
+                } catch (_:Exception) { null }
+            }.distinctBy { it.id }
+        }
+        if(raw.isNotEmpty()) prefs.edit { putInt("nr_catalog",value.size+22) }
+    }
     var refreshPrompt by remember { mutableStateOf(false) }
     val catalogHashes = remember(catalog) { catalog.mapNotNull { it.source?.hash }.toSet() }
     fun discardUnusedPhoto(hash: String) {
@@ -103,17 +121,26 @@ internal fun Gallery(title: String, close: () -> Unit) {
         }
     }
     var revision by remember { mutableIntStateOf(0) }
-    val local = remember(revision) { artDir(ctx).list().orEmpty().toSet() }
-    val personal = remember(revision) { prefs.all.keys.filter { it.startsWith(STUDIO+"user_") }
-        .mapNotNull { id -> studioStyle(ctx,id)?.let { Tile(id,it.name) } }.sortedBy { it.title } }
+    val local by produceState<Set<String>>(emptySet(),revision) {
+        value=withContext(Dispatchers.IO) { artDir(ctx).list().orEmpty().toSet() }
+    }
+    val personal by produceState<List<Tile>>(emptyList(),revision) {
+        value=withContext(Dispatchers.IO) {
+            prefs.all.keys.filter { it.startsWith(STUDIO+"user_") }
+                .mapNotNull { id -> studioStyle(ctx,id)?.let { Tile(id,it.name,built=it) } }.sortedBy { it.title }
+        }
+    }
     val bundled = remember { KeyboardTheme.natiqBundledPaletteIds.map { Tile(it,it.getStringResourceOrName("theme_name_",ctx)) } }
     var favorites by remember { mutableStateOf(NatiqThemeSearch.loadFavorites(prefs)) }
     var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     var cat by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    var query by remember { mutableStateOf("") }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var chosen by remember { mutableStateOf<Tile?>(null) }
     var draft by remember { mutableStateOf<StudioStyle?>(null) }
     var editing by remember { mutableStateOf(false) }
+    LaunchedEffect(create) {
+        if(create) { chosen=Tile("","");draft=StudioStyle();editing=true }
+    }
     var busy by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     fun report() = Toast.makeText(ctx,ctx.getString(R.string.natiq_ui_cannot_load_or_validate_resource),Toast.LENGTH_LONG).show()
@@ -216,7 +243,7 @@ internal fun Gallery(title: String, close: () -> Unit) {
         val inUse = if (saved) tile.id in active else (active+personal.map { it.id }).any {
             studioStyle(ctx,it)?.art==d.art
         }
-        val back = { pickPhoto=false; confirmDelete=false; chosen=null; draft=null; revision++ ; Unit }
+        val back = { pickPhoto=false; confirmDelete=false; chosen=null; draft=null; revision++ ; if(create)close(); Unit }
         androidx.activity.compose.BackHandler { if (!busy) back() }
         Column(Modifier.safeDrawingPadding().imePadding().padding(14.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
@@ -327,7 +354,7 @@ internal fun Gallery(title: String, close: () -> Unit) {
     val options=listOf(ctx.getString(R.string.natiq_ui_all),ctx.getString(R.string.natiq_ui_static),ctx.getString(R.string.natiq_ui_animated),ctx.getString(R.string.natiq_ui_favorites),
         ctx.getString(R.string.natiq_ui_downloaded),ctx.getString(R.string.natiq_ui_personal),ctx.getString(R.string.natiq_ui_bundled),ctx.getString(R.string.natiq_ui_newest),
         ctx.getString(R.string.natiq_ui_popular_editor_picks))
-    val rows=remember(query,filter,cat,revision,favorites,catalog) {
+    val rows=remember(query,filter,cat,revision,favorites,catalog,personal,local) {
         (collection+personal+bundled+catalog).filter {
             val item=it.source
             val motion=(item?.motion ?: it.built?.effect ?: (if(it.id.startsWith(STUDIO))studioStyle(ctx,it.id)?.effect else null) ?: 0)>0
@@ -339,9 +366,9 @@ internal fun Gallery(title: String, close: () -> Unit) {
                     3 -> it.id in favorites
                     4 -> item?.hash in local
                     5 -> it in personal
-                    6 -> it in bundled || it.built!=null
-                    7 -> item!=null || it.built!=null
-                    8 -> it.built!=null || item!=null && item.id in editorPicks
+                    6 -> it in bundled || it in collection
+                    7 -> item!=null || it in collection
+                    8 -> it in collection || item!=null && item.id in editorPicks
                     else -> true
                 }
         }.let { matches ->
@@ -358,14 +385,16 @@ internal fun Gallery(title: String, close: () -> Unit) {
             scope.launch {
                 try {
                     val before=index.size
-                    index=readIndex(true)
+                    val next=readIndex(true)
+                    check(next.size>=before)
+                    index=next
                     Toast.makeText(ctx,ctx.getString(R.string.natiq_ui_new_themes)+" "+(index.size-before),Toast.LENGTH_SHORT).show()
                 } catch(_:Exception) { report() } finally { busy=false }
             }
         }) { Text(ctx.getString(R.string.natiq_ui_refresh)) }})
     Column(Modifier.safeDrawingPadding().imePadding().padding(14.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
-            Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+            Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
             TextButton(enabled=!busy,onClick={importer.launch(arrayOf("*/*"))}) { Text(ctx.getString(R.string.natiq_ui_import)) }
             TextButton(onClick=close) { Text(ctx.getString(R.string.natiq_ui_close)) }
         }
@@ -374,14 +403,17 @@ internal fun Gallery(title: String, close: () -> Unit) {
         val sections=remember(rows,browse,ar) {
             if (!browse) mapOf("" to rows) else rows.groupBy { tile ->
                 tile.source?.fields?.get(if(ar)2 else 1) ?: ctx.getString(when {
-                    tile.built!=null -> R.string.nx_collection
+                    tile in collection -> R.string.nx_collection
                     tile.id.startsWith(STUDIO) -> R.string.natiq_ui_personal
                     else -> R.string.natiq_ui_bundled
                 })
             }
         }
-        OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,label={Text(ctx.getString(R.string.natiq_ui_search)+" · "+rows.size)})
-        if(busy || index.isEmpty()) LinearProgressIndicator()
+        OutlinedTextField(query,{query=it.take(100)},Modifier.fillMaxWidth(),singleLine=true,label={Text(ctx.getString(R.string.natiq_ui_search)+" · "+rows.size)})
+        if(busy || (catalog.isEmpty() && !degraded)) LinearProgressIndicator()
+        if(degraded || (catalog.isNotEmpty() && catalog.size!=index.size)) TextButton({retry++}) {
+            Text(ctx.getString(R.string.natiq_ui_cannot_load_or_validate_resource)+" · "+ctx.getString(R.string.nx_retry))
+        }
         Choices(options,filter) { filter=it }
         if (categories || cat.isNotEmpty()) Choices(listOf(ctx.getString(R.string.nx_groups))+groups.map { it[if(ar)2 else 1] },groups.indexOfFirst { it[1]==cat }+1) {
             cat=groups.getOrNull(it-1)?.get(1).orEmpty()
@@ -410,12 +442,14 @@ internal fun Gallery(title: String, close: () -> Unit) {
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                         TextButton(enabled=!busy && index.isNotEmpty(),onClick={refreshPrompt=true}) { Text(ctx.getString(R.string.natiq_ui_refresh_index)) }
                         FilterChip(wifi,{wifi=!wifi;prefs.edit {putBoolean("nx_wifi",wifi)}},{Text(ctx.getString(R.string.nx_wifi))})
+                    }
+                }
+                item(span={GridItemSpan(maxLineSpan)}) {
                         Choices(listOf(ctx.getString(R.string.nx_off),ctx.getString(R.string.nx_auto),ctx.getString(R.string.nx_eco)),quality) {
                             quality=it
                             prefs.edit { putInt("nx_motion",it) }
                             KeyboardSwitcher.getInstance().setThemeNeedsReload()
                         }
-                    }
                 }
                 if(rows.isEmpty()) item(span={GridItemSpan(maxLineSpan)}) { Text(ctx.getString(R.string.nx_empty)) }
                 sections.forEach { (heading,tiles) ->
@@ -430,7 +464,7 @@ internal fun Gallery(title: String, close: () -> Unit) {
                 items(if(browse && tiles.firstOrNull()?.source!=null) tiles.take(4) else tiles,key={it.id}) { row ->
                     val src=row.source
                     val style=remember(row,revision,ar) { appearance(row) }
-                    Card(Modifier.fillMaxWidth().clickable { select(row) }) {
+                    Card(Modifier.fillMaxWidth().clickable { select(row) },colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainer)) {
                         if(style!=null) Frame(style,true,revision,src)
                         else Text(ctx.getString(R.string.natiq_ui_preview_unavailable))
                         Column(Modifier.padding(10.dp)) {
@@ -468,16 +502,18 @@ internal fun Frame(style: StudioStyle, compact: Boolean, revision: Int, source:G
                    fetch:Boolean=false,wifi:Boolean=false,language:Int=0) {
     val ctx=LocalContext.current
     val hash=style.art
-    val still=remember(style) { style.copy(effect=0) }
-    if(hash.isEmpty()) return Sample(still,null,compact)
+    val still=remember(style,compact) { if(compact)style.copy(effect=0) else style }
+    if(hash.isEmpty()) return Sample(still,null,compact,language)
     key(hash,revision,fetch) {
         var complete by remember { mutableStateOf(false) }
         val image by produceState<Bitmap?>(null) {
-            value=withContext(Dispatchers.IO) {
+            value=try { withContext(frameDispatcher) {
                 frames.get(hash) ?: (if(source?.plate==true) {
                     try { source.thumbnail(ctx,fetch,wifi) } catch(e:CancellationException) { throw e } catch(_:Exception) { null }
                 } else loadFrame(ctx,hash))?.also { frames.put(hash,it) }
-            }
+            } } catch (e:CancellationException) { throw e }
+                catch (_:OutOfMemoryError) { frames.evictAll(); null }
+                catch (_:Exception) { null }
             complete=true
         }
         when {
@@ -488,6 +524,7 @@ internal fun Frame(style: StudioStyle, compact: Boolean, revision: Int, source:G
     }
 }
 
+private val frameDispatcher=Dispatchers.IO.limitedParallelism(2)
 private val frames=object : android.util.LruCache<String,Bitmap>(2*1024*1024) {
     override fun sizeOf(key: String, value: Bitmap)=value.allocationByteCount
 }
