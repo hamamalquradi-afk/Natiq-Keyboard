@@ -71,7 +71,7 @@ private val sections=listOf(R.string.n5_general,R.string.n5_languages,R.string.n
     R.string.n5_shortcuts,R.string.n5_muted,R.string.n5_stars,R.string.n5_chosen)
 private fun section(k:String)=when {
     k.startsWith("n5_text_") || k.startsWith("n5_auto_")->4
-    k=="n5_chosen" ->7
+    k=="n5_chosen" || k=="n6_history" || k=="n6_pairs" ->7
     k=="n5_muted" ->5
     k.contains("favorite") ->6
     k.startsWith(STUDIO) || k.contains("theme") || k.contains("color") ->3
@@ -159,6 +159,9 @@ internal fun merge(ctx:Context,bytes:ByteArray,lexicon:Boolean,clipboard:Boolean
             "nx_mode" -> require(v is Int && v in 0..4)
             "nx_motion" -> require(v is Int && v in 0..2)
             "nx_wifi","nx_setup_seen","nx_labels" -> require(v is Boolean)
+            "n6_pairs" -> require(v is Boolean)
+            "n6_history" -> require(v is String && v.length<=15000 && v.lines().size<=256 &&
+                v.lines().all { it.isEmpty() || (it.split(' ').size==2 && it.split(' ').all { w -> w.length in 2..28 && w.all(Char::isLetter) }) })
             "n5_chosen" -> require(v is String && v.length<=3200 && v.all { it.isLetter() || it==' ' })
             "n5_muted" -> require(v is Set<*> && v.size<=512)
             "mt_detect" -> require(v is Boolean)

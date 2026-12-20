@@ -277,7 +277,12 @@ class ClipboardAdapter(
                         3 -> clipboardHistoryManager?.toggleStar(entry)
                         4 -> clipboardHistoryManager?.removeEntry(entry)
                         6 -> clipboardHistoryManager?.openEditor(entry,visibleEntries)
-                        5 -> contentTextView.maxLines=if(contentTextView.maxLines==4) 32 else 4
+                        5 -> {
+                            if (contentTextView.maxLines==4) {
+                                contentTextView.text=entry.title.let { if(it.isEmpty()) "" else it+"\n" }+entry.text.orEmpty()
+                                contentTextView.maxLines=Int.MAX_VALUE
+                            } else setContent(entry)
+                        }
                     }
                     true
                 }

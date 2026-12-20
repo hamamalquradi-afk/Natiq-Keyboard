@@ -72,6 +72,23 @@ class NatiqRecoveryTest {
         val all=plates()
         assertEquals(988,all.size)
         assertEquals(1010,all.size+KeyboardTheme.natiqBundledPaletteIds.size+StudioCollection.names.size)
+        val drawings=FieldPlates.en.indices.map { i ->
+            val style=FieldPlates.style(i,false)
+            assertTrue(FieldPlates.style(i,true).name.isNotBlank())
+            val path=FieldPlates.draw(style.motif)
+            assertFalse(path.isEmpty)
+            val bitmap=Bitmap.createBitmap(400,200,Bitmap.Config.ARGB_8888)
+            try {
+                val canvas=android.graphics.Canvas(bitmap)
+                canvas.scale(2f,2f)
+                canvas.drawPath(path,android.graphics.Paint().apply { this.style=android.graphics.Paint.Style.STROKE })
+                val pixels=java.nio.ByteBuffer.allocate(bitmap.byteCount)
+                bitmap.copyPixelsToBuffer(pixels)
+                pixels.array().artHash()
+            } finally { bitmap.recycle() }
+        }
+        assertEquals(16,drawings.distinct().size)
+        assertEquals(1026,all.size+KeyboardTheme.natiqBundledPaletteIds.size+StudioCollection.names.size+drawings.size)
         for(item in all) {
             item.style(true).checked()
             item.style(false).checked()
@@ -106,6 +123,23 @@ class NatiqRecoveryTest {
                     assertTrue(pack.installed(ctx))
                 }
             }
+        }
+        runBlocking {
+            val bundle=File(ctx.cacheDir,"offline-both.zip")
+            try {
+                java.util.zip.ZipOutputStream(bundle.outputStream().buffered()).use { zip ->
+                    zip.setLevel(0)
+                    for (pack in LanguagePack.packs) {
+                        val name=pack.direction+".natiq"
+                        zip.putNextEntry(java.util.zip.ZipEntry(name))
+                        File(ctx.cacheDir,name).inputStream().use { it.copyTo(zip) }
+                        zip.closeEntry()
+                    }
+                }
+                for (pack in LanguagePack.packs) pack.erase(ctx)
+                bundle.inputStream().use { LanguagePack.importBundle(ctx,it) {} }
+                for (pack in LanguagePack.packs) assertTrue(pack.installed(ctx))
+            } finally { bundle.delete() }
         }
     }
 
@@ -172,7 +206,7 @@ class NatiqRecoveryTest {
             repeat(3) {
                 click(main.getString(R.string.nx_themes))
                 node("gallery import") { it.text?.toString()==main.getString(R.string.natiq_ui_import) }
-                node("complete catalog") { it.isEditable && prefs.getInt("nr_catalog",0)==1010 }
+                node("complete catalog") { it.isEditable && prefs.getInt("nr_catalog",0)==1010 && prefs.getInt("n6_total",0)==1026 }
                 if(it==0)shot("gallery")
                 ui.waitForIdle(350,5000)
                 val close=main.getString(R.string.natiq_ui_close)

@@ -97,8 +97,33 @@ internal object ContentTransfer {
                     val old=if(tag.length() in 1L..256L) tag.readText() else null
                     if(dir.usableSpace<=asset.bytes-offset+8388608) throw IOException("Storage")
                     if(dir.listFiles().orEmpty().sumOf { it.length() }+asset.bytes-offset>=192L*1024*1024) throw IOException("Storage")
-                    val conn=connect(asset.url())
+                    var conn=connect(asset.url())
+                    if (asset.kind==ContentKind.MODEL) {
+                        // Only same-authority HTTPS redirects. No user text or credentials are sent.
+                        var hops=0
+                        while (true) {
+                            conn.connectTimeout=15000
+                            conn.readTimeout=30000
+                            conn.instanceFollowRedirects=false
+                            conn.setRequestProperty("Accept-Encoding","identity")
+                            if(offset>0 && old!=null) {
+                                conn.setRequestProperty("Range","bytes=$offset-")
+                                conn.setRequestProperty("If-Range",old)
+                            }
+                            val code=try { conn.responseCode } catch(e:Exception) { conn.disconnect();throw e }
+                            if(code !in listOf(301,302,303,307,308)) break
+                            val location=conn.getHeaderField("Location")
+                            val from=conn.url
+                            conn.disconnect()
+                            if(++hops>3 || location==null) throw IOException("HTTP $code")
+                            val next=URL(from,location)
+                            if(next.protocol!="https" || !next.host.equals(asset.url().host,true) ||
+                                next.port !in listOf(-1,443) || next.userInfo!=null) throw IOException("HTTP $code")
+                            conn=connect(next)
+                        }
+                    }
                     try {
+                        if(asset.kind!=ContentKind.MODEL) {
                         conn.connectTimeout=15000
                         conn.readTimeout=30000
                         conn.instanceFollowRedirects=false
@@ -106,6 +131,7 @@ internal object ContentTransfer {
                         if(offset>0 && old!=null) {
                             conn.setRequestProperty("Range","bytes=$offset-")
                             conn.setRequestProperty("If-Range",old)
+                        }
                         }
                         val code=conn.responseCode
                         if(asset.kind==ContentKind.MODEL && code==200 && conn.contentLength>0 && conn.contentLength.toLong()!=asset.bytes)

@@ -80,6 +80,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
         syncThumbnailVisibility()
+        if (visibility == View.VISIBLE && this::clipboardAdapter.isInitialized)
+            post { if (isShown) refreshPreviewHistory() }
     }
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
@@ -248,7 +250,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     fun stopClipboardHistory() {
         if (!this::clipboardAdapter.isInitialized) return
         clipboardRecyclerView.adapter = null
-        clipboardHistoryManager.setHistoryChangeListener(null)
+        clipboardHistoryManager.detachHistoryListener(this)
         clipboardAdapter.clipboardHistoryManager = null
         clipboardAdapter.clearPreviewHistory()
     }

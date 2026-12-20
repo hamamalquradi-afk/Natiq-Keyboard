@@ -245,9 +245,11 @@ internal class NatiqVoice @JvmOverloads constructor(
 
         override fun onSegmentResults(results: Bundle) {
             if (!callbackAllowed(id)) return
-            segmented = true
             val value = candidate(results)
-            if (value.isNotEmpty()) commit(value)
+            if (value.isEmpty()) return
+            segmented = true
+            commit(value)
+            if (!active) return
             ime.showNatiqVoiceStatus(true, R.string.natiq_voice_listening)
         }
 
@@ -264,6 +266,7 @@ internal class NatiqVoice @JvmOverloads constructor(
             val value = candidate(results)
             if (value.isEmpty()) return onError(SpeechRecognizer.ERROR_NO_MATCH)
             commit(value)
+            if (!active) return
             if(mode==0) stop(true,R.string.natiq_voice_stopped) else restart(150)
         }
 
@@ -271,7 +274,10 @@ internal class NatiqVoice @JvmOverloads constructor(
             touchActivity()
             val final = text.final(value)
             expected = start + final.length
-            ime.commitNatiqVoiceText(final)
+            if (!ime.commitNatiqVoiceText(final)) {
+                stop(false,R.string.natiq_voice_unavailable)
+                return
+            }
             start = expected
             retries = 0
         }

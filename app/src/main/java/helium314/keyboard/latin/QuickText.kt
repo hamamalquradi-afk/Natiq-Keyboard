@@ -15,6 +15,30 @@ object QuickText {
         return prefs.getString("n5_text_"+key,null)?.takeIf { it.length in 1..1024 && it.isNotBlank() }
     }
 
+    private fun learns(s:SettingsValues) = allowed(s) && s.mUsePersonalizedDicts &&
+        s.natiqPreferences.getBoolean("n6_pairs",false)
+
+    // Delay learning by a complete word. Only retain a bounded pair of plain words
+    // when the user explicitly enables local association learning.
+    @JvmStatic fun observe(s:SettingsValues, context:NgramContext) {
+        if (!learns(s)) return
+        val pair = (3 downTo 2).map { context.getNthPrevWord(it)?.toString()?.lowercase() ?: return }
+        if (pair.any { it.length !in 2..28 || !it.all(Char::isLetter) }) return
+        val p = s.natiqPreferences
+        val history = p.getString("n6_history","").orEmpty().lineSequence().filter { it.isNotBlank() }.take(255)
+        p.edit().putString("n6_history", (sequenceOf(pair.joinToString(" ")) + history).joinToString("\n")).apply()
+    }
+
+    fun adaptive(s:SettingsValues, context:NgramContext, prefix:String):List<String> {
+        if (!learns(s)) return emptyList()
+        val prev = context.getNthPrevWord(1)?.toString()?.lowercase() ?: return emptyList()
+        return s.natiqPreferences.getString("n6_history","").orEmpty().lineSequence()
+            .filter { it.startsWith("$prev ") }.map { it.substringAfter(' ') }
+            .filter { it.length > prefix.length && it.startsWith(prefix,true) }
+            .groupingBy { it }.eachCount().filterValues { it >= 2 }.entries.sortedByDescending { it.value }
+            .map { it.key }.take(5)
+    }
+
     // Store only explicitly selected words. Limit the set and never save the surrounding text.
     @JvmStatic fun accepted(s:SettingsValues,word:String) {
         if(!allowed(s) || !s.mUsePersonalizedDicts || word.length !in 3..32 || !word.all(Char::isLetter))return
@@ -34,7 +58,7 @@ object QuickText {
     }
 
     @JvmStatic fun suppress(s:SettingsValues,word:String) {
-        if(!allowed(s) || !s.mUsePersonalizedDicts || word.length !in 1..80)return
+        if(!allowed(s) || word.length !in 1..1024)return
         val prefs=s.natiqPreferences
         val muted=prefs.getStringSet("n5_muted",emptySet()).orEmpty()
         prefs.edit().putString("n5_chosen",prefs.getString("n5_chosen","").orEmpty().split(' ')

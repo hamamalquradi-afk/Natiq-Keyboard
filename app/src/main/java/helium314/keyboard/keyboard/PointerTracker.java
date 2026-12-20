@@ -979,6 +979,15 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 }
             }
         } else if (code == KeyCode.DELETE) {
+            if (helium314.keyboard.latin.BuildConfig.NATIQ && !mInHorizontalSwipe &&
+                    (mInVerticalSwipe || (mStartY-y >= 3*sPointerStep && mStartY-y > abs(x-mStartX)))) {
+                if (!mInVerticalSwipe) {
+                    sTimerProxy.cancelKeyTimersOf(this);
+                    mInVerticalSwipe = true;
+                }
+                sListener.onDeleteLines(Math.max(0, (mStartY-y)/(3*sPointerStep)));
+                return;
+            }
             // Delete slider
             int steps = (x - mStartX) / sPointerStep;
             if (steps != 0) {
@@ -1077,7 +1086,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         // Release the last pressed key.
         setReleasedKeyGraphics(currentKey, true);
 
-        if (mInHorizontalSwipe && currentKey.getCode() == KeyCode.DELETE) {
+        if ((mInHorizontalSwipe || mInVerticalSwipe) && currentKey.getCode() == KeyCode.DELETE) {
             sListener.onUpWithDeletePointerActive();
         }
 
@@ -1219,6 +1228,11 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     }
 
     private void onCancelEventInternal() {
+        if (mInHorizontalSwipe || mInVerticalSwipe) {
+            sListener.cancelDeleteSelection();
+            mInVerticalSwipe = mInHorizontalSwipe = false;
+            mKeySwipeAllowed = sInKeySwipe = false;
+        }
         sTimerProxy.cancelKeyTimersOf(this);
         setReleasedKeyGraphics(mCurrentKey, true);
         resetKeySelectionByDraggingFinger();

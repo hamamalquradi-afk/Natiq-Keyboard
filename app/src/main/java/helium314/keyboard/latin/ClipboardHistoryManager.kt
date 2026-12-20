@@ -110,6 +110,7 @@ class ClipboardHistoryManager(
     }
 
     fun onDestroy() {
+        historyListener?.let(::detachHistoryListener)
         accessScope.cancel()
         clipboardManager.removePrimaryClipChangedListener(this)
     }
@@ -434,6 +435,12 @@ class ClipboardHistoryManager(
                 Log.w(TAG, "Clipboard selection time could not be saved")
             }
         }
+    }
+
+    // The old keyboard view may detach after its replacement has already subscribed.
+    fun detachHistoryListener(owner: ClipboardDao.Listener) {
+        if (historyListener === owner) historyListener = null
+        clipboardDao?.let { if (it.listener === owner) it.listener = null }
     }
 
     fun setHistoryChangeListener(listener: ClipboardDao.Listener?) {

@@ -1276,6 +1276,24 @@ class InputLogicTest {
         assertEquals("L" + family + vowelized + "R", text)
     }
 
+    @Test fun deleteLinePreviewCanReverseAndCancel() {
+        val prefix="abc\nمرحبا\nlast"
+        setText(prefix+"tail")
+        setCursorPosition(prefix.length)
+        val listener=latinIME.mKeyboardActionListener
+        listener.onDeleteLines(2)
+        assertEquals("مرحبا\nlast",selectedText)
+        listener.onDeleteLines(1)
+        assertEquals("last",selectedText)
+        listener.cancelDeleteSelection()
+        assertEquals("",selectedText)
+        assertEquals(prefix+"tail",text)
+        listener.onMoveDeletePointer(-20)
+        assertEquals("last",selectedText)
+        listener.onUpWithDeletePointerActive()
+        assertEquals("abc\nمرحبا\ntail",text)
+    }
+
     @Test fun natiqSwipeDeleteSelectsAndDeletesWholeEmojiWithoutChangingTheSuffix() {
         val family = "👨‍👩‍👧‍👦"
         setText("أ" + family + "suffix")

@@ -122,6 +122,8 @@ public interface KeyboardActionListener {
     void onLongPressAlphaSymbolForNumpad();
 
     void onMoveDeletePointer(int steps);
+    default void onDeleteLines(int count) {}
+    default void cancelDeleteSelection() {}
     void onUpWithDeletePointerActive();
     void resetMetaState();
 

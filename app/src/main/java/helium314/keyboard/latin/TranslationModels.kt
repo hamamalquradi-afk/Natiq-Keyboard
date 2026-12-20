@@ -51,9 +51,42 @@ class TranslationModels:ComponentActivity() {
         OutlinedTextField(query,{query=it.take(48)},label={Text(stringResource(R.string.mt_search))},singleLine=true)
         FilterChip(wifi,{wifi=!wifi;preferences.edit().putBoolean("nx_wifi",wifi).apply()},
             { Text(stringResource(R.string.nx_wifi)) },enabled=transfer.value==null)
+        var revision by remember { mutableIntStateOf(0) }
         for(pack in LanguagePack.packs) {
-            key(pack.direction) { PackRow(pack,query,wifi,transfer) }
+            key(pack.direction,revision) { PackRow(pack,query,wifi,transfer) }
         }
+        val scope=rememberCoroutineScope()
+        var state by remember { mutableIntStateOf(0) }
+        var done by remember { mutableLongStateOf(0L) }
+        val bundle=androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            if(uri!=null && uri.scheme=="content" && transfer.value==null) {
+                state=R.string.nr_verify
+                done=0
+                transfer.value=scope.launch(start=CoroutineStart.LAZY) {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            requireNotNull(contentResolver.openInputStream(uri)).use { input ->
+                                LanguagePack.importBundle(this@TranslationModels,input) { done=it }
+                            }
+                        }
+                        state=R.string.mt_ready
+                    } catch(e:CancellationException) { throw e }
+                    catch(e:Exception) {
+                        state=when(e.message) {
+                            "Storage" -> R.string.nr_storage
+                            "Engine" -> R.string.nr_engine
+                            else -> R.string.n4_import_error
+                        }
+                    } finally { transfer.value=null;revision++ }
+                }.also { it.start() }
+            }
+        }
+        OutlinedButton({bundle.launch(arrayOf("*/*"))},enabled=transfer.value==null) {
+            Text(stringResource(R.string.n5_pack)+" · NATIQ-Mozilla-2.2.zip")
+        }
+        if(state!=0) Text(stringResource(state)+" · "+done+" / "+LanguagePack.packs.sumOf { it.bytes })
     }
 
     @Composable private fun PackRow(pack:LanguagePack,query:String,wifi:Boolean,transfer:MutableState<Job?>) {

@@ -119,6 +119,11 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         }
         if (BuildConfig.NATIQ && !hasAutoCorrection && !wordComposer.isCursorFrontOrMiddleOfComposingWord) {
             val config=Settings.getValues()
+            for (item in QuickText.adaptive(config,ngramContext,typedWordString).asReversed()) {
+                suggestionsContainer.removeAll { it.mWord.equals(item,true) }
+                suggestionsContainer.add(0,SuggestedWordInfo(item,"",0,SuggestedWordInfo.KIND_COMPLETION,
+                    Dictionary.DICTIONARY_HARDCODED,SuggestedWordInfo.NOT_AN_INDEX,SuggestedWordInfo.NOT_A_CONFIDENCE))
+            }
             QuickText.prioritize(config,suggestionsContainer,typedWordString)
             val muted=config.natiqPreferences.getStringSet("n5_muted",emptySet()).orEmpty()
             if(muted.isNotEmpty()) suggestionsContainer.removeAll { it.mWord.lowercase() in muted }

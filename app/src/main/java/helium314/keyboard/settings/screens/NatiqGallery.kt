@@ -95,6 +95,9 @@ internal fun Gallery(title: String, create:Boolean=false, close: () -> Unit) {
     val collection = remember(ar) { StudioCollection.names.indices.map { i ->
         val style = StudioCollection.style(i, ar)
         Tile("plate_$i", style.name, built=style)
+    } + FieldPlates.en.indices.map { i ->
+        val style = FieldPlates.style(i,ar)
+        Tile("field_$i",style.name,built=style)
     } }
     var pickPhoto by remember { mutableStateOf(false) }
     var categories by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -110,7 +113,10 @@ internal fun Gallery(title: String, create:Boolean=false, close: () -> Unit) {
                 } catch (_:Exception) { null }
             }.distinctBy { it.id }
         }
-        if(raw.isNotEmpty()) prefs.edit { putInt("nr_catalog",value.size+22) }
+        if(raw.isNotEmpty()) prefs.edit {
+            putInt("nr_catalog",value.size+22) // preserve the original catalog integrity counter
+            putInt("n6_total",value.size+collection.size+KeyboardTheme.natiqBundledPaletteIds.size)
+        }
     }
     var refreshPrompt by remember { mutableStateOf(false) }
     val catalogHashes = remember(catalog) { catalog.mapNotNull { it.source?.hash }.toSet() }
@@ -641,8 +647,18 @@ private fun Editor(s: StudioStyle, change: (StudioStyle)->Unit, pick:Boolean, co
         Control(ctx.getString(R.string.natiq_ui_photo_opacity),s.photoAlpha) {change(s.copy(photoAlpha=it))}
     }
     Text(ctx.getString(R.string.nx_motif))
-    Choices(listOf("—")+if(ctx.resources.configuration.locale.language=="ar")StudioCollection.arabic else StudioCollection.names,s.motif) {
-        change(s.copy(motif=it))
+    val arabic=ctx.resources.configuration.locale.language=="ar"
+    val motifs=if(arabic) StudioCollection.arabic+FieldPlates.ar else StudioCollection.names+FieldPlates.en
+    Choices(listOf("—")+motifs, if(s.motif>=101)s.motif-90 else s.motif) {
+        change(s.copy(motif=if(it>10)it+90 else it))
+    }
+    Text(ctx.getString(R.string.n6_shape))
+    val shapes=if(arabic) listOf("مستطيل","مستدير","ناعم","كبسولة","بلا حدود","إطار","مدمج","بارز")
+        else listOf("Square","Rounded","Soft","Pill","Borderless","Outline","Compact","Raised")
+    val radii=listOf(0,7,15,32,0,8,3,5)
+    Choices(shapes,when { !s.borders -> 4; s.outline>0 -> 5; else -> radii.indexOf(s.radius) }) {
+        change(s.copy(borders=it!=4,radius=radii[it],outline=if(it==5)2 else 0,
+            scale=if(it==6)85 else if(s.scale==85)100 else s.scale,shadow=if(it==7)4 else 0))
     }
     Control(ctx.getString(R.string.nx_radius),s.radius.coerceAtLeast(0),0,32) {change(s.copy(radius=it,borders=true))}
     Control(ctx.getString(R.string.nx_stroke),s.outline,0,3) {change(s.copy(outline=it,radius=if(s.radius<0)7 else s.radius,borders=true))}

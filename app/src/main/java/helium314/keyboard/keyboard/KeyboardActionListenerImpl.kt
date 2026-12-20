@@ -256,9 +256,56 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         keyboardSwitcher.onLongPressAlphaSymbolForNumpad()
     }
 
+    fun adjustSelection(expand:Boolean) {
+        val start=connection.expectedSelectionStart
+        val end=connection.expectedSelectionEnd
+        if (start<0 || end<start) return
+        val delta=if(expand) {
+            swipeEditorDelta(connection.getTextBeforeCursor(128,0) ?: return,-1,128) ?: return
+        } else {
+            if (end==start) return
+            moveStepsToCharCount(connection.getSelectedText(0) ?: return,1)
+        }
+        if (start+delta in 0..end) connection.setSelection(start+delta,end)
+    }
+
+    private var anchor = -1
+    private var gestureEditor: android.view.inputmethod.InputConnection? = null
+    private var linePrefix: String? = null
+    private var gestureStart = -1
+    private fun beginDeletion():Boolean {
+        if (settings.current.mInputAttributes.mIsPasswordField || latinIME.currentInputConnection==null) return false
+        if (anchor<0) {
+            if (connection.hasSelection()) return false
+            inputLogic.finishInput()
+            anchor=connection.expectedSelectionEnd
+            gestureEditor=latinIME.currentInputConnection
+            gestureStart=anchor
+        }
+        return anchor>=0 && gestureEditor===latinIME.currentInputConnection &&
+            anchor==connection.expectedSelectionEnd && gestureStart==connection.expectedSelectionStart
+    }
+    private fun forgetGesture() {
+        anchor=-1
+        gestureStart=-1
+        gestureEditor=null
+        linePrefix=null
+    }
+    override fun cancelDeleteSelection() {
+        if (anchor>=0 && beginDeletion()) connection.setSelection(anchor,anchor)
+        forgetGesture()
+    }
+    override fun onDeleteLines(count:Int) {
+        if (!beginDeletion()) return
+        val text=linePrefix ?: connection.getTextBeforeCursor(8192,0)?.toString()?.also { linePrefix=it } ?: return
+        val start=deletionLineStart(text,count,anchor) ?: return
+        if (start!=gestureStart && connection.setSelection(start,anchor)) {
+            gestureStart=start
+            gestureMoveBackHaptics()
+        }
+    }
     override fun onMoveDeletePointer(steps: Int) {
-        if (steps == 0) return
-        inputLogic.finishInput()
+        if (steps == 0 || !beginDeletion()) return
         val end = connection.expectedSelectionEnd
         val from = connection.expectedSelectionStart
         if (from < 0 || end < from) return
@@ -269,12 +316,13 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         } else {
             val limit = swipeContextSize(bounded)
             val text = connection.getTextBeforeCursor(limit, 0) ?: return
-            swipeEditorDelta(text, bounded, limit) ?: return
+            val delta=swipeEditorDelta(text, bounded, limit) ?: return
+            maxOf(delta, text.toString().lastIndexOfAny(charArrayOf('\n','\r'))+1-text.length)
         }
         val start = from + delta
         if (start !in 0..end || start == from) return
         gestureMoveBackHaptics()
-        connection.setSelection(start, end)
+        if (connection.setSelection(start, end)) gestureStart=start
     }
 
     // Four UTF-16 units split common family/flag emoji and long combinations of marks.
@@ -295,12 +343,15 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onUpWithDeletePointerActive() {
-        if (!connection.hasSelection()) return
+        val commit=anchor>=0 && beginDeletion() && connection.hasSelection()
+        forgetGesture()
+        if (!commit) return
         inputLogic.finishInput()
         onCodeInput(KeyCode.DELETE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
     }
 
     override fun resetMetaState() {
+        forgetGesture()
         metaState = 0
         // Clear the key latches as well as the Android bits; otherwise a tap in
         // the next editor can toggle off a modifier left over from the old one.
@@ -569,4 +620,18 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
         private fun Int.isMetaLock() = this == KeyCode.CTRL_LOCK || this == KeyCode.ALT_LOCK || this == KeyCode.FN_LOCK || this == KeyCode.META_LOCK
     }
+}
+
+// Android exposes logical lines, not the host's visual wrapping geometry.
+internal fun deletionLineStart(prefix:String,count:Int,cursor:Int):Int? {
+    if (cursor<prefix.length) return null
+    var at=prefix.length
+    repeat(count.coerceIn(0,128)) {
+        if (at==0) return if(cursor==prefix.length) 0 else null
+        if (prefix[at-1]=='\n') at--
+        if (at>0 && prefix[at-1]=='\r') at--
+        at=prefix.lastIndexOfAny(charArrayOf('\n','\r'),at-1)+1
+        if (at==0 && cursor>prefix.length) return null
+    }
+    return cursor-prefix.length+at
 }

@@ -41,7 +41,7 @@ data class StudioStyle(
     fun checked() = apply {
         require(listOf(bg,key,function,accent,text,suggestions,tools).all { Color.alpha(it)==255 })
         require(name.isNotBlank() && name.length <= 80 && (art.isEmpty() || art.matches(Regex("[a-f0-9]{64}"))))
-        require(radius in -1..32 && outline in 0..3 && motif in 0..10)
+        require(radius in -1..32 && outline in 0..3 && (motif in 0..10 || motif in 101..116))
         require(!gif || art.isNotEmpty())
         require(effect != 8 || gif)
         require(effect in 0..8 && speed in 1..100 && density in 1..32 && opacity in 35..100)
@@ -193,7 +193,7 @@ internal class StudioDrawable(ctx: Context, private val s: StudioStyle, bitmap: 
         cubicTo(.6f,-1.5f,2f,-.4f,0f,1f)
         close()
     }
-    private val plate = if (s.motif == 0) null else StudioCollection.plate(s.motif)
+    private val plate = when (s.motif) { 0 -> null; in 101..116 -> FieldPlates.draw(s.motif); else -> StudioCollection.plate(s.motif) }
     private val dst = RectF()
     private var nextCheck = 0L
     private var allowed = false

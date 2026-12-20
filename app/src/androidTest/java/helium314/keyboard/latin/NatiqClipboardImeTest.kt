@@ -278,7 +278,23 @@ class NatiqClipboardImeTest {
             kotlinx.coroutines.runBlocking { pack.install(app,false) {} }
             assertTrue(prefs.edit().putString("mt_pair","enar").commit())
             val host=openHost()
+            // Keep the layout-menu check, then verify the separate expanded toolbar entry.
             selectMode(R.string.nx_translation)
+            tap(waitFor("close the first translation panel",windowFilter={it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD}) {
+                it.packageName==app.packageName && it.text?.toString()==app.getString(R.string.mt_close)
+            })
+            automation.waitForIdle(300,6000)
+            val translate=app.getString(R.string.nx_translation)
+            if (visibleImeBounds { it.text?.toString()==translate }==null) {
+                tap(waitFor("show tools for translation") {
+                    it.viewIdResourceName?.endsWith(":id/suggestions_strip_toolbar_key")==true
+                })
+            }
+            val target=waitFor("translation in tools",windowFilter={it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD}) {
+                it.packageName==app.packageName && it.text?.toString()==translate && it.isVisibleToUser
+            }
+            evidence("toolbar-translation")
+            tap(target)
             waitFor("installed model available in translation panel") {
                 it.packageName==app.packageName && it.text?.toString()==app.getString(R.string.mt_ready)
             }

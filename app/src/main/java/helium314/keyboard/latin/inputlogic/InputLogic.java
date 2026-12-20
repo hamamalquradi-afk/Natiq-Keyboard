@@ -1206,6 +1206,13 @@ public final class InputLogic {
         if (mWordComposer.isComposingWord()) {
             final String expansion = codePoint == Constants.CODE_SPACE && !mWordComposer.isResumed()
                     ? helium314.keyboard.latin.QuickText.lookup(settingsValues, mWordComposer.getTypedWord(), true) : null;
+            if (helium314.keyboard.latin.BuildConfig.NATIQ && codePoint == Constants.CODE_SPACE && expansion == null &&
+                    settingsValues.natiqPreferences.getBoolean("n6_pairs", false) &&
+                    !settingsValues.mIncognitoModeEnabled && !settingsValues.mInputAttributes.mNoLearning &&
+                    !settingsValues.mInputAttributes.mIsPasswordField) {
+                helium314.keyboard.latin.QuickText.observe(settingsValues,
+                    mConnection.getNgramContextFromNthPreviousWord(settingsValues.mSpacingAndPunctuations, 1));
+            }
             if (expansion != null && mConnection.commitText(expansion, 1)) {
                 resetComposingState(true);
             } else if (settingsValues.mAutoCorrectEnabled && ! isInlineEmojiSearchAction()) {

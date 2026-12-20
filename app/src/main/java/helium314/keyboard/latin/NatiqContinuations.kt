@@ -189,16 +189,21 @@ internal object NatiqContinuations {
         val rules = when (language) { "ar" -> ar; "en" -> en; else -> return emptyList() }
         var phrase = ""
         var result = ""
-        for (distance in 1..3) {
+        var alternatives = emptyList<String>()
+        for (distance in 1..4) {
             val word = context.getNthPrevWord(distance)?.toString() ?: break
             if (word.isBlank() || word.length > 32) break
+            if ((language=="ar") != (word.first() in '؀'..'ۿ')) break
             val token=if(language=="ar") marks.replace(word,"") else word.lowercase()
             phrase = (token + " " + phrase).trimEnd()
+            ContextBank.index[phrase]?.let { values ->
+                if (values.any { matches(it,prefix) }) alternatives = values
+            }
             val learned=transitions[language]?.get(phrase)
             if (learned!=null && learned.any { matches(it,prefix) }) result=learned.joinToString(" ")
             rules[phrase]?.takeIf { words -> words.split(' ').any { matches(it,prefix) } }?.let { result = it }
         }
-        return result.split(' ').filter { matches(it,prefix) }
+        return (result.split(' ') + alternatives).distinct().filter { matches(it,prefix) }
             .map { if (it == "i" || prefix.firstOrNull()?.isUpperCase() == true) it.replaceFirstChar { c -> c.uppercase() } else it }
     }
 
@@ -214,9 +219,13 @@ internal object NatiqContinuations {
         if(prefix.length !in 2..32 || prefix.drop(1).any { it.isUpperCase() }) return emptyList()
         val token=folded(prefix)
         if(token.length<2) return emptyList()
-        return lexicons[language].orEmpty().asSequence().filter { it.second.length>token.length && it.second.startsWith(token) }
+        val bank = ContextBank.vocabulary[prefix.first().lowercaseChar()].orEmpty()
+            .asSequence().filter { (language == "ar" && it.first() in '؀'..'ۿ') ||
+                (language == "en" && it.first().lowercaseChar() in 'a'..'z') }
+            .map { it to folded(it) }
+        return (lexicons[language].orEmpty().asSequence()+bank).distinctBy { it.first }.filter { it.second.length>token.length && it.second.startsWith(token) }
             .map { if(prefix.first().isUpperCase()) it.first.replaceFirstChar { c->c.uppercase() } else it.first }
-            .take(4).toList()
+            .take(16).toList()
     }
     internal fun phrase(context:NgramContext,language:String):String? {
         val a=context.getNthPrevWord(1)?.toString()?.lowercase() ?: return null
@@ -266,6 +275,10 @@ internal object NatiqContinuations {
                 completion -> 2
                 else -> 3
             }
+        }
+        if (prefix.isEmpty() && preferred.isNotEmpty()) {
+            val order = preferred.mapIndexed { i, word -> word.lowercase() to i }.toMap()
+            rows.sortBy { order[it.mWord.lowercase()] ?: Int.MAX_VALUE }
         }
         if (rows.size > SuggestedWords.MAX_SUGGESTIONS) rows.subList(SuggestedWords.MAX_SUGGESTIONS, rows.size).clear()
     }

@@ -27,3 +27,14 @@ internal fun natiqAlternatives(label: String): List<String> {
     val marks = if (key in 'ء'..'ي' && key.isLetter()) "ًٌٍَُِّْٰـ" else ""
     return (variants[label].orEmpty() + marks).toList().filter { it != key }.distinct().map { it.toString() }
 }
+
+// The full inventory remains available on the diacritics page. Limit the live
+// hold menu to the related letter family and a short set of frequent marks.
+internal fun natiqPopup(label:String):List<String> {
+    if (label=="ل") return listOf("لا","لأ","لإ","لآ")
+    val candidates=natiqAlternatives(label.lowercase())
+    if (label.singleOrNull()?.let { it in 'ء'..'ي' } == true)
+        return candidates.filterNot { it in listOf("ً","ٌ","ٍ","ٰ","ـ","ْ") }
+    return if (label.firstOrNull()?.isUpperCase()==true)
+        candidates.map { it.uppercase() }.distinct() else candidates
+}

@@ -54,6 +54,21 @@ class NatiqTranslationPlatformTest {
                     assertEquals(id+1,response.first)
                     assertNotEquals(source,response.second)
                     assertTrue("Incorrect synthetic translation on swap $id for ${pack.direction}", response.second.contains(if(arabic)"hospital" else "مستشفى",true))
+                    if (id<4) {
+                        val sample=listOf("السلام عليكم ورحمة الله وبركاته","Good evening. How are you today?",
+                            "أريد الذهاب إلى المستشفى غدا.","I am studying medicine and developing an Android keyboard.")[id]
+                        worker.send(Message.obtain().apply {
+                            what=100+id
+                            replyTo=inbox
+                            data=Bundle().apply { putString("pair",pack.direction);putString("draft",sample) }
+                        })
+                        val answer=checkNotNull(results.poll(45,TimeUnit.SECONDS))
+                        assertEquals(100+id,answer.first)
+                        assertNotEquals(sample,answer.second)
+                        assertTrue(answer.second.any { if (arabic) it.lowercaseChar() in 'a'..'z' else it in 'ء'..'ي' })
+                        // Fixed synthetic contract samples only, never log editor input.
+                        println("Synthetic inference $id = " + answer.second)
+                    }
                     val vocab=File(pack.folder(ctx),"vocab")
                     vocab.appendBytes(byteArrayOf(1))
                     assertFalse(pack.verified(pack.folder(ctx)))

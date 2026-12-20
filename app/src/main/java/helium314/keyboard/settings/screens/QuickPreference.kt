@@ -60,8 +60,20 @@ import helium314.keyboard.settings.preferences.Preference
                 if(name.contains(query,true) || full.contains(query,true))
                     TextButton({selected=name;key=name;text=full;auto=values["n5_auto_"+name]==true}) { Text(name+" · "+full.take(60)) }
             }
-            if("n5_chosen" in values) TextButton({
-                prefs.edit().remove("n5_chosen").apply()
+            val learning = values["n6_pairs"] == true
+            FilterChip(learning,{
+                prefs.edit().putBoolean("n6_pairs",!learning).apply()
+                values=prefs.all
+            },{Text(stringResource(R.string.n6_pairs))})
+            val history=(values["n6_history"] as? String).orEmpty().lines().filter { it.isNotBlank() }
+            history.distinct().filter { it.contains(query,true) }.take(12).forEach { pair ->
+                TextButton({
+                    prefs.edit().putString("n6_history",history.filterNot { it==pair }.joinToString("\n")).apply()
+                    values=prefs.all
+                }) { Text("× "+pair) }
+            }
+            if("n5_chosen" in values || history.isNotEmpty()) TextButton({
+                prefs.edit().remove("n5_chosen").remove("n6_history").apply()
                 values=prefs.all
             }) { Text(stringResource(R.string.n5_forget)) }
             val blocked=values["n5_muted"] as? Set<*>

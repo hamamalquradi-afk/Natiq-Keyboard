@@ -8,6 +8,37 @@ import kotlin.test.*
 class NatiqFieldTest {
     private fun context(vararg words: String) = NgramContext(*words.reversed().map { NgramContext.WordInfo(it) }.toTypedArray())
 
+    @Test fun fieldLexiconAndMultilingualPhrases() {
+        assertTrue(ContextBank.index.size>=300)
+        assertTrue(ContextBank.index.values.sumOf { it.size }>=5500)
+        for ((prefix, targets) in mapOf("مستشف" to listOf("مستشفى","مستشفيات"),
+            "جامع" to listOf("جامعة","جامعات"),"beautif" to listOf("beautiful","beautifully"),
+            "comput" to listOf("computer","computing"))) {
+            val locale=if(prefix.first().code>127)"ar" else "en"
+            assertTrue(NatiqContinuations.fallback(locale,prefix).containsAll(targets),prefix)
+        }
+        val evening=NatiqContinuations.candidates(context("مساء"),"ar","")
+        assertTrue(evening.size>=40 && "الورد والياسمين" in evening)
+        assertEquals(evening.distinct(),evening)
+        assertTrue("you very much" in NatiqContinuations.candidates(context("thank"),"en",""))
+    }
+
+    @Test fun symbolInventoryAndLogicalLines() {
+        val inventory=SymbolShelf.groups.values.flatten()
+        for (v in (33..126).map { it.toChar() }.filterNot { it.isLetterOrDigit() })
+            assertTrue(v.toString() in inventory)
+        SymbolShelf.groups.values.forEach { assertEquals(it.distinct(),it) }
+        assertTrue(inventory.none { '◌' in it })
+        assertTrue("∆θµΩ∠⊥∥ٕٓٔ".all { it.toString() in inventory })
+        val popup=helium314.keyboard.keyboard.internal.keyboard_parser.floris.natiqPopup("ل")
+        assertEquals(listOf("لا","لأ","لإ","لآ"),popup)
+        val text="abc\r\nمرحبا\n😊"
+        assertEquals(text.length,helium314.keyboard.keyboard.deletionLineStart(text,0,text.length))
+        assertEquals(5,helium314.keyboard.keyboard.deletionLineStart(text,2,text.length))
+        assertEquals(0,helium314.keyboard.keyboard.deletionLineStart(text,3,text.length))
+        assertNull(helium314.keyboard.keyboard.deletionLineStart("partial",1,2048))
+    }
+
     @Test fun retentionRequiresExplicitDuration() {
         assertFalse(finiteRetention(0))
         assertFalse(finiteRetention(121))

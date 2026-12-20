@@ -203,6 +203,33 @@ internal data class LanguagePack(val direction:String,val files:Map<String,Conte
     }
     companion object {
         private val lock=Mutex()
+
+        // Accept the existing Actions artifact directly. Never use an archive entry as a path.
+        // Each payload is bounded by the app manifest, not by ZIP metadata.
+        internal suspend fun importBundle(ctx:Context, input:java.io.InputStream, progress:(Long)->Unit) {
+            val seen = mutableSetOf<String>()
+            if (ctx.noBackupFilesDir.usableSpace < packs.sumOf { it.bytes } + 8388608L)
+                throw java.io.IOException("Storage")
+            java.util.zip.ZipInputStream(input.buffered()).use { zip ->
+                var done = 0L
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    require(!entry.isDirectory && seen.add(entry.name))
+                    if (entry.name == "SHA256SUMS") {
+                        // Informational only. Trust pinned digests exclusively.
+                        var n=0
+                        while (zip.read()!=-1) require(++n<=1024)
+                    } else {
+                        val pack = requireNotNull(packs.singleOrNull { entry.name == it.direction+".natiq" })
+                        pack.unpack(ctx,zip) { progress(done+it) }
+                        done += pack.bytes
+                    }
+                    zip.closeEntry()
+                }
+            }
+            require(packs.all { it.direction+".natiq" in seen })
+            for (pack in packs) pack.install(ctx,false) {}
+        }
         fun supported(ctx:Context) = Build.VERSION.SDK_INT>=26 && android.os.Process.is64Bit() &&
             Build.SUPPORTED_ABIS.any { it=="arm64-v8a" || it=="x86_64" } &&
             !(ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice

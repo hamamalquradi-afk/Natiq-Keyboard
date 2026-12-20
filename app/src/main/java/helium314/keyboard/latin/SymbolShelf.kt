@@ -8,9 +8,19 @@ import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.settings.Settings
 
 object SymbolShelf {
-    private val math="+−×÷=≠≈±≤≥√∞%∑∫∂π∏∈∉∩∪∅∇≡∝°¹²³⁴⁵⁶⁷⁸⁹⁰".map(Char::toString)
+    private val math="+−×÷=≠≈±≤≥√∞%∑∫∂π∏∈∉∩∪∅∇≡∝∆θµΩ∠⊥∥∓∛⊂⊃∀∃°¹²³⁴⁵⁶⁷⁸⁹⁰".map(Char::toString)
     private val currency="$€£¥₹﷼¢₽₩₺₿".map(Char::toString)+listOf("ر.ي","YER","ر.س","د.إ")
-    private val symbols=(math+currency+"،؛؟…!@#&*/:(){}[]«»".map(Char::toString)).toSet()
+    internal val groups = linkedMapOf(
+        R.string.n6_writing to "،؛؟…«»“”‘’•·§¶©®™‰½¼¾⅓⅔–—".map(Char::toString),
+        R.string.natiq_layout_programming to ((33..126).map { it.toChar() }.filterNot { it.isLetterOrDigit() }
+            .map(Char::toString) + listOf("==","!=","<=",">=","&&","||","++","--","->","=>","::","===","!==","+=","-=","/*","*/","//")),
+        R.string.natiq_layout_math to math,
+        R.string.n6_money to currency,
+        R.string.natiq_layout_diacritics to "ًٌٍَُِّْٰٕٓٔـ".map(Char::toString),
+        R.string.n6_arrows to "←↑→↓↔↕↖↗↘↙↩↪⇐⇒⇔⇧⇩⟶".map(Char::toString),
+        R.string.n6_units to "αβγδεζηικλμνξρστφχψωΣΦΨΔℏℓ℮℃℉Å".map(Char::toString)
+    )
+    private val symbols=groups.values.flatten().toSet()
     private fun allowed(ime:LatinIME)=ime.translationAllowed() && Settings.getValues().mUsePersonalizedDicts
     @JvmStatic fun record(ime:LatinIME,value:String) {
         if(value !in symbols || !allowed(ime)) return
@@ -30,7 +40,7 @@ object SymbolShelf {
             val line=LinearLayout(ime)
             items.forEach { value ->
                 line.addView(Button(ime).apply {
-                    text=value
+                    text=if (value.length==1 && Character.getType(value[0])==Character.NON_SPACING_MARK.toInt()) "◌"+value else value
                     isAllCaps=false
                     minWidth=0
                     minimumWidth=(48*resources.displayMetrics.density).toInt()
@@ -56,8 +66,7 @@ object SymbolShelf {
             row(ime.getString(R.string.n5_recent),p.getString("recent","").orEmpty().split(' ').filter { it in symbols })
             row("★",symbols.filter { p.contains(it) }.sortedByDescending { p.getInt(it,0) }.take(12))
         }
-        row(ime.getString(R.string.natiq_layout_math),math)
-        row("YER · EUR · USD",currency)
+        groups.forEach { (label,values) -> row(ime.getString(label),values) }
         switcher.showNatiqEditorPanel(ScrollView(ime).apply {
             setBackgroundColor(colors.get(ColorType.MAIN_BACKGROUND) or 0xff000000.toInt())
             addView(body)

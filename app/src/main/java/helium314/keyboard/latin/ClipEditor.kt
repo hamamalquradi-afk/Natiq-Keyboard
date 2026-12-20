@@ -109,6 +109,15 @@ class ClipEditor(private val ime:LatinIME, private val slot:LinearLayout,
         }
         action(R.string.n5_sep) { if(parts.size>1) { divider=(divider+1)%4;preview() } }
         action(R.string.n5_order) { if(parts.size>1) { parts.add(parts.removeAt(0));preview() } }
+        action(R.string.n6_expand) {
+            val full = title.visibility == View.VISIBLE
+            title.visibility = if (full) View.GONE else View.VISIBLE
+            text.setLines(if (full) 8 else 4)
+            text.requestFocus()
+            field = text
+        }
+        text.isVerticalScrollBarEnabled = true
+        text.setHorizontallyScrolling(false)
         title.hint=ime.getString(R.string.n5_title)
         title.setText(entry.title)
         text.setText(row.text)

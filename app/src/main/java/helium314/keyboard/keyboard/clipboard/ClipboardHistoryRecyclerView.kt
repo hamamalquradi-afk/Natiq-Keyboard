@@ -76,13 +76,8 @@ class ClipboardHistoryRecyclerView @JvmOverloads constructor(
     private fun checkAdapterContentChange() {
         if (placeholderView == null) return
         val adapterIsEmpty = adapter == null || adapter?.itemCount == 0
-        if (isVisible && adapterIsEmpty) {
-            placeholderView!!.visibility = VISIBLE
-            visibility = INVISIBLE
-        } else if (isInvisible && !adapterIsEmpty) {
-            placeholderView!!.visibility = INVISIBLE
-            visibility = VISIBLE
-        }
+        placeholderView!!.visibility = if (adapterIsEmpty) VISIBLE else INVISIBLE
+        visibility = if (adapterIsEmpty) INVISIBLE else VISIBLE
     }
 
     override fun setAdapter(adapter: Adapter<*>?) {

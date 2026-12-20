@@ -293,7 +293,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
     private fun onPressAlphaSymbol(autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?) {
         setLayout(
             if (mode == Mode.ALPHABET) {
-                Utility.SYMBOLS
+                if (helium314.keyboard.latin.BuildConfig.NATIQ) Utility.NUMPAD else Utility.SYMBOLS
             } else {
                 Alphabet(shiftMode, autoCapsFlags, recapitalizeMode)
             }

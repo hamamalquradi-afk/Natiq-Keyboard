@@ -30,6 +30,7 @@ import android.widget.PopupMenu
 import android.view.Gravity
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.SymbolShelf
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
@@ -254,6 +255,26 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             viewport.isSmoothScrollingEnabled = true
             viewport.setPadding(0, 0, 0, 0)
         }
+        // Keep saved tools (and their tags and order) independent of system actions.
+        val container = toolbarContainer as HorizontalScrollView
+        container.removeView(toolbar)
+        val systemRow=LinearLayout(context)
+        fun tool(label:String, action:(LatinIME)->Unit) {
+            systemRow.addView(TextView(context,null,R.attr.suggestionWordStyle).apply {
+                text=label
+                gravity=Gravity.CENTER
+                setTextColor(Settings.getValues().mColors.get(ColorType.KEY_TEXT))
+                setPadding(10.dpToPx(resources),0,10.dpToPx(resources),0)
+                minimumWidth=42.dpToPx(resources)
+                setOnClickListener { (listener as? LatinIME)?.let(action) }
+            },LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.MATCH_PARENT))
+        }
+        tool(resources.getString(R.string.nx_translation)) { it.openTranslation() }
+        systemRow.addView(toolbar,LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.MATCH_PARENT))
+        tool(resources.getString(R.string.n6_select)+" +") { it.adjustSelection(true) }
+        tool(resources.getString(R.string.n6_select)+" −") { it.adjustSelection(false) }
+        tool(resources.getString(R.string.layout_symbols)) { SymbolShelf.show(it) }
+        container.addView(systemRow,FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.MATCH_PARENT))
         toolbar.minimumWidth = 0
         (toolbarExpandKey.layoutParams as LinearLayout.LayoutParams).marginStart = 0
         parent.removeView(toolbarExpandKey)
@@ -344,7 +365,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val selected = context.prefs().getInt(NATIQ_CANDIDATE_LIMIT, 0)
         popup.menu.add(1, 1000, 0, resources.getString(R.string.natiq_candidates_shown, natiqVisibleWordCount))
             .isEnabled = false
-        NATIQ_CANDIDATE_CHOICES.forEach { limit ->
+        NATIQ_EXTENDED_CHOICES.forEach { limit ->
             popup.menu.add(0, limit + 1, 0,
                 if (limit == 0) resources.getString(R.string.natiq_candidates_auto) else
                     resources.getString(R.string.natiq_candidates_count, limit)).isChecked = selected == limit
@@ -680,6 +701,21 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     @SuppressLint("ClickableViewAccessibility") // no need for View#performClick, we only return false mostly anyway
     private fun onLongClickSuggestion(wordView: TextView): Boolean {
+        if (natiqPreview) {
+            val index = wordView.tag as? Int ?: return false
+            if (index !in 0 until suggestedWords.size() ||
+                suggestedWords.getInfo(index).isKindOf(SuggestedWordInfo.KIND_TYPED)) return false
+            return android.widget.PopupMenu(context, wordView).apply {
+                menu.add(context.getString(android.R.string.cancel))
+                val original = wordView.text.toString()
+                menu.add(context.getString(R.string.n6_mute) + " · " + original).setOnMenuItemClickListener {
+                    if (wordView.tag == index && index < suggestedWords.size() &&
+                        suggestedWords.getLabel(index).toString() == original && wordView.text.toString() == original) removeSuggestion(wordView)
+                    true
+                }
+                show()
+            }.let { true }
+        }
         var showIcon = true
         if (wordView.tag is Int) {
             val index = wordView.tag as Int
@@ -862,9 +898,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 internal const val NATIQ_CANDIDATE_LIMIT = "natiq_preview_candidate_limit"
 // Keep the Preview's saved 30 option while adding all required compact counts.
 internal val NATIQ_CANDIDATE_CHOICES = listOf(0) + (3..10) + listOf(20, 30, 50)
+internal val NATIQ_EXTENDED_CHOICES = (NATIQ_CANDIDATE_CHOICES + listOf(15,40)).sorted()
+
 internal fun natiqCandidateLimit(setting: Int, available: Int, lowMemory: Boolean = false): Int =
     min(available.coerceIn(0, 50), when (setting) {
-        in 3..10, 20, 30, 50 -> setting
+        in 3..10, 15, 20, 30, 40, 50 -> setting
         else -> if (lowMemory) 30 else 50
     })
 

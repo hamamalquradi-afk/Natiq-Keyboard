@@ -21,7 +21,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.BuildConfig
-import helium314.keyboard.latin.suggestions.NATIQ_CANDIDATE_CHOICES
+import helium314.keyboard.latin.suggestions.NATIQ_EXTENDED_CHOICES
 import helium314.keyboard.latin.suggestions.NATIQ_CANDIDATE_LIMIT
 import helium314.keyboard.settings.preferences.ListPreference
 import helium314.keyboard.latin.permissions.PermissionsUtil
@@ -113,7 +113,7 @@ fun TextCorrectionScreen(
 fun createCorrectionSettings(context: Context) = listOf(
     Setting(context, "n5_shortcuts", R.string.n5_shortcuts) { QuickPreference() },
     Setting(context, NATIQ_CANDIDATE_LIMIT, R.string.natiq_candidates_setting) { setting ->
-        ListPreference(setting, NATIQ_CANDIDATE_CHOICES.map {
+        ListPreference(setting, NATIQ_EXTENDED_CHOICES.map {
             (if (it == 0) stringResource(R.string.natiq_candidates_auto)
                 else stringResource(R.string.natiq_candidates_count, it)) to it
         }, 0)

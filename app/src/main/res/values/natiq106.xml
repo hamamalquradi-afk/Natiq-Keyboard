@@ -1,0 +1,11 @@
+<resources>
+    <string name="n6_expand">Expand or collapse</string>
+    <string name="n6_mute">Hide suggestion</string>
+    <string name="n6_pairs">Learn word pairs on this device</string>
+    <string name="n6_writing">Writing</string>
+    <string name="n6_money">Currencies and codes</string>
+    <string name="n6_arrows">Arrows</string>
+    <string name="n6_units">Scientific</string>
+    <string name="n6_shape">Key shape</string>
+    <string name="n6_select">Extend selection</string>
+</resources>

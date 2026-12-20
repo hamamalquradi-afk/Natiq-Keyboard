@@ -179,8 +179,17 @@ public class LatinIME extends InputMethodService implements
                         values.mInputAttributes.mIsPasswordField);
     }
 
-    private void openTranslation() {
-        if (mInputView == null || translation != null) return;
+    public void adjustSelection(boolean expand) {
+        if (!translationAllowed() || translation != null || clipEditor != null) return;
+        stopNatiqVoice(true);
+        mInputLogic.finishInput();
+        if (mKeyboardActionListener instanceof helium314.keyboard.keyboard.KeyboardActionListenerImpl keys)
+            keys.adjustSelection(expand);
+    }
+
+    public void openTranslation() {
+        if (mInputView == null || translation != null || clipEditor != null) return;
+        stopNatiqVoice(true);
         final android.widget.LinearLayout slot = mInputView.findViewById(R.id.natiq_translation_panel);
         if (slot == null) return;
         if (translationAllowed()) {
@@ -230,11 +239,12 @@ public class LatinIME extends InputMethodService implements
         finally { mInputLogic.mConnection.endBatchEdit(); }
     }
 
-    void commitNatiqVoiceText(String value) {
+    boolean commitNatiqVoiceText(String value) {
         mInputLogic.mConnection.beginBatchEdit();
-        try { mInputLogic.mConnection.commitText(value, 1); }
+        try { if (!mInputLogic.mConnection.commitText(value, 1)) return false; }
         finally { mInputLogic.mConnection.endBatchEdit(); }
         mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_PREDICTION);
+        return true;
     }
 
     void finishNatiqVoiceComposition() { mInputLogic.mConnection.finishComposingText(); }
@@ -1936,7 +1946,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void removeSuggestion(final String word) {
         QuickText.suppress(mSettings.getCurrent(), word);
-        mDictionaryFacilitator.removeWord(word);
+        if (!BuildConfig.NATIQ) mDictionaryFacilitator.removeWord(word);
     }
 
     @Override

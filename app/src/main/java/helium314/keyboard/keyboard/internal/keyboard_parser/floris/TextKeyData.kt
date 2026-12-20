@@ -356,7 +356,7 @@ sealed interface KeyData : AbstractKeyData {
         }
         var newLabelFlags = labelFlags or additionalLabelFlags or getAdditionalLabelFlags(params)
         val original = popup.merge(getAdditionalPopupKeys(params))
-        val extra = if (fieldKeys) natiqAlternatives(newLabel.lowercase()) else emptyList()
+        val extra = if (fieldKeys) natiqPopup(newLabel) else emptyList()
         val newPopupKeys = if (extra.isEmpty()) original else {
             val existing = original.getPopupKeyLabels(params).orEmpty()
             original.merge(SimplePopups(extra.filterNot { it in existing })).also {

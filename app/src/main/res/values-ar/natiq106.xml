@@ -1,0 +1,11 @@
+<resources>
+    <string name="n6_expand">توسيع أو طي</string>
+    <string name="n6_mute">إخفاء الاقتراح</string>
+    <string name="n6_pairs">تعلّم ارتباط الكلمات على هذا الجهاز</string>
+    <string name="n6_writing">الكتابة</string>
+    <string name="n6_money">العملات ورموزها</string>
+    <string name="n6_arrows">الأسهم</string>
+    <string name="n6_units">الرموز العلمية</string>
+    <string name="n6_shape">شكل المفاتيح</string>
+    <string name="n6_select">توسيع التحديد</string>
+</resources>

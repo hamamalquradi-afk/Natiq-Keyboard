@@ -110,6 +110,19 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         }
 
         val numberRow = getNumberRow()
+        if (BuildConfig.NATIQ && element == KeyboardElement.NUMPAD) {
+            val digits = numberRow.associateBy { it.label.singleOrNull()?.digitToIntOrNull() }
+            for (row in baseKeys) for ((i,key) in row.withIndex()) {
+                val digit = key.label.singleOrNull()?.digitToIntOrNull()
+                if (digit != null) digits[digit]?.let { localized ->
+                    row[i] = key.copy(newLabel=localized.label, newCode=KeyCode.UNSPECIFIED,
+                        newPopup=localized.popup.merge(key.popup))
+                }
+                // Preserve the touch anchor of ABC across the alphabetic and numeric pages.
+                if (i==0 && key.label=="alpha" && key.width==0.15f)
+                    row[i]=key.copy(newWidth=0.215f)
+            }
+        }
         addNumberRowOrPopupKeys(baseKeys, numberRow)
         if (element.isAlphabet)
             addSymbolPopupKeys(baseKeys)

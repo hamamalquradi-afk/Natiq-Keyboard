@@ -90,7 +90,7 @@ private val destinations=listOf(
 
 @Composable internal fun QuickCards(go:(String)->Unit) {
     val count=if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.35f) 1 else 2
-    listOf(0,3,6,7,9,4,10,8,1,5).chunked(count).forEach { ids ->
+    listOf(7,9,8,10,0,3,6,4,1,5,12,16).chunked(count).forEach { ids ->
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             ids.forEach { EntryCard(destinations[it],true,Modifier.weight(1f).fillMaxHeight(),go) }
         }
@@ -258,7 +258,7 @@ private val destinations=listOf(
                 appendLine(ctx.getString(R.string.nr_models)+" · "+packs.ifBlank { "—" })
                 appendLine(ctx.getString(R.string.nr_last)+" · "+if(failure==null)"—" else ctx.getString(error))
                 appendLine(ctx.getString(R.string.nr_assets)+" · "+artDir(ctx).list().orEmpty().size)
-                appendLine(ctx.getString(R.string.nx_themes)+" · "+ctx.prefs().getInt("nr_catalog",0))
+                appendLine(ctx.getString(R.string.nx_themes)+" · "+ctx.prefs().getInt("n6_total",0))
                 val recent=crashes()
                 appendLine(ctx.getString(R.string.nr_crashes)+" · "+if(android.os.Build.VERSION.SDK_INT<30)"API 30+" else recent.size)
                 recent.maxByOrNull { it.first }?.let { appendLine(java.util.Date(it.first).toString()+" · Android #"+it.second) }

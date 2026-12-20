@@ -837,9 +837,10 @@ class ClipboardDao internal constructor(
             protectedFolders.clear()
             protectedFolders.addAll(current)
         }
+        val replacement = loadCache()
         recentText.evictAll()
         cache.clear()
-        cache.addAll(loadCache())
+        cache.addAll(replacement)
         notifyUi { it.onClipsReset() }
     }
 
