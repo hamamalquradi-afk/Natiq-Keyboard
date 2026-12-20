@@ -88,6 +88,7 @@ class NatiqFieldTest {
     }
 
     @Test fun lexicalBackoffAndMarkInventory() {
+        assertTrue("صباح" in NatiqContinuations.fallback("ar","صبا"))
         assertTrue("computer" in NatiqContinuations.fallback("en","comput"))
         assertTrue("مدرسة" in NatiqContinuations.fallback("ar","مَدْر"))
         assertTrue("باجي" in NatiqContinuations.fallback("ar","با"))

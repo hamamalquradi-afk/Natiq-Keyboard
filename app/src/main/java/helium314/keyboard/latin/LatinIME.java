@@ -1813,8 +1813,13 @@ public class LatinIME extends InputMethodService implements
         return null != mSuggestionStripView;
     }
 
-    private void setSuggestedWords(final SuggestedWords suggestedWords) {
+    private void setSuggestedWords(final SuggestedWords incoming) {
         final SettingsValues currentSettingsValues = mSettings.getCurrent();
+        final SuggestedWords suggestedWords = BuildConfig.NATIQ && incoming.size() == 1
+                && currentSettingsValues.mSuggestionsEnabled && mInputLogic.atComposingEnd()
+                ? NatiqContinuations.fillTypedOnly(incoming, mRichImm.getCurrentSubtypeLocale().getLanguage(),
+                    currentSettingsValues.natiqPreferences.getStringSet("n5_muted", java.util.Collections.emptySet()))
+                : incoming;
         mInputLogic.setSuggestedWords(suggestedWords);
         // TODO: Modify this when we support suggestions with hard keyboard
         if (!hasSuggestionStripView()) {

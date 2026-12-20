@@ -227,6 +227,23 @@ internal object NatiqContinuations {
         return "$next $tail"
     }
 
+    /** Supply only selectable completions when the dictionary returned just the composing text.
+     * Preserve the original candidate and all correction metadata. */
+    @JvmStatic fun fillTypedOnly(words:SuggestedWords,language:String,muted:Set<String>):SuggestedWords {
+        if(words.size()!=1 || words.mWillAutoCorrect || words.isPrediction || words.isPunctuationSuggestions) return words
+        val typed=words.getInfo(0)
+        if(!typed.isKindOf(SuggestedWordInfo.KIND_TYPED)) return words
+        val rows=arrayListOf(typed)
+        for(value in fallback(language,typed.mWord)) {
+            if(value.lowercase() !in muted) rows.add(SuggestedWordInfo(value,"",0,
+                SuggestedWordInfo.KIND_COMPLETION,Dictionary.DICTIONARY_HARDCODED,
+                SuggestedWordInfo.NOT_AN_INDEX,SuggestedWordInfo.NOT_A_CONFIDENCE))
+        }
+        if(rows.size==1)return words
+        return SuggestedWords(rows,words.mRawSuggestions,words.mTypedWordInfo,words.mTypedWordValid,
+            false,words.mIsObsoleteSuggestions,words.mInputStyle,words.mSequenceNumber)
+    }
+
     fun rank(rows: MutableList<SuggestedWordInfo>, context: NgramContext, language: String, prefix: String) {
         if (language != "en" && language != "ar") return
         val preferred = candidates(context,language,prefix)

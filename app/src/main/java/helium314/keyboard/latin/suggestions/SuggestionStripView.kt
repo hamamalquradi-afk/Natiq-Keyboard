@@ -495,7 +495,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             if (isRtlLanguage) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
         } else newLayoutDirection
         suggestionsStrip.layoutDirection = candidateDirection
-        natiqScroll?.layoutDirection = candidateDirection
+        // Keep a single physical scroll origin. The row mirrors its children and
+        // natiqCandidateScrollX already maps the logical start to the right edge.
+        natiqScroll?.layoutDirection = LAYOUT_DIRECTION_LTR
     }
 
     fun setToolbarVisibility(toolbarVisible: Boolean) {

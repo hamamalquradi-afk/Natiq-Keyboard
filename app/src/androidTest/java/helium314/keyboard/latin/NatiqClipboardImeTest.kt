@@ -311,6 +311,14 @@ class NatiqClipboardImeTest {
     @Test fun typingModesKeepTheEditorTextAndCaret() {
         prepareClipboard()
         val host = openHost()
+        fun enterMode(label: Int) {
+            selectMode(label)
+            // ListView dispatch can return before the popup is dismissed and the keys reflow.
+            instrumentation.waitForIdleSync()
+            automation.waitForIdle(350, 6000)
+            if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
+            else automation.setServiceInfo(automation.serviceInfo)
+        }
         fun assertEditor(inserted: String, suffix: String = SUFFIX) {
             waitFor("host text and selection preserved across keyboard modes") {
                 it.packageName == host && it.contentDescription == EDITOR &&
@@ -320,13 +328,13 @@ class NatiqClipboardImeTest {
             }
         }
         assertEditor("")
-        selectMode(R.string.natiq_layout_programming)
+        enterMode(R.string.natiq_layout_programming)
         tapKey("{")
         assertEditor("{")
-        selectMode(R.string.natiq_layout_math)
+        enterMode(R.string.natiq_layout_math)
         tapKey("π")
         assertEditor("{π")
-        selectMode(R.string.natiq_layout_computer)
+        enterMode(R.string.natiq_layout_computer)
         tapKey(app.getString(R.string.natiq_layout_forward_delete))
         assertEditor("{π", SUFFIX.drop(1))
         // Use the disclosed ABC shortcut, not a test helper, to return to alphabet.
@@ -1422,6 +1430,14 @@ class NatiqClipboardImeTest {
             assertEquals("ar",RichInputMethodManager.getInstance().currentSubtypeLocale.language)
             "صبا".forEach { type(it) }
             expect("morning thank you صبا")
+            instrumentation.runOnMainSync {
+                val row = switcher.mainKeyboardView?.rootView?.findViewById<android.widget.LinearLayout>(R.id.suggestions_strip)
+                if (row != null) {
+                    val visible = (0 until row.childCount).filter { row.getChildAt(it).getGlobalVisibleRect(Rect()) }
+                    android.util.Log.i("NatiqImeFixture", "Arabic prefix count=${row.childCount} visible=$visible")
+                }
+            }
+            evidence("arabic-prefix")
             candidate("صباح")
             evidence("completion-ar")
             tap(candidate("صباح"))

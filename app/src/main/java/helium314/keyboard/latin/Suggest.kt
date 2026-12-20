@@ -111,9 +111,11 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         )
         val hasAutoCorrection = nativeCorrection && (!BuildConfig.NATIQ ||
             typedWordFirstOccurrenceWordInfo == null || suggestionsContainer.firstOrNull()?.isKindOf(SuggestedWordInfo.KIND_WHITELIST) == true)
-        if (BuildConfig.NATIQ && !hasAutoCorrection && !wordComposer.isResumed &&
+        if (BuildConfig.NATIQ && !hasAutoCorrection && (!wordComposer.isResumed || suggestionsContainer.isEmpty()) &&
             !wordComposer.isCursorFrontOrMiddleOfComposingWord && trailingSingleQuotesCount == 0) {
-            NatiqContinuations.rank(suggestionsContainer, ngramContext, mDictionaryFacilitator.mainLocale.language, capitalizedTypedWord)
+            // The displayed subtype can change one frame before its dictionary group opens.
+            val language=keyboard.mId.locale.language
+            NatiqContinuations.rank(suggestionsContainer, ngramContext, language, capitalizedTypedWord)
         }
         if (BuildConfig.NATIQ && !hasAutoCorrection && !wordComposer.isCursorFrontOrMiddleOfComposingWord) {
             val config=Settings.getValues()
