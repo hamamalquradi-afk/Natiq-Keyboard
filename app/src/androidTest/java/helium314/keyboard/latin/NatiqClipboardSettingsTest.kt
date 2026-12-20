@@ -866,12 +866,16 @@ class NatiqClipboardSettingsTest {
     }
 
     private fun openAppearance() {
+        instrumentation.waitForIdleSync()
+        automation.waitForIdle(450,8000)
+        if(android.os.Build.VERSION.SDK_INT>=34) automation.clearCache()
         val appearance = app.getString(R.string.settings_screen_appearance)
         val appearanceRow = awaitNode("Appearance settings action") {
             label(it, appearance) && clickableAncestor(it) != null
         }
         val action=checkNotNull(clickableAncestor(appearanceRow))
-        if(!action.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(action)
+        if(android.os.Build.VERSION.SDK_INT>=34) tap(action)
+        else if(!action.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(action)
         // Never scroll the outgoing dashboard or skip the first appearance rows.
         awaitNode("appearance style control after navigation") {
             label(it,app.getString(R.string.theme_style)) && clickableAncestor(it)!=null
@@ -1049,6 +1053,7 @@ class NatiqClipboardSettingsTest {
     private fun awaitNode(reason: String, predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
         val deadline = SystemClock.uptimeMillis() + 12_000
         while (SystemClock.uptimeMillis() < deadline) {
+            if(android.os.Build.VERSION.SDK_INT>=34) automation.clearCache()
             nodes().firstOrNull(predicate)?.let { return it }
             SystemClock.sleep(100)
         }

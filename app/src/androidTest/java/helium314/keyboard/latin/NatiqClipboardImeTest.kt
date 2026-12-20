@@ -1350,33 +1350,64 @@ class NatiqClipboardImeTest {
     @Test fun writingSelectsCompletionsAndPredictsAcrossSpace() {
         prepareClipboard()
         val host=openHost()
+        val switcher=KeyboardSwitcher.getInstance()
+        fun refresh() {
+            if(android.os.Build.VERSION.SDK_INT>=34) automation.clearCache()
+            else automation.setServiceInfo(automation.serviceInfo)
+        }
+        // Space and Arabic keys can have localized spoken names. Hit the live key rectangle,
+        // as in the long-press test, and keep all host and candidate assertions.
+        fun type(point:Char) {
+            val deadline=SystemClock.uptimeMillis()+8000
+            var rect:Rect?=null
+            while(rect==null && SystemClock.uptimeMillis()<deadline) {
+                instrumentation.runOnMainSync {
+                    val view=switcher.mainKeyboardView ?: return@runOnMainSync
+                    val key=switcher.keyboard?.getKey(point.code) ?: return@runOnMainSync
+                    if(!view.isShown || view.isLayoutRequested)return@runOnMainSync
+                    val xy=IntArray(2)
+                    view.getLocationOnScreen(xy)
+                    val x=xy[0]+view.paddingLeft+key.x
+                    val y=xy[1]+view.paddingTop+key.y
+                    rect=Rect(x,y,x+key.width,y+key.height)
+                }
+                if(rect==null)SystemClock.sleep(100)
+            }
+            tap(checkNotNull(rect) { "Missing physical key $point" })
+            SystemClock.sleep(150)
+            refresh()
+        }
         fun expect(value:String) {
-            waitFor("exact host text after candidate selection") {
+            SystemClock.sleep(250)
+            refresh()
+            waitFor("exact host text after candidate selection: "+value) {
                 it.packageName==host && it.contentDescription==EDITOR && it.text?.toString()==PREFIX+value+SUFFIX
             }
         }
-        fun candidate(value:String) = waitFor("visible candidate "+value,windowFilter={
+        fun candidate(value:String):Rect {
+            automation.waitForIdle(350,6000)
+            refresh()
+            return waitFor("visible candidate "+value,windowFilter={
             it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD
         }) { it.packageName==app.packageName && it.text?.toString()==value && it.isVisibleToUser }
-        "mornin".forEach { tapKey(it.toString()) }
+        }
+        "mornin".forEach { type(it) }
         expect("mornin")
-        val morning=candidate("morning")
+        candidate("morning")
         evidence("completion-en")
-        tap(morning)
+        tap(candidate("morning"))
         expect("morning")
-        val space=app.getString(R.string.spoken_description_space)
-        tapKey(space)
-        "thank".forEach { tapKey(it.toString()) }
-        tapKey(space)
+        type(' ')
+        "thank".forEach { type(it) }
+        type(' ')
         expect("morning thank ")
-        val you=candidate("you")
+        candidate("you")
         evidence("prediction-en")
-        tap(you)
+        tap(candidate("you"))
         expect("morning thank you")
-        tapKey(space)
+        type(' ')
         val prefs=app.prefs()
         val original=prefs.all
-        val switcher=KeyboardSwitcher.getInstance()
         val old=RichInputMethodManager.getInstance().currentSubtype.rawSubtype
         try {
             instrumentation.runOnMainSync {
@@ -1385,17 +1416,20 @@ class NatiqClipboardImeTest {
                 }
                 SubtypeSettings.addEnabledSubtype(prefs,ar)
                 switcher.switchToSubtype(ar)
+                KeyboardLayoutSet.onSystemLocaleChanged()
+                switcher.reloadKeyboard()
             }
-            "صبا".forEach { tapKey(it.toString()) }
+            assertEquals("ar",RichInputMethodManager.getInstance().currentSubtypeLocale.language)
+            "صبا".forEach { type(it) }
             expect("morning thank you صبا")
-            val arabic=candidate("صباح")
+            candidate("صباح")
             evidence("completion-ar")
-            tap(arabic)
+            tap(candidate("صباح"))
             expect("morning thank you صباح")
-            tapKey(space)
-            val next=candidate("الخير")
+            type(' ')
+            candidate("الخير")
             evidence("prediction-ar")
-            tap(next)
+            tap(candidate("الخير"))
             expect("morning thank you صباح الخير")
         } finally {
             instrumentation.runOnMainSync {
