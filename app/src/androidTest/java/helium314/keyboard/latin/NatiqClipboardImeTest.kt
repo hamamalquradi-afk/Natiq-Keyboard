@@ -756,6 +756,7 @@ class NatiqClipboardImeTest {
                 KeyboardLayoutSet.onSystemLocaleChanged()
                 switcher.reloadKeyboard()
             }
+            automation.waitForIdle(200, 5000)
         }
         fun assertArabicText(inserted: String) {
             waitFor("literal numeral and caret in the separate app") {
@@ -770,15 +771,19 @@ class NatiqClipboardImeTest {
             assertArabicText(initial + digit)
             val symbols = keyBounds(app.getString(R.string.spoken_description_to_symbol))
             tap(symbols)
-            val letters = keyBounds(app.getString(R.string.spoken_description_to_alpha))
+            instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
                 assertEquals(helium314.keyboard.keyboard.KeyboardElement.NUMPAD, switcher.keyboard?.mId?.element)
             }
+            automation.waitForIdle(200, 5000)
+            val letters = keyBounds(app.getString(R.string.spoken_description_to_alpha))
             evidence(if (digit=="1") "numeric-latin" else "numeric-arabic")
             assertTrue("The symbol switch changed touch target", letters.contains(symbols.centerX(), symbols.centerY()))
             tapKey(digit)
             assertArabicText(initial + digit + digit)
             tapKey(app.getString(R.string.spoken_description_to_alpha))
+            keyBounds(app.getString(R.string.spoken_description_to_symbol))
+            automation.waitForIdle(200, 5000)
         }
 
         try {

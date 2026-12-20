@@ -57,8 +57,16 @@ open class KeyboardAccessibilityDelegate<KV : KeyboardView>(
             if (keyboard == null) {
                 return
             }
+            val changed = mKeyboard !== keyboard
             mAccessibilityNodeProvider?.setKeyboard(keyboard)
             mKeyboard = keyboard
+            // Virtual IDs index the current key list. A page or numeral change
+            // can reuse the same IDs for different labels and touch bounds.
+            if (changed && mAccessibilityNodeProvider != null && mKeyboardView.isAttachedToWindow) {
+                val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+                event.contentChangeTypes = AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE
+                mKeyboardView.sendAccessibilityEventUnchecked(event)
+            }
         }
 
     /**
