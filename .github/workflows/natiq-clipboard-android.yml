@@ -3,6 +3,7 @@ on:
   push:
     branches: ['integration/natiq-v1.0-simple-first']
     paths:
+      - 'tools/natiq-release/**'
       - 'app/**'
       - 'tools/natiq-preview-dictionaries/**'
       - '.github/workflows/natiq-integration-checks.yml'

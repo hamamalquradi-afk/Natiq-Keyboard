@@ -65,6 +65,12 @@ internal class KeyCodeDescriptionMapper private constructor() {
      */
     fun getDescriptionForKey(context: Context, keyboard: Keyboard?, key: Key, shouldObscure: Boolean): String? {
         val code = key.code
+        if (keyboard?.mId?.element == KeyboardElement.NUMPAD) {
+            if (code == KeyCode.SYMBOL_ALPHA || code == KeyCode.ALPHA)
+                return context.getString(R.string.spoken_description_to_alpha)
+            if (code == KeyCode.SYMBOL)
+                return context.getString(R.string.spoken_description_to_symbol)
+        }
         if (code == KeyCode.SYMBOL_ALPHA || code == KeyCode.SYMBOL || code == KeyCode.ALPHA) {
             val description = getDescriptionForSwitchAlphaSymbol(context, keyboard)
             if (description != null) {

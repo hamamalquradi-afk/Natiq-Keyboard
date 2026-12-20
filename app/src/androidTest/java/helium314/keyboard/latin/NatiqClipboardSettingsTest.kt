@@ -866,6 +866,7 @@ class NatiqClipboardSettingsTest {
     }
 
     private fun openAppearance() {
+        awaitNode("settings home before Appearance") { label(it, app.getString(R.string.ime_settings)) }
         instrumentation.waitForIdleSync()
         automation.waitForIdle(450,8000)
         if(android.os.Build.VERSION.SDK_INT>=34) automation.clearCache()
@@ -874,7 +875,7 @@ class NatiqClipboardSettingsTest {
             label(it, appearance) && clickableAncestor(it) != null
         }
         val action=checkNotNull(clickableAncestor(appearanceRow))
-        if(android.os.Build.VERSION.SDK_INT>=34) tap(action)
+        if (android.os.Build.VERSION.SDK_INT >= 31) tap(action)
         else if(!action.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(action)
         // Never scroll the outgoing dashboard or skip the first appearance rows.
         awaitNode("appearance style control after navigation") {

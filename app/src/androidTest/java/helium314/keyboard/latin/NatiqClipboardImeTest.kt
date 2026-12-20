@@ -771,6 +771,10 @@ class NatiqClipboardImeTest {
             val symbols = keyBounds(app.getString(R.string.spoken_description_to_symbol))
             tap(symbols)
             val letters = keyBounds(app.getString(R.string.spoken_description_to_alpha))
+            instrumentation.runOnMainSync {
+                assertEquals(helium314.keyboard.keyboard.KeyboardElement.NUMPAD, switcher.keyboard?.mId?.element)
+            }
+            evidence(if (digit=="1") "numeric-latin" else "numeric-arabic")
             assertTrue("The symbol switch changed touch target", letters.contains(symbols.centerX(), symbols.centerY()))
             tapKey(digit)
             assertArabicText(initial + digit + digit)

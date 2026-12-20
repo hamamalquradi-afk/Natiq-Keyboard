@@ -3,6 +3,7 @@ on:
   push:
     branches: ['integration/natiq-v1.0-simple-first']
     paths:
+      - 'tools/natiq-release/**'
       - 'tools/natiq-translation/**'
       - '.github/scripts/natiq-gradle-transient-retry.sh'
       - 'app/**'

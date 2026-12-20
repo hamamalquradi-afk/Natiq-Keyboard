@@ -119,8 +119,13 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
                         newPopup=localized.popup.merge(key.popup))
                 }
                 // Preserve the touch anchor of ABC across the alphabetic and numeric pages.
-                if (i==0 && key.label=="alpha" && key.width==0.15f)
-                    row[i]=key.copy(newWidth=0.215f)
+                // The toggle changes layouts on DOWN. A plain ALPHA at the same
+                // coordinates would also handle UP and immediately undo the switch.
+                if (key.label == KeyLabel.ALPHA) {
+                    val width = if (i == 0 && key.width == 0.15f) 0.215f else key.width
+                    row[i] = key.copy(newLabel = KeyLabel.SYMBOL_ALPHA,
+                        newCode = KeyCode.SYMBOL_ALPHA, newWidth = width)
+                }
             }
         }
         addNumberRowOrPopupKeys(baseKeys, numberRow)
