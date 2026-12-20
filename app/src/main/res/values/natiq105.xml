@@ -1,0 +1,31 @@
+<resources>
+    <string name="n5_connecting">Connecting to Mozilla…</string>
+    <string name="n5_connect">Cannot connect. Check network access or import a verified file.</string>
+    <string name="n5_partial">Incomplete response. Resume or import a verified file.</string>
+    <string name="n5_pack">Import verified file</string>
+    <string name="n5_space">Available</string>
+    <string name="n5_media">Image and screenshot retention</string>
+    <string name="n5_conflict">Check the text, title and duplicates</string>
+    <string name="n5_save">Save / pin merge</string>
+    <string name="n5_merge">Merge</string>
+    <string name="n5_sep">Separator</string>
+    <string name="n5_order">Rotate order</string>
+    <string name="n5_title">Optional title</string>
+    <string name="n5_rename">Rename</string>
+    <string name="n5_unfolder">Remove folder only</string>
+    <string name="n5_shortcuts">Text shortcuts</string>
+    <string name="n5_auto">Expand on space</string>
+    <string name="n5_key">Shortcut</string>
+    <string name="n5_value">Full text</string>
+    <string name="n5_search">Search</string>
+    <string name="n5_clear">Clear</string>
+    <string name="n5_forget">Reset learned ranking</string>
+    <string name="n5_chosen">Accepted words for ranking</string>
+    <string name="n5_general">General settings</string>
+    <string name="n5_languages">Languages and layouts</string>
+    <string name="n5_tools">Toolbar</string>
+    <string name="n5_muted">Hidden suggestions</string>
+    <string name="n5_stars">Favorites</string>
+    <string name="n5_images">Protected clipboard images (12 MB shared limit)</string>
+    <string name="n5_recent">Recent symbols</string>
+</resources>

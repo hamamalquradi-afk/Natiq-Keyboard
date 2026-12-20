@@ -133,6 +133,7 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
     var linksOnly by remember { mutableStateOf(false) }
     val prefs = remember(context) { context.prefs() }
     var sortByUse by remember(prefs) { mutableStateOf(prefs.getBoolean("natiq_clipboard_sort_by_use", false)) }
+    var rename by remember { mutableStateOf<Long?>(null) }
     var creatingFolder by remember { mutableStateOf(false) }
     var creatingPhrase by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ClipboardTextRow?>(null) }
@@ -248,7 +249,11 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     if (NatiqClipboardLock.isLocked(context)) return@TextButton
-                    val created = runCatching { dao.ensureFolder(name) }.getOrNull()
+                    val created = runCatching {
+                        val id=rename
+                        if(id==null) dao.ensureFolder(name)
+                        else if(dao.changeFolder(id,name)) dao.folders().first { it.id==id } else null
+                    }.getOrNull()
                     if (created == null) failed = true
                     else {
                         folders = dao.folders()
@@ -347,9 +352,19 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
             title = { Text(stringResource(R.string.natiq_clipboard_manage),style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary) },
             text = {
                 Column {
+                    filter?.let { id ->
+                        TextButton({rename=id;creatingFolder=true}) { Text(stringResource(R.string.n5_rename)) }
+                        TextButton({
+                            if(!NatiqClipboardLock.isLocked(context) && runCatching { dao.changeFolder(id,null) }.getOrDefault(false)) {
+                                folders=dao.folders()
+                                filter=null
+                                clearSelection()
+                            }
+                        }) { Text(stringResource(R.string.n5_unfolder)) }
+                    }
                     ClipboardFolderMenu(folders, filter, R.string.natiq_clipboard_all_folders) { filter = it; clearSelection() }
                     Row {
-                        TextButton(onClick = { clearSelection(); creatingFolder = true }) {
+                        TextButton(onClick = { clearSelection(); rename=null; creatingFolder = true }) {
                             Text(stringResource(R.string.natiq_clipboard_new_folder))
                         }
                         TextButton(onClick = { clearSelection(); creatingPhrase = true }) {
@@ -426,7 +441,7 @@ private fun ManageClipboardDialog(dao: ClipboardDao, close: () -> Unit) {
                                         clipboardCopyTime(row.copiedAt, DateFormat.getDateFormat(context),
                                             DateFormat.getTimeFormat(context))
                                     }
-                                    val details = listOfNotNull(folder, copiedAt).joinToString(" · ")
+                                    val details = listOfNotNull(row.entry.title.takeIf { it.isNotEmpty() },folder, copiedAt).joinToString(" · ")
                                     if (details.isNotEmpty()) Text(details, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 },
                             )

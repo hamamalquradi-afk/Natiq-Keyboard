@@ -155,3 +155,9 @@ jobs:
           name: natiq-clipboard-api${{ matrix.api }}-evidence
           path: natiq-clipboard-android-evidence/
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: success() && matrix.api == 31
+        with:
+          name: NATIQ-Mozilla-2.2
+          path: natiq-models/
+          if-no-files-found: error

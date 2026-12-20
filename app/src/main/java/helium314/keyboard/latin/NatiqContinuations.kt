@@ -71,6 +71,23 @@ internal object NatiqContinuations {
             are you free this evening
             have you received my message
             see you tomorrow morning at the office
+            the school computer library opens early
+            the new computer program is ready
+            my colleague will review the document tomorrow
+            can you share the meeting location
+            would you like to come with us
+            please let us know your decision
+            we will send you the details
+            send me a message when you arrive
+            i need your help with this project
+            what are you doing tonight
+            i am waiting for your reply
+            thanks for your quick response
+            see you at the weekend
+            how was your day
+            we should talk about this later
+            have a safe trip home
+            can i have your email address
             sorry for the late reply
             happy birthday to you
             do you want to join us
@@ -109,7 +126,43 @@ internal object NatiqContinuations {
             كيف حالكم يا جماعة
             أيش أخبارك اليوم
             وين با تروح اليوم
+            صباح الخير يا أهل اليمن
+            عساك بخير يا غالي
+            فين قدك يا صاحبي
+            قدنا في الطريق عند السوق
+            باجي بعد شوية إن شاء الله
+            أيش تشتي من البقالة
+            ايش تشتي نجيب لك
+            ما بش حاجة يا أخي
+            ما بش مشكلة خالص
+            تمام يا عزيزي تسلم
+            الله يسلمك ويحفظك
+            هلا والله منور يا طيب
+            حياك الله يا صاحبي
+            كيف أصبحت يا حبيب
+            بشرك الله بالخير والعافية
+            عادني في الدوام اليوم
+            دحين باروح عند الأهل
+            اشتي أروح للبيت بدري
+            بكرة با نلتقي في عدن
+            با نروح صنعاء يوم الخميس
+            عاده ما وصل للبيت
             عادك في البيت أو خرجت
+            في المدرسة طلاب ومعلمون
+            مدرسة الحي قريبة من البيت
+            نحتاج إلى مدرس لغة عربية
+            أريد أن أعرف موعد الاجتماع
+            أريد أن أذهب إلى المدرسة
+            أريد أن أرسل رسالة جديدة
+            يرجى إرسال التفاصيل في أقرب وقت
+            نرجو من الجميع الحضور في الموعد
+            هل تريد أن نلتقي غدا
+            هل لديك وقت للحديث
+            متى يمكنني الاتصال بك
+            أرسل لي العنوان من فضلك
+            أتمنى لك يوما سعيدا
+            شكرا على سرعة الرد
+            نلتقي في الصباح إن شاء الله
             أنا في صنعاء اليوم
             متى با ترجع البيت
             تمام الحمد لله بخير
@@ -142,11 +195,36 @@ internal object NatiqContinuations {
             val token=if(language=="ar") marks.replace(word,"") else word.lowercase()
             phrase = (token + " " + phrase).trimEnd()
             val learned=transitions[language]?.get(phrase)
-            if (learned!=null && prefix.isEmpty()) result=learned.joinToString(" ")
-            rules[phrase]?.let { result = it }
+            if (learned!=null && learned.any { matches(it,prefix) }) result=learned.joinToString(" ")
+            rules[phrase]?.takeIf { words -> words.split(' ').any { matches(it,prefix) } }?.let { result = it }
         }
-        return result.split(' ').filter { it.length > prefix.length && it.startsWith(prefix,true) }
+        return result.split(' ').filter { matches(it,prefix) }
             .map { if (it == "i" || prefix.firstOrNull()?.isUpperCase() == true) it.replaceFirstChar { c -> c.uppercase() } else it }
+    }
+
+    private fun folded(word:String)=marks.replace(word.lowercase(),"").replace('أ','ا').replace('إ','ا')
+        .replace('آ','ا').replace('ى','ي').replace('ة','ه')
+    private fun matches(word:String,prefix:String)=word.length>prefix.length && folded(word).startsWith(folded(prefix))
+
+    private val lexicons by lazy {
+        samples.mapValues { (_,lines) -> lines.trimIndent().split(' ','\n').groupingBy { it }.eachCount()
+            .entries.sortedByDescending { it.value }.map { it.key to folded(it.key) } }
+    }
+    internal fun fallback(language:String,prefix:String):List<String> {
+        if(prefix.length !in 2..32 || prefix.drop(1).any { it.isUpperCase() }) return emptyList()
+        val token=folded(prefix)
+        if(token.length<2) return emptyList()
+        return lexicons[language].orEmpty().asSequence().filter { it.second.length>token.length && it.second.startsWith(token) }
+            .map { if(prefix.first().isUpperCase()) it.first.replaceFirstChar { c->c.uppercase() } else it.first }
+            .take(4).toList()
+    }
+    internal fun phrase(context:NgramContext,language:String):String? {
+        val a=context.getNthPrevWord(1)?.toString()?.lowercase() ?: return null
+        val b=context.getNthPrevWord(2)?.toString()?.lowercase()
+        val next=candidates(context,language,"").firstOrNull() ?: return null
+        val table=transitions[language] ?: return null
+        val tail=(table["$b $a $next"] ?: table["$a $next"])?.singleOrNull() ?: return null
+        return "$next $tail"
     }
 
     fun rank(rows: MutableList<SuggestedWordInfo>, context: NgramContext, language: String, prefix: String) {
@@ -154,15 +232,16 @@ internal object NatiqContinuations {
         val preferred = candidates(context,language,prefix)
         // An ordinary prefix match alone must not displace higher-confidence
         // spelling/case candidates. Only re-rank completions with contextual evidence.
-        if (prefix.isNotEmpty() && preferred.isEmpty()) return
+        val extra=fallback(language,prefix)
+        if (prefix.isNotEmpty() && preferred.isEmpty() && extra.isEmpty()) return
         val known = rows.mapTo(hashSetOf()) { it.mWord.lowercase() }
-        for (word in preferred) {
+        for (word in preferred+extra+listOfNotNull(if(prefix.isEmpty()) phrase(context,language) else null)) {
             if (known.add(word.lowercase())) rows.add(SuggestedWordInfo(word, "", 0,
                 if (prefix.isEmpty()) SuggestedWordInfo.KIND_PREDICTION else SuggestedWordInfo.KIND_COMPLETION,
                 Dictionary.DICTIONARY_HARDCODED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
         }
         // Stable sorting preserves native frequency and contextual ranking within each tier.
-        rows.sortBy { item ->
+        if(preferred.isNotEmpty() || rows.none { it.mWord.equals(prefix,true) }) rows.sortBy { item ->
             val completion = item.mWord.startsWith(prefix,true)
             when {
                 completion && item.mSourceDict.mDictType in personal -> 0

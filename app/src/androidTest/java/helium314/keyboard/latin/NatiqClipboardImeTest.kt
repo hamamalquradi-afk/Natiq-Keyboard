@@ -1310,6 +1310,105 @@ class NatiqClipboardImeTest {
             }
         }
     }
+    @Test fun inlineEditorProtectsHostAndPastesOnlySelection() {
+        val dao=prepareClipboard()
+        val sample="NATIQ segment اختيار"
+        dao.addClip(System.currentTimeMillis(),false,sample)
+        val saved=dao.getAll().single { it.text==sample }
+        try {
+            val host=openHost()
+            openClipboard()
+            val tile=waitFor("synthetic saved entry") { it.packageName==app.packageName && it.text?.toString()==sample }
+            val down=SystemClock.uptimeMillis()
+            for(action in listOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP)) {
+                val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,tile.exactCenterX(),tile.exactCenterY(),0)
+                try {
+                    event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+                    assertTrue(automation.injectInputEvent(event,true))
+                } finally { event.recycle() }
+                if(action==MotionEvent.ACTION_DOWN)SystemClock.sleep(850)
+            }
+            tap(waitFor("edit command") { it.text?.toString()==app.getString(R.string.natiq_clipboard_edit) })
+            waitFor("inline text field") { it.isEditable && it.text?.toString()==sample }
+            evidence("inline-editor")
+            val node=fixtureWindows().firstNotNullOfOrNull { w ->
+                w.root?.let { root->findNode(root) { it.isEditable && it.text?.toString()==sample } }
+            }
+            assertTrue(checkNotNull(node).performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION,android.os.Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT,6)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT,13)
+            }))
+            waitFor("selected substring") { it.isEditable && it.text?.toString()==sample && it.textSelectionStart==6 && it.textSelectionEnd==13 }
+            evidence("inline-selection")
+            tap(waitFor("insert selected part") { it.text?.toString()==app.getString(android.R.string.paste) && it.packageName==app.packageName })
+            waitFor("only selected segment in host") { it.packageName==host && it.contentDescription==EDITOR &&
+                it.text?.toString()==PREFIX+"segment"+SUFFIX }
+            assertEquals(sample,saved.text)
+        } finally { dao.deleteUnpinnedEntry(saved) }
+    }
+
+    @Test fun writingSelectsCompletionsAndPredictsAcrossSpace() {
+        prepareClipboard()
+        val host=openHost()
+        fun expect(value:String) {
+            waitFor("exact host text after candidate selection") {
+                it.packageName==host && it.contentDescription==EDITOR && it.text?.toString()==PREFIX+value+SUFFIX
+            }
+        }
+        fun candidate(value:String) = waitFor("visible candidate "+value,windowFilter={
+            it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD
+        }) { it.packageName==app.packageName && it.text?.toString()==value && it.isVisibleToUser }
+        "mornin".forEach { tapKey(it.toString()) }
+        expect("mornin")
+        val morning=candidate("morning")
+        evidence("completion-en")
+        tap(morning)
+        expect("morning")
+        val space=app.getString(R.string.spoken_description_space)
+        tapKey(space)
+        "thank".forEach { tapKey(it.toString()) }
+        tapKey(space)
+        expect("morning thank ")
+        val you=candidate("you")
+        evidence("prediction-en")
+        tap(you)
+        expect("morning thank you")
+        tapKey(space)
+        val prefs=app.prefs()
+        val original=prefs.all
+        val switcher=KeyboardSwitcher.getInstance()
+        val old=RichInputMethodManager.getInstance().currentSubtype.rawSubtype
+        try {
+            instrumentation.runOnMainSync {
+                val ar=SubtypeSettings.getAllAvailableSubtypes().single {
+                    it.locale().toLanguageTag()=="ar" && it.mainLayoutNameOrQwerty()=="arabic"
+                }
+                SubtypeSettings.addEnabledSubtype(prefs,ar)
+                switcher.switchToSubtype(ar)
+            }
+            "صبا".forEach { tapKey(it.toString()) }
+            expect("morning thank you صبا")
+            val arabic=candidate("صباح")
+            evidence("completion-ar")
+            tap(arabic)
+            expect("morning thank you صباح")
+            tapKey(space)
+            val next=candidate("الخير")
+            evidence("prediction-ar")
+            tap(next)
+            expect("morning thank you صباح الخير")
+        } finally {
+            instrumentation.runOnMainSync {
+                switcher.switchToSubtype(old)
+                val edit=prefs.edit()
+                for(k in listOf(Settings.PREF_ENABLED_SUBTYPES,Settings.PREF_SELECTED_SUBTYPE)) edit.putString(k,original[k] as? String)
+                check(edit.commit())
+                SubtypeSettings.reloadEnabledSubtypes(app)
+                KeyboardLayoutSet.onSystemLocaleChanged()
+                switcher.reloadKeyboard()
+            }
+        }
+    }
 }
 
 // Oreo retains stale child nodes after replacing a keyboard or Compose panel.

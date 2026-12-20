@@ -125,9 +125,9 @@ ime_failed=0
 if ! adb shell am instrument -w -r -e class "$ime_class" "$component" | tr -d '\r' | tee "$output"; then
     ime_failed=1
 fi
-grep -Fxq 'OK (15 tests)' "$output" || ime_failed=1
+grep -Fxq 'OK (17 tests)' "$output" || ime_failed=1
 ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED' "$output" || ime_failed=1
-for name in translationReplacesOnlyItsOwnHostRange fieldCtrlActionsOperateOnMixedHostText clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet editedClipboardTilePastesTheNewMultilingualTextWithoutOldContent protectedImageTileGrantsTheNativeReceiverTheOriginalPng typingModesKeepTheEditorTextAndCaret writingDiacriticsInsertCombiningMarksWithoutTheDisplayCircle decorationPreviewReplacesOnlyTheSelectedTextInTheHost emojiFavoritesAddReopenInsertAndRemoveThroughSearch writingShortcutsSelectAllInTheHostWithoutLeakingCtrl writingUndoAndRedoButtonsRestoreSupportedHostText writingUsesChosenNumeralsWithoutLeavingArabic writingUsesSingleGraphemeStepsDuringTouchSwipes writingWithPrivateInputKeepsMarkedAndProtectedCopiesOutOfHistory zzClearingClipboardHistoryKeepsPinnedTextAndAndroidClipboard; do
+for name in inlineEditorProtectsHostAndPastesOnlySelection writingSelectsCompletionsAndPredictsAcrossSpace translationReplacesOnlyItsOwnHostRange fieldCtrlActionsOperateOnMixedHostText clipboardTileInsertsIntoAnotherPackageAndReturnsToAlphabet editedClipboardTilePastesTheNewMultilingualTextWithoutOldContent protectedImageTileGrantsTheNativeReceiverTheOriginalPng typingModesKeepTheEditorTextAndCaret writingDiacriticsInsertCombiningMarksWithoutTheDisplayCircle decorationPreviewReplacesOnlyTheSelectedTextInTheHost emojiFavoritesAddReopenInsertAndRemoveThroughSearch writingShortcutsSelectAllInTheHostWithoutLeakingCtrl writingUndoAndRedoButtonsRestoreSupportedHostText writingUsesChosenNumeralsWithoutLeavingArabic writingUsesSingleGraphemeStepsDuringTouchSwipes writingWithPrivateInputKeepsMarkedAndProtectedCopiesOutOfHistory zzClearingClipboardHistoryKeepsPinnedTextAndAndroidClipboard; do
     # Require a successful status for each individually named case, not just the summary.
     awk -v test="$name" '
         $0 == "INSTRUMENTATION_STATUS: test=" test { matching=1 }
@@ -205,6 +205,12 @@ if [[ "$actual_api" == 31 ]]; then
 fi
 run_platform_suite gallery-instrumentation "$recovery#repeatedGallery" 1 || platform_failed=1
 if [[ "$actual_api" == 31 ]]; then
+    mkdir -p natiq-models
+    for pair in aren enar; do
+        adb exec-out run-as com.natiq.keyboard cat "cache/$pair.natiq" > "natiq-models/$pair.natiq"
+        test -s "natiq-models/$pair.natiq" || platform_failed=1
+    done
+    (cd natiq-models && sha256sum *.natiq > SHA256SUMS)
     run_platform_suite offline-art-instrumentation "$recovery#applyWhileOffline" 1 || platform_failed=1
     adb shell cmd connectivity airplane-mode disable
     adb shell svc wifi enable

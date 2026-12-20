@@ -64,7 +64,7 @@ internal fun saveScreenshot(ctx:Context,dao:helium314.keyboard.latin.database.Cl
         require(input.read()==-1)
         val mime=imageType(data,size)
         val row=dao.saveProtectedMedia(time,null,listOf(mime),
-            java.io.ByteArrayInputStream(data,0,size),ctx.prefs(),allowed)
+            java.io.ByteArrayInputStream(data,0,size),ctx.prefs(),canAccess=allowed)
         ctx.clipIndex().edit().putBoolean("shot"+row.id,true).apply()
         return row
     } finally { data.fill(0) }

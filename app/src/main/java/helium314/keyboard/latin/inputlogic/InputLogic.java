@@ -281,14 +281,14 @@ public final class InputLogic {
         if (!literalClipboardText && SpaceState.PHANTOM == mSpaceState) {
             insertAutomaticSpaceIfOptionsAndTextAllow(settingsValues);
         }
-        mConnection.commitText(text, 1);
+        final boolean accepted = mConnection.commitText(text, 1);
         StatsUtils.onWordCommitUserTyped(mEnteredText, mWordComposer.isBatchMode());
         mConnection.endBatchEdit();
         // Space state must be updated before calling updateShiftState
         mSpaceState = SpaceState.NONE;
-        mEnteredText = text;
+        mEnteredText = accepted ? text : null;
         mWordBeingCorrectedByCursor = null;
-        inputTransaction.setDidAffectContents();
+        if (accepted || !literalClipboardText) inputTransaction.setDidAffectContents();
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
         return inputTransaction;
     }
@@ -1200,7 +1200,11 @@ public final class InputLogic {
         }
         // isComposingWord() may have changed since we stored wasComposing
         if (mWordComposer.isComposingWord()) {
-            if (settingsValues.mAutoCorrectEnabled && ! isInlineEmojiSearchAction()) {
+            final String expansion = codePoint == Constants.CODE_SPACE && !mWordComposer.isResumed()
+                    ? helium314.keyboard.latin.QuickText.lookup(settingsValues, mWordComposer.getTypedWord(), true) : null;
+            if (expansion != null && mConnection.commitText(expansion, 1)) {
+                resetComposingState(true);
+            } else if (settingsValues.mAutoCorrectEnabled && ! isInlineEmojiSearchAction()) {
                 final String separator = shouldAvoidSendingCode ? LastComposedWord.NOT_A_SEPARATOR
                         : StringUtils.newSingleCodePointString(codePoint);
                 commitCurrentAutoCorrection(settingsValues, separator, handler);
@@ -1247,7 +1251,7 @@ public final class InputLogic {
             }
 
             startDoubleSpacePeriodCountdown(inputTransaction);
-            if (wasComposingWord || mSuggestedWords.isEmpty()) {
+            if (wasComposingWord || mSuggestedWords.isEmpty() || settingsValues.mBigramPredictionEnabled) {
                 inputTransaction.setRequiresUpdateSuggestions();
             }
 

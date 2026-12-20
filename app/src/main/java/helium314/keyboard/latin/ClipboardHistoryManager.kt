@@ -194,7 +194,7 @@ class ClipboardHistoryManager(
                             require(used<data.size || input.read()==-1)
                             val mime=imageType(data,used)
                             val saved=dao.saveProtectedMedia(timestamp,caption,listOf(mime),
-                                java.io.ByteArrayInputStream(data,0,used),prefs,canAccess)
+                                java.io.ByteArrayInputStream(data,0,used),prefs,canAccess=canAccess)
                             if(screenshotName(uri.lastPathSegment.orEmpty()) || caption?.contains("screenshot",true)==true)
                                 latinIME.clipIndex().edit().putBoolean("shot"+saved.id,true).apply()
                         } finally { data.fill(0) }
@@ -375,7 +375,14 @@ class ClipboardHistoryManager(
     fun getHistorySize() = if (locked()) 0 else clipboardDao?.count() ?: 0
 
     internal fun visibleHistorySnapshot(): List<ClipboardHistoryEntry> =
-        if (locked()) emptyList() else clipboardDao?.getAll().orEmpty()
+        if (locked()) emptyList() else clipboardDao?.getAll().orEmpty().sortedWith(
+            compareByDescending<ClipboardHistoryEntry> { it.isPinned == latinIME.mSettings.current.mClipboardHistoryPinnedFirst }
+                .thenByDescending { maxOf(it.lastUsedAt ?: 0L,it.timeStamp) }.thenByDescending { it.id })
+
+    internal fun openEditor(entry:ClipboardHistoryEntry, others:List<ClipboardHistoryEntry>) {
+        if(!locked() && latinIME.translationAllowed() && getHistoryEntryContent(entry)!=null)
+            latinIME.openClipEditor(entry,others)
+    }
 
     internal fun canShowProtectedThumbnail(entry: ClipboardHistoryEntry): Boolean =
         !locked() && clipboardDao?.findById(entry.id) === entry
@@ -409,8 +416,7 @@ class ClipboardHistoryManager(
         if (latinIME.currentInputConnection == null || entry.filename != null ||
             getHistoryEntryContent(entry) == null) return true
         val text = entry.text ?: return true
-        recordTextHistorySelection(entry)
-        if (!locked()) latinIME.onNatiqClipboardText(text)
+        if (!locked() && latinIME.onNatiqClipboardText(text)) recordTextHistorySelection(entry)
         return true
     }
 

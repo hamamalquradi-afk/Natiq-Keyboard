@@ -1118,6 +1118,20 @@ class InputLogicTest {
         }
     }
 
+    @Test fun natiqShortcutExpandsOnceWithoutRewritingSuffix() {
+        val prefs=latinIME.prefs()
+        try {
+            prefs.edit().putString("n5_text_xyz","xyz\nReply").putBoolean("n5_auto_xyz",true).apply()
+            setText("now  later")
+            setCursorPosition(4)
+            "xyz".forEach { input(it) }
+            assertEquals("now xyz",textBeforeCursor)
+            latinIME.onEvent(Event.createEventForCodePointFromUnknownSource(32))
+            handleMessages()
+            assertEquals("now xyz\nReply  later",getTextFromConnection())
+        } finally { prefs.edit().remove("n5_text_xyz").remove("n5_auto_xyz").apply() }
+    }
+
     @Test fun natiqSavedClipboardInsertionKeepsPunctuationWhitespaceAndSuffix() {
         val phrase = ".مرحبا\n  Test ✅ "
         setText("prefix.tail")

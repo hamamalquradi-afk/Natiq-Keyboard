@@ -99,8 +99,8 @@ internal object ContentTransfer {
                     if(dir.listFiles().orEmpty().sumOf { it.length() }+asset.bytes-offset>=192L*1024*1024) throw IOException("Storage")
                     val conn=connect(asset.url())
                     try {
-                        conn.connectTimeout=25000
-                        conn.readTimeout=60000
+                        conn.connectTimeout=15000
+                        conn.readTimeout=30000
                         conn.instanceFollowRedirects=false
                         conn.setRequestProperty("Accept-Encoding","identity")
                         if(offset>0 && old!=null) {
@@ -108,6 +108,8 @@ internal object ContentTransfer {
                             conn.setRequestProperty("If-Range",old)
                         }
                         val code=conn.responseCode
+                        if(asset.kind==ContentKind.MODEL && code==200 && conn.contentLength>0 && conn.contentLength.toLong()!=asset.bytes)
+                            throw IOException("Short download")
                         val etag=conn.getHeaderField("ETag")
                         val append=code==206 && asset.acceptsRange(offset,conn.getHeaderField("Content-Range"),old,etag)
                         if(!append && code!=200) {
@@ -129,7 +131,7 @@ internal object ContentTransfer {
                                     job.ensureActive()
                                     val n=input.read(block)
                                     if(n<0)break
-                                    require(n>0 && written+n<=asset.bytes)
+                                    if(n==0 || written+n>asset.bytes) throw IOException("Invalid digest")
                                     sink.write(block,0,n)
                                     written+=n
                                     val now=android.os.SystemClock.elapsedRealtime()
@@ -152,7 +154,8 @@ internal object ContentTransfer {
                 progress(asset.bytes)
                 return@withLock
             } catch(e:IOException) {
-                if(attempt==2) throw e
+                if(attempt==2 || e.message in setOf("Storage","Wi-Fi required","HTTP 403","HTTP 404") ||
+                    e is javax.net.ssl.SSLHandshakeException) throw e
                 delay(500L shl attempt)
             }
         }

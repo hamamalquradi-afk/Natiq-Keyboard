@@ -190,7 +190,8 @@ class ClipboardAdapter(
             if (historyEntry.filename != null) {
                 historyEntry.setImageAndDescription(contentImageView, contentTextView)
             } else {
-                contentTextView.text = historyEntry.text?.take(1000) // truncate displayed text for performance reasons
+                contentTextView.maxLines=4
+                contentTextView.text = historyEntry.title.let { if(it.isEmpty()) "" else it+"\n" }+historyEntry.text.orEmpty().take(1000) // truncate displayed text for performance reasons
             }
             star.visibility=if(clipboardHistoryManager?.favorite(historyEntry.id)==true) View.VISIBLE else View.GONE
             contentTextView.textDirection=View.TEXT_DIRECTION_FIRST_STRONG
@@ -267,6 +268,7 @@ class ClipboardAdapter(
                 menu.add(0,3,2,if(clipboardHistoryManager?.favorite(entry.id)==true) R.string.n4_unstar else R.string.n4_star)
                 if(!entry.isPinned)menu.add(0,4,3,R.string.mt_delete)
                 if(entry.filename==null) menu.add(0,5,4,R.string.n4_expand)
+                if(entry.filename==null) menu.add(0,6,5,R.string.natiq_clipboard_edit)
                 setOnMenuItemClickListener { action ->
                     if(boundEntry!==entry || clipboardHistoryManager?.getHistoryEntryContent(entry)==null) return@setOnMenuItemClickListener false
                     when(action.itemId) {
@@ -274,6 +276,7 @@ class ClipboardAdapter(
                         2 -> clipboardHistoryManager?.shareImage(entry)
                         3 -> clipboardHistoryManager?.toggleStar(entry)
                         4 -> clipboardHistoryManager?.removeEntry(entry)
+                        6 -> clipboardHistoryManager?.openEditor(entry,visibleEntries)
                         5 -> contentTextView.maxLines=if(contentTextView.maxLines==4) 32 else 4
                     }
                     true

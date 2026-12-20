@@ -45,7 +45,23 @@ class NatiqRecoveryTest {
                 assertTrue(stopped)
                 assertTrue(pack.downloaded(ctx) in 1 until pack.bytes)
                 assertFalse(pack.folder(ctx).exists())
-                pack.install(ctx,false) {}
+                if(pack==LanguagePack.packs.first()) {
+                    val manager=inst.startActivitySync(Intent(ctx,TranslationModels::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    try {
+                        val label=manager.getString(R.string.nx_resume)
+                        SystemClock.sleep(1100)
+                        node("scroll to interrupted transfer") { it.isScrollable }.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                        SystemClock.sleep(700)
+                        shot("resume-model")
+                        click(label)
+                        shot("transfer")
+                        val deadline=SystemClock.elapsedRealtime()+180000L
+                        while(!pack.folder(ctx).exists() && SystemClock.elapsedRealtime()<deadline) SystemClock.sleep(300)
+                        assertTrue("Resume must publish a verified model",pack.folder(ctx).exists())
+                        node("model ready") { it.text?.toString()==manager.getString(R.string.mt_ready) }
+                        shot("ready")
+                    } finally { inst.runOnMainSync { manager.finish() } }
+                } else pack.install(ctx,false) {}
                 assertTrue(pack.verified(pack.folder(ctx)))
                 println("Verified Mozilla ${pack.direction} ${pack.bytes}")
             }
@@ -73,7 +89,22 @@ class NatiqRecoveryTest {
         assertNull(network.activeNetwork)
         runBlocking {
             repeat(2) {
-                for(pack in LanguagePack.packs) assertTrue(pack.installed(ctx))
+                for(pack in LanguagePack.packs) {
+                    assertTrue(pack.installed(ctx))
+                    if(it!=0)continue
+                    val archive=java.io.File(ctx.cacheDir,pack.direction+".natiq")
+                    archive.outputStream().use { out ->
+                        out.write(pack.header())
+                        for(key in pack.files.keys.sorted()) java.io.File(pack.folder(ctx),key).inputStream().use { it.copyTo(out) }
+                    }
+                    assertEquals(pack.bytes+pack.header().size,archive.length())
+                    assertTrue(runCatching { pack.unpack(ctx,byteArrayOf(1).inputStream()) {} }.isFailure)
+                    assertTrue(pack.installed(ctx))
+                    pack.erase(ctx)
+                    archive.inputStream().use { pack.unpack(ctx,it) {} }
+                    pack.install(ctx,true) {}
+                    assertTrue(pack.installed(ctx))
+                }
             }
         }
     }

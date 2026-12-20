@@ -115,6 +115,17 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             !wordComposer.isCursorFrontOrMiddleOfComposingWord && trailingSingleQuotesCount == 0) {
             NatiqContinuations.rank(suggestionsContainer, ngramContext, mDictionaryFacilitator.mainLocale.language, capitalizedTypedWord)
         }
+        if (BuildConfig.NATIQ && !hasAutoCorrection && !wordComposer.isCursorFrontOrMiddleOfComposingWord) {
+            val config=Settings.getValues()
+            QuickText.prioritize(config,suggestionsContainer,typedWordString)
+            val muted=config.natiqPreferences.getStringSet("n5_muted",emptySet()).orEmpty()
+            if(muted.isNotEmpty()) suggestionsContainer.removeAll { it.mWord.lowercase() in muted }
+            QuickText.lookup(config,typedWordString,false)?.let { expansion ->
+                suggestionsContainer.removeAll { it.mWord==expansion }
+                suggestionsContainer.add(0,SuggestedWordInfo(expansion,"",0,SuggestedWordInfo.KIND_COMPLETION,
+                    Dictionary.DICTIONARY_HARDCODED,SuggestedWordInfo.NOT_AN_INDEX,SuggestedWordInfo.NOT_A_CONFIDENCE))
+            }
+        }
         val typedWordInfo = SuggestedWordInfo(typedWordString, "", SuggestedWordInfo.MAX_SCORE,
             SuggestedWordInfo.KIND_TYPED, typedWordFirstOccurrenceWordInfo?.mSourceDict ?: Dictionary.DICTIONARY_USER_TYPED,
             SuggestedWordInfo.NOT_AN_INDEX , SuggestedWordInfo.NOT_A_CONFIDENCE)

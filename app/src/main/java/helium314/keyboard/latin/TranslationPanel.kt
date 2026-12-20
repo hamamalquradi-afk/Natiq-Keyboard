@@ -39,6 +39,18 @@ internal object TranslationRules {
 
 /** A session owns at most one verified composing span, tied to one connection and editor. */
 class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):ServiceConnection {
+    // RAM only. Reopening never replays the previous output into the host.
+    companion object {
+        private var lastEditor=java.lang.ref.WeakReference<android.view.inputmethod.EditorInfo>(null)
+        private var until=0L
+        private var saved=""
+        @JvmStatic fun expireUnless(target:android.view.inputmethod.EditorInfo?) {
+            if(target==null || lastEditor.get()!==target || SystemClock.elapsedRealtime()>until) {
+                lastEditor.clear()
+                saved=""
+            }
+        }
+    }
     private val editor=ime.currentInputEditorInfo
     private val connection=ime.currentInputConnection
     private val handler=Handler(Looper.getMainLooper())
@@ -101,8 +113,11 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
         androidx.core.content.ContextCompat.registerReceiver(ime,screenOff,IntentFilter(Intent.ACTION_SCREEN_OFF),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         registered=true
+        expireUnless(editor)
+        if(saved.isNotEmpty()) draft=saved
+        saved=""
         start=cursor()
-        manual=start<0
+        manual=start<0 || draft.isNotEmpty()
         originalStrip?.visibility=View.GONE
         panel.setBackgroundColor(Color.rgb(40,32,45))
         val bar=LinearLayout(ime)
@@ -255,7 +270,11 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
     }
     private fun schedule() {
         invalidate()
-        if(auto)TranslationRules.direction(draft)?.let { pair=it }
+        if(auto && draft.count(Char::isLetter)>=2) {
+            val ar=draft.count { it.isLetter() && it.code in 0x0600..0x06ff }
+            val en=draft.count { it in 'a'..'z' || it in 'A'..'Z' }
+            if(kotlin.math.abs(ar-en)>=2) TranslationRules.direction(draft)?.let { pair=it }
+        }
         render()
         if(draft.isBlank()) {
             if(owned.isNotEmpty() && ownsRange()) {
@@ -325,6 +344,7 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
                 if(owned.isNotEmpty() && !ownsRange()) { ime.endTranslation();return@setOnClickListener }
                 if(connection?.commitText(output,1)==true) {
                     owned=""
+                    draft=""
                     ime.endTranslation()
                 }
             }
@@ -359,6 +379,12 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
         if(closed)return
         invalidate()
         if(valid() && ownsRange())connection?.finishComposingText()
+        if(editor!=null && editor===ime.currentInputEditorInfo && ime.translationAllowed() &&
+            !(ime.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceLocked) {
+            saved=draft
+            lastEditor=java.lang.ref.WeakReference(editor)
+            until=SystemClock.elapsedRealtime()+90000L
+        } else expireUnless(null)
         closed=true
         if(registered)ime.unregisterReceiver(screenOff)
         if(bound)ime.unbindService(this)

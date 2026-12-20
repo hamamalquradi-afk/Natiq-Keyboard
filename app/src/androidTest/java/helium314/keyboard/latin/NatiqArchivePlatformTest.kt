@@ -205,13 +205,18 @@ class NatiqArchivePlatformTest {
         assertFalse(prefs.contains(key))
         try {
             prefs.edit().putString(key, Json.encodeToString(palette)).putStringSet(fav,setOf(key)).commit()
+            prefs.edit().putString("n5_text_reply","Line\nسطر").commit()
             val data = ArchiveCipher.seal(secret,snapshot(ctx,false,false))
+            prefs.edit().remove("n5_text_reply").commit()
+            assertTrue(runCatching { ArchiveCipher.open("wrong-password".toCharArray(),data) }.isFailure)
+            assertFalse(prefs.contains("n5_text_reply"))
             prefs.edit().remove(key).remove(fav).commit()
             assertTrue(runCatching { merge(ctx, ArchiveCipher.open(secret,data.copyOf(data.size-1)),false,false) }.isFailure)
             assertFalse(prefs.contains(key))
             merge(ctx,ArchiveCipher.open(secret,data),false,false)
+            assertEquals("Line\nسطر",prefs.getString("n5_text_reply",null))
             assertEquals(palette,studioStyle(ctx,key))
             assertEquals(setOf(key),prefs.getStringSet(fav,null))
-        } finally { prefs.edit().remove(key).putStringSet(fav,original).commit() }
+        } finally { prefs.edit().remove("n5_text_reply").remove(key).putStringSet(fav,original).commit() }
     }
 }

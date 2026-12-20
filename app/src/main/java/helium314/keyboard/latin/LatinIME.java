@@ -151,6 +151,24 @@ public class LatinIME extends InputMethodService implements
     private SuggestionStripView mSuggestionStripView;
     private NatiqVoice mNatiqVoice;
     private TranslationPanel translation;
+    private ClipEditor clipEditor;
+
+    void openClipEditor(ClipboardHistoryEntry row, java.util.List<ClipboardHistoryEntry> items) {
+        if (mInputView == null || !translationAllowed()) return;
+        endTranslation();
+        stopNatiqVoice(true);
+        mInputLogic.finishInput();
+        mHandler.cancelUpdateSuggestionStrip();
+        mHandler.cancelResumeSuggestions();
+        mKeyboardSwitcher.resetKeyboardStateToAlphabet();
+        clipEditor = new ClipEditor(this, mInputView.findViewById(R.id.natiq_translation_panel), row, items);
+        clipEditor.open();
+    }
+
+    void closeClipEditor() {
+        if (clipEditor != null) clipEditor.close();
+        clipEditor = null;
+    }
 
     boolean translationAllowed() {
         final EditorInfo info = getCurrentInputEditorInfo();
@@ -175,6 +193,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     void endTranslation() {
+        closeClipEditor();
         if (translation == null) return;
         final TranslationPanel previous = translation;
         translation = null;
@@ -807,6 +826,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onDestroy() {
         endTranslation();
+        TranslationPanel.expireUnless(null);
         mFieldCtrl.clear();
         dismissNatiqDecoration();
         stopNatiqVoice(true);
@@ -901,6 +921,12 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
         endTranslation();
+        TranslationPanel.expireUnless(editorInfo);
+        if (!restarting && BuildConfig.NATIQ) {
+            mHandler.cancelUpdateSuggestionStrip();
+            mHandler.cancelResumeSuggestions();
+            if (hasSuggestionStripView()) mSuggestionStripView.setSuggestions(SuggestedWords.getEmptyInstance(), false);
+        }
         mFieldCtrl.clear();
         dismissNatiqDecoration();
         mKeyboardSwitcher.dismissNatiqLayoutSelector();
@@ -1352,7 +1378,7 @@ public class LatinIME extends InputMethodService implements
         }
         final int stripHeight = mKeyboardSwitcher.isShowingStripContainer() ? mKeyboardSwitcher.getStripContainer().getHeight() : 0;
         // The translation panel replaces the strip above the keyboard wrapper.
-        final View panel = translation == null ? null : mInputView.findViewById(R.id.natiq_translation_panel);
+        final View panel = translation == null && clipEditor == null ? null : mInputView.findViewById(R.id.natiq_translation_panel);
         final int panelHeight = panel != null && panel.isShown() ? panel.getHeight() : 0;
         int visibleTopY = inputHeight - visibleKeyboardView.getHeight() - stripHeight - panelHeight;
         if (Settings.getValues().mIsFloatingKeyboard)
@@ -1576,6 +1602,7 @@ public class LatinIME extends InputMethodService implements
     // This method is public for testability of LatinIME, but also in the future it should
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
+        if (clipEditor != null && clipEditor.key(event)) return;
         if (translation != null && translation.key(event)) return;
         if (BuildConfig.NATIQ) {
             if (event.getKeyCode() == KeyCode.NATIQ_CTRL) stopNatiqVoice(true);
@@ -1603,6 +1630,7 @@ public class LatinIME extends InputMethodService implements
                         KeyboardElement.NATIQ_DIACRITICS)) {
             stopNatiqVoice(true);
             mInputLogic.commitNatiqLiteral(event.getCodePoint());
+            SymbolShelf.record(this, new String(Character.toChars(event.getCodePoint())));
             mHandler.cancelUpdateSuggestionStrip();
             mHandler.cancelResumeSuggestions();
             return;
@@ -1621,6 +1649,10 @@ public class LatinIME extends InputMethodService implements
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event,
                         mKeyboardSwitcher.getKeyboardCapsMode(),
                         mKeyboardSwitcher.getCurrentKeyboardScript(), mHandler);
+        if (BuildConfig.NATIQ && completeInputTransaction.didAffectContents() && !event.isFunctionalKeyEvent()
+                && Character.isValidCodePoint(event.getCodePoint()) && !Character.isLetterOrDigit(event.getCodePoint())) {
+            SymbolShelf.record(this, new String(Character.toChars(event.getCodePoint())));
+        }
         updateStateAfterInputTransaction(completeInputTransaction);
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
     }
@@ -1712,14 +1744,15 @@ public class LatinIME extends InputMethodService implements
         onTextInputInternal(rawText, false);
     }
 
-    void onNatiqClipboardText(@Nullable String rawText) {
-        onTextInputInternal(rawText, true);
+    boolean onNatiqClipboardText(@Nullable String rawText) {
+        return onTextInputInternal(rawText, true);
     }
 
-    private void onTextInputInternal(@Nullable String rawText, boolean literalClipboardText) {
-        if (translation != null) { translation.text(rawText); return; }
+    private boolean onTextInputInternal(@Nullable String rawText, boolean literalClipboardText) {
+        if (clipEditor != null) { clipEditor.insert(rawText); return false; }
+        if (translation != null) { translation.text(rawText); return false; }
         stopNatiqVoice(true);
-        if (rawText == null) return;
+        if (rawText == null) return false;
         // TODO: have the keyboard pass the correct key code when we need it.
         Event event = Event.createSoftwareTextEvent(rawText, KeyCode.MULTIPLE_CODE_POINTS, null);
         InputTransaction completeInputTransaction = mInputLogic.onTextInput(mSettings.getCurrent(),
@@ -1727,28 +1760,29 @@ public class LatinIME extends InputMethodService implements
         updateStateAfterInputTransaction(completeInputTransaction);
         mInputLogic.restartSuggestionsOnWordTouchedByCursor(mSettings.getCurrent(), mKeyboardSwitcher.getCurrentKeyboardScript());
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+        return completeInputTransaction.didAffectContents();
     }
 
     public void onStartBatchInput() {
-        if (translation != null) return;
+        if (translation != null || clipEditor != null) return;
         stopNatiqVoice(true);
         mInputLogic.onStartBatchInput(mSettings.getCurrent(), mKeyboardSwitcher, mHandler);
         mGestureConsumer.onGestureStarted(mRichImm.getCurrentSubtypeLocale(), mKeyboardSwitcher.getKeyboard());
     }
 
     public void onUpdateBatchInput(final InputPointers batchPointers) {
-        if (translation != null) return;
+        if (translation != null || clipEditor != null) return;
         mInputLogic.onUpdateBatchInput(batchPointers);
     }
 
     public void onEndBatchInput(final InputPointers batchPointers) {
-        if (translation != null) return;
+        if (translation != null || clipEditor != null) return;
         mInputLogic.onEndBatchInput(batchPointers);
         mGestureConsumer.onGestureCompleted(batchPointers);
     }
 
     public void onCancelBatchInput() {
-        if (translation != null) return;
+        if (translation != null || clipEditor != null) return;
         mInputLogic.onCancelBatchInput(mHandler);
         mGestureConsumer.onGestureCanceled();
     }
@@ -1804,7 +1838,9 @@ public class LatinIME extends InputMethodService implements
             mSuggestionStripView.setSuggestions(suggestedWords,
                     mRichImm.getCurrentSubtype().isRtlSubtype());
             // Auto hide the toolbar if dictionary suggestions are available
-            if (currentSettingsValues.mAutoHideToolbar && !noSuggestionsFromDictionaries) {
+            if ((currentSettingsValues.mAutoHideToolbar || (BuildConfig.NATIQ && currentSettingsValues.mSuggestionsEnabled
+                    && (suggestedWords.mInputStyle == SuggestedWords.INPUT_STYLE_PREDICTION ||
+                        suggestedWords.mInputStyle == SuggestedWords.INPUT_STYLE_TYPING))) && !noSuggestionsFromDictionaries) {
                 mSuggestionStripView.setToolbarVisibility(false);
             }
         }
@@ -1837,7 +1873,11 @@ public class LatinIME extends InputMethodService implements
     // interface
     @Override
     public void pickSuggestionManually(final SuggestedWordInfo suggestionInfo) {
+        if (clipEditor != null || translation != null) return;
         stopNatiqVoice(true);
+        if (translationAllowed() && !suggestionInfo.isKindOf(SuggestedWordInfo.KIND_TYPED)
+                && suggestionInfo.mApplicationSpecifiedCompletionInfo == null)
+            QuickText.accepted(mSettings.getCurrent(), suggestionInfo.mWord);
         final InputTransaction completeInputTransaction = mInputLogic.onPickSuggestionManually(
                 mSettings.getCurrent(), suggestionInfo,
                 mKeyboardSwitcher.getKeyboardCapsMode(),
@@ -1890,6 +1930,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void removeSuggestion(final String word) {
+        QuickText.suppress(mSettings.getCurrent(), word);
         mDictionaryFacilitator.removeWord(word);
     }
 

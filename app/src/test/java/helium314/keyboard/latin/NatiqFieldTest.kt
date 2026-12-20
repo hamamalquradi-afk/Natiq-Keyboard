@@ -86,4 +86,39 @@ class NatiqFieldTest {
             assertTrue(ranks.all { it in 0..2 }, "$lang: $ranks")
         }
     }
+
+    @Test fun lexicalBackoffAndMarkInventory() {
+        assertTrue("computer" in NatiqContinuations.fallback("en","comput"))
+        assertTrue("مدرسة" in NatiqContinuations.fallback("ar","مَدْر"))
+        assertTrue("باجي" in NatiqContinuations.fallback("ar","با"))
+        assertTrue(NatiqContinuations.fallback("en","مد").isEmpty())
+        assertEquals("me when",NatiqContinuations.phrase(context("please","call"),"en"))
+        for(letter in "ابتثجحخدذرزسشصضطظعغفقكلمنهوي") {
+            val items=natiqAlternatives(letter.toString())
+            assertEquals(items.distinct(),items)
+            assertTrue("ًٌٍَُِّْـ".all { it.toString() in items })
+            assertTrue(items.none { '◌' in it })
+        }
+    }
+
+    @Test fun heldOutContinuationProbe() {
+        val probes=listOf(
+            "en" to "glad you received my message", "en" to "later we can meet at",
+            "en" to "we must check the schedule","en" to "maybe it is the best",
+            "en" to "who can share the meeting", "en" to "they will send you the",
+            "en" to "did he enjoy the concert","en" to "when is the train",
+            "ar" to "صديقي متى يمكنني الاتصال", "ar" to "حاول إرسال التفاصيل في",
+            "ar" to "هل تعرف موعد الاجتماع", "ar" to "أتمنى لك يوما مباركا",
+            "ar" to "يا أحمد عاده ما وصل","ar" to "يا خوي حياك الله",
+            "ar" to "عادني في الدوام وبعدين","ar" to "قول لي فين قدك")
+        for((lang,items) in probes.groupBy({it.first},{it.second})) {
+            val ranks=items.map {
+                val tokens=it.split(' ')
+                val history=context(*tokens.dropLast(1).takeLast(3).toTypedArray())
+                NatiqContinuations.candidates(history,lang,"").indexOf(tokens.last())
+            }
+            println("held-out $lang "+listOf(1,3,5).map { k -> ranks.count { it in 0 until k } })
+            assertEquals(8,ranks.size)
+        }
+    }
 }

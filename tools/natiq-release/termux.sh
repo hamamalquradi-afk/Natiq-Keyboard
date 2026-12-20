@@ -7,8 +7,8 @@ expected=${1:?Expected SHA-256 of the unsigned APK}
 [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
 key="$HOME/natiq-secure/natiq-release.p12"
 cert=493606e11b2ded557fa7ee878f932ef20e6852d7a7501acdc4923ed41f512856
-unsigned=NATIQ-V1.0.4-unsigned.apk
-signed=NATIQ-V1.0.4-signed.apk
+unsigned=NATIQ-V1.0.5-unsigned.apk
+signed=NATIQ-V1.0.5-signed.apk
 tmp=$(mktemp -d)
 trap 'unlink "$tmp/input.apk" 2>/dev/null || :; unlink "$tmp/out.apk" 2>/dev/null || :; rmdir "$tmp" || :' EXIT
 # Only use the named member. Never extract paths from another archive.

@@ -1001,7 +1001,7 @@ class NatiqClipboardTest {
         }
         try {
             Database(context, name).use { upgraded ->
-                assertEquals(8, upgraded.readableDatabase.version)
+                assertEquals(9, upgraded.readableDatabase.version)
                 val dao = ClipboardDao(upgraded)
                 val row = dao.get(7)
                 assertEquals("محفوظ", row.text)
@@ -1036,7 +1036,7 @@ class NatiqClipboardTest {
             }
             Database(context, name).use {
                 val dao = ClipboardDao(it, ClipboardKeyProvider { key })
-                assertEquals(8, it.readableDatabase.version)
+                assertEquals(9, it.readableDatabase.version)
                 assertEquals("Pinned old caption", dao.get(7).text)
                 assertTrue(dao.get(7).isPinned)
                 assertEquals("old.png", dao.get(7).filename)
@@ -1516,5 +1516,35 @@ class NatiqClipboardTest {
             dao.listener = null
             dao.clear()
         }
+    }
+
+    @Test fun editedTitleAndFolderSurviveReopeningAndRemoval() {
+        val context=RuntimeEnvironment.getApplication()
+        val provider=ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 85 }, "AES") }
+        val name="n5-title.db"
+        try {
+            Database(context,name).use {
+                val dao=ClipboardDao(it,provider)
+                val folder=assertNotNull(dao.ensureFolder("Responses"))
+                dao.insertNewEntry(101,true,"old",null,null,null,folder.id)
+                val row=dao.textHistorySnapshot().single()
+                assertTrue(dao.recordTextSelection(row.entry,500))
+                assertEquals(ClipboardTextEdit.SAVED,dao.editText(row,"body",folder.id,"عنوان"))
+                assertTrue(dao.changeFolder(folder.id,"Replies"))
+            }
+            Database(context,name).use {
+                val dao=ClipboardDao(it,provider)
+                val folder=dao.folders().single()
+                assertEquals("Replies",folder.name)
+                val row=dao.textPage("عنوان",folder.id,false,ClipboardTextOrder.USED,0).single()
+                assertEquals("body",row.text)
+                assertTrue(row.entry.isPinned)
+                assertEquals(101L,row.copiedAt)
+                assertEquals(500L,row.lastUsedAt)
+                assertTrue(dao.changeFolder(folder.id,null))
+                assertEquals(null,dao.textHistorySnapshot().single().folderId)
+                assertEquals("عنوان",row.entry.title)
+            }
+        } finally { context.deleteDatabase(name) }
     }
 }

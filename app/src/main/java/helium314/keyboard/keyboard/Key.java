@@ -1134,7 +1134,7 @@ public class Key implements Comparable<Key> {
                     final java.util.LinkedHashMap<Integer,PopupKeySpec> marks = new java.util.LinkedHashMap<>();
                     for (PopupKeySpec spec : tempPopupKeys) {
                         if (spec.isArabicMark()) marks.putIfAbsent(spec.mCode, spec);
-                        else ordered.add(spec);
+                        else if (!ordered.contains(spec)) ordered.add(spec);
                     }
                     if (!marks.isEmpty()) {
                         if (tempPopupKeys[0].isArabicMark()) ordered.add(0, marks.remove(tempPopupKeys[0].mCode));

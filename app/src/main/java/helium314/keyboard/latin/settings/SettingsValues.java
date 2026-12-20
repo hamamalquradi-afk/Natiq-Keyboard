@@ -79,6 +79,7 @@ public class SettingsValues {
     public final boolean mShowsEmojiKey;
     public final boolean mShowsDpadKey;
     public final boolean mVarToolbarDirection;
+    public final SharedPreferences natiqPreferences;
     public final boolean mUsePersonalizedDicts;
     public final boolean mUseDoubleSpacePeriod;
     public final boolean mBlockPotentiallyOffensive;
@@ -182,6 +183,7 @@ public class SettingsValues {
         final InputMethodSubtype selectedSubtype = SubtypeSettings.INSTANCE.getSelectedSubtype(prefs);
 
         // Store the input attributes
+        natiqPreferences = prefs;
         mInputAttributes = inputAttributes;
 
         // Get the settings preferences

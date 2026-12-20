@@ -41,7 +41,7 @@ internal object AndroidClipboardKeyProvider : ClipboardKeyProvider {
 
 internal class ClipboardTextCrypto(private val key: SecretKey, purpose: Purpose = Purpose.TEXT) {
     internal enum class Purpose(val domain: String) {
-        TEXT("NATIQ/clipboard/text/v1/"), FOLDER("NATIQ/clipboard/folder/v1/"),
+        TITLE("NATIQ/clipboard/title/v1/"), TEXT("NATIQ/clipboard/text/v1/"), FOLDER("NATIQ/clipboard/folder/v1/"),
     }
 
     private val domain = purpose.domain.toByteArray(Charsets.UTF_8)

@@ -140,7 +140,7 @@ private val destinations=listOf(
             Settings.PREF_DELETE_SWIPE,Settings.PREF_TOUCHPAD_SENSITIVITY,Settings.PREF_SPACE_TO_CHANGE_LANG)
         "security"->listOf(Settings.PREF_ALWAYS_INCOGNITO_MODE,SettingsWithoutKey.BACKUP_RESTORE)
         else->listOf(helium314.keyboard.settings.screens.NATIQ_MANAGE_CLIPBOARD,helium314.keyboard.settings.screens.NATIQ_CLIPBOARD_LOCK,
-            Settings.PREF_ENABLE_CLIPBOARD_HISTORY,helium314.keyboard.latin.database.NATIQ_RETENTION,
+            Settings.PREF_ENABLE_CLIPBOARD_HISTORY,helium314.keyboard.latin.database.NATIQ_RETENTION,"n5_media",
             Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST,Settings.PREF_CLIPBOARD_USE_FILES,Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT)
     }
     SearchSettingsScreen(back,stringResource(title),emptyList()) {
@@ -236,6 +236,13 @@ private val destinations=listOf(
             val packs=LanguagePack.packs.filter { it.verified(it.folder(ctx)) }.joinToString { it.direction }
             val failure=ctx.prefs().getString("nr_failure",null)
             val error=when(failure) {
+                "n4_dns"->R.string.n4_dns
+                "n4_timeout"->R.string.n4_timeout
+                "n4_tls"->R.string.n4_tls
+                "n4_import_error"->R.string.n4_import_error
+                "n4_server"->R.string.n4_server
+                "n5_partial"->R.string.n5_partial
+                "n5_connect"->R.string.n5_connect
                 "nr_storage"->R.string.nr_storage
                 "nr_engine"->R.string.nr_engine
                 "nr_network"->R.string.nr_network
@@ -264,7 +271,11 @@ private val destinations=listOf(
             Button({ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                 type="text/plain";putExtra(Intent.EXTRA_TEXT,report)
             },null))},enabled=report.isNotBlank()) { Text(stringResource(R.string.nr_export)) }
-            OutlinedButton({ctx.prefs().edit().putLong("nr_clear_time",System.currentTimeMillis()).remove("nr_failure").apply();revision++}) {
+            OutlinedButton({
+                (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("NATIQ",report))
+            },enabled=report.isNotBlank()) { Text(stringResource(R.string.nr_copy)) }
+            OutlinedButton({ctx.prefs().edit().remove("n5_pair").putLong("nr_clear_time",System.currentTimeMillis()).remove("nr_failure").apply();revision++}) {
                 Text(stringResource(R.string.nr_clear))
             }
         }

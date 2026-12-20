@@ -94,6 +94,7 @@ class ClipboardDao internal constructor(
             null
         }
     }
+    private val titleKey = storageKey?.let { ClipboardTextCrypto(it, ClipboardTextCrypto.Purpose.TITLE) }
     private val crypto = storageKey?.let { ClipboardTextCrypto(it) }
     private val folderCrypto = storageKey?.let { ClipboardTextCrypto(it, ClipboardTextCrypto.Purpose.FOLDER) }
 
@@ -188,7 +189,7 @@ class ClipboardDao internal constructor(
     private fun loadCache() = mutableListOf<ClipboardHistoryEntry>().apply {
         db.readableDatabase.query(
             TABLE,
-            arrayOf(COLUMN_ID, COLUMN_TIMESTAMP, COLUMN_PINNED, COLUMN_TEXT, COLUMN_FILE, COLUMN_MIME_TYPE, COLUMN_FOLDER, COLUMN_CIPHER, COLUMN_LAST_USED),
+            arrayOf(COLUMN_ID, COLUMN_TIMESTAMP, COLUMN_PINNED, COLUMN_TEXT, COLUMN_FILE, COLUMN_MIME_TYPE, COLUMN_FOLDER, COLUMN_CIPHER, COLUMN_LAST_USED, "TITLE_CIPHER"),
             null,
             null,
             null,
@@ -211,7 +212,10 @@ class ClipboardDao internal constructor(
                     it.getStringOrNull(5)?.split('§')?.filter { it.isNotEmpty() },
                     if (it.isNull(6)) null else it.getLong(6),
                     if (it.isNull(8)) null else it.getLong(8),
-                ).also { entry -> boundText(entry, entry.text) })
+                ).also { entry ->
+                    boundText(entry, entry.text)
+                    if(!it.isNull(9)) entry.title=checkNotNull(titleKey).open(entry.id,it.getBlob(9))
+                })
             }
         }
         sort()
@@ -266,7 +270,7 @@ class ClipboardDao internal constructor(
 
     internal fun saveProtectedMedia(
         timestamp: Long, caption: String?, mimeTypes: List<String>, input: InputStream,
-        prefs: SharedPreferences, canAccess: () -> Boolean,
+        prefs: SharedPreferences, restoring:Boolean=false, canAccess: () -> Boolean,
     ): ClipboardHistoryEntry {
         val store = media ?: throw FileNotFoundException("Protected clipboard media unavailable")
         val types = mimeTypes.filter(::isClipboardImageMime).distinct()
@@ -285,7 +289,7 @@ class ClipboardDao internal constructor(
             return synchronized(this) {
                 if (!canAccess()) throw FileNotFoundException("Clipboard media unavailable")
                 if (duplicate != null && cache.any { it === duplicate }) {
-                    touchProtectedCopy(duplicate, timestamp, canAccess)
+                    if(!restoring) touchProtectedCopy(duplicate, timestamp, canAccess)
                     return@synchronized duplicate
                 }
                 val row = db.writableDatabase.transaction {
@@ -308,7 +312,7 @@ class ClipboardDao internal constructor(
                 retained = true
                 cache.add(row)
                 cache.sort()
-                deleteIfSizeExceeded(prefs)
+                if(!restoring) deleteIfSizeExceeded(prefs)
                 notifyUi { it.onClipsReset() }
                 row
             }
@@ -572,7 +576,7 @@ class ClipboardDao internal constructor(
         return getAll().sortedWith(if (order == ClipboardTextOrder.USED) byUse else copied)
             .asSequence().filter { it.filename == null && (folder == null || it.folderId == folder) }
             .mapNotNull { entry -> entry.text?.let { ClipboardTextRow(entry, it, entry.folderId) } }
-            .filter { filterClipboardText(listOf(it), query, folder, links).isNotEmpty() }
+            .filter { filterClipboardText(listOf(it), query, folder, links).isNotEmpty() || (!links && it.entry.title.contains(query.trim(),true)) }
             .drop(64 * page).take(65).toList()
     }
 
@@ -686,6 +690,7 @@ class ClipboardDao internal constructor(
         if (db.writableDatabase.update(TABLE, values, "$COLUMN_ID = ?", arrayOf(entry.id.toString())) != 1)
             return@synchronized false
         entry.lastUsedAt = whenSelected
+        notifyUi { it.onClipsReset() }
         historyRevision.update { it + 1 }
         true
     }
@@ -734,15 +739,40 @@ class ClipboardDao internal constructor(
         }
     }
 
+    internal fun changeFolder(id:Long, newName:String?):Boolean = synchronized(this) {
+        val key=folderCrypto ?: return@synchronized false
+        val list=protectedFolders ?: return@synchronized false
+        val item=list.firstOrNull { it.id==id } ?: return@synchronized false
+        val name=newName?.trim()
+        val args=arrayOf(id.toString())
+        if(name!=null) {
+            if(name.isBlank() || name.length>80 || name.any { Character.isISOControl(it) } ||
+                list.any { it.id!=id && folderNameKey(it.name)==folderNameKey(name) }) return@synchronized false
+            val v=ContentValues().apply { put(COLUMN_FOLDER_CIPHER,key.seal(id,name)) }
+            if(db.writableDatabase.update(FOLDER_TABLE,v,"ID=?",args)!=1) return@synchronized false
+            list[list.indexOf(item)]=ClipboardFolder(id,name)
+        } else {
+            db.writableDatabase.transaction {
+                update(TABLE,ContentValues().apply { putNull(COLUMN_FOLDER) },"FOLDER_ID=?",args)
+                check(delete(FOLDER_TABLE,"ID=?",args)==1)
+            }
+            list.remove(item)
+            cache.filter { it.folderId==id }.forEach { it.folderId=null }
+        }
+        notifyUi { it.onClipsReset() }
+        true
+    }
+
     internal fun editText(
-        row: ClipboardTextRow, newText: String, destination: Long? = row.folderId,
+        row: ClipboardTextRow, newText: String, destination: Long? = row.folderId, title:String=row.entry.title,
     ): ClipboardTextEdit = synchronized(this) {
         if (newText.isBlank() && newText != row.text) return@synchronized ClipboardTextEdit.EMPTY
         val entry = cache.firstOrNull { it === row.entry }
         if (entry == null || entry.filename != null || entry.text != row.text || entry.folderId != row.folderId)
             return@synchronized ClipboardTextEdit.STALE
         val textChanged = newText != row.text
-        if (!textChanged && destination == row.folderId) return@synchronized ClipboardTextEdit.SAVED
+        if(title.length>120 || title.any { Character.isISOControl(it) }) return@synchronized ClipboardTextEdit.UNAVAILABLE
+        if (!textChanged && destination == row.folderId && title==entry.title) return@synchronized ClipboardTextEdit.SAVED
         if (textChanged && cache.any { it !== entry && it.filename == null && it.matches(newText) })
             return@synchronized ClipboardTextEdit.DUPLICATE
         val changed = try {
@@ -751,6 +781,10 @@ class ClipboardDao internal constructor(
                 else if (textChanged) {
                     put(COLUMN_CIPHER, crypto.seal(entry.id, newText))
                     putNull(COLUMN_TEXT)
+                }
+                if(title!=entry.title) {
+                    if(title.isEmpty()) putNull("TITLE_CIPHER")
+                    else put("TITLE_CIPHER",checkNotNull(titleKey).seal(entry.id,title))
                 }
                 put(COLUMN_FOLDER, destination)
             }
@@ -767,6 +801,7 @@ class ClipboardDao internal constructor(
         if (changed != 1) return@synchronized ClipboardTextEdit.STALE
         entry.text = newText
         boundText(entry, newText)
+        entry.title=title
         entry.folderId = destination
         notifyUi { it.onClipsReset() }
         ClipboardTextEdit.SAVED
@@ -782,7 +817,12 @@ class ClipboardDao internal constructor(
                     if (!seen.add(clip.text)) continue
                     check(!locked())
                     val folder = clip.folder?.let { checkNotNull(ensureFolder(it)).id }
-                    insertNewEntry(clip.time, clip.pinned, clip.text, null, null, null, folder)
+                    insertNewEntry(clip.time, clip.pinned, clip.text, null, null, null, folder,clip.used)
+                    if(clip.title.isNotBlank()) {
+                        val row=cache.first { it.filename==null && it.matches(clip.text) }
+                        val values=ContentValues().apply { put("TITLE_CIPHER",checkNotNull(titleKey).seal(row.id,clip.title)) }
+                        check(update(TABLE,values,"ID=?",arrayOf(row.id.toString()))==1)
+                    }
                 }
                 check(!locked())
             }
@@ -849,12 +889,18 @@ class ClipboardDao internal constructor(
         lastClearOldClips = SystemClock.elapsedRealtime()
         val retentionTime = if (BuildConfig.NATIQ) {
             val minutes = retentionPrefs?.getInt(NATIQ_RETENTION, 0) ?: 0
-            if (!finiteRetention(minutes)) return
+            if (!finiteRetention(minutes) && !finiteRetention(retentionPrefs?.getInt("n5_media",0) ?: 0)) return
             minutes.toLong()
         } else Settings.getValues()?.mClipboardHistoryRetentionTime ?: 121L
         if (!BuildConfig.NATIQ && retentionTime > 120) return
         val minTime = System.currentTimeMillis() - retentionTime * 60 * 1000L
-        val toRemove = cache.filter { it.timeStamp < minTime && !it.isPinned && (!BuildConfig.NATIQ || it.filename == null) }
+        val media=retentionPrefs?.getInt("n5_media",0) ?: 0
+        val nowAt=System.currentTimeMillis()
+        val toRemove = cache.filter {
+            val policy=if(it.filename==null) retentionTime.toInt() else media
+            !it.isPinned && if(BuildConfig.NATIQ) finiteRetention(policy) && it.timeStamp<nowAt-policy*60000L
+                else it.timeStamp<minTime
+        }
         delete(toRemove)
         if (toRemove.isNotEmpty()) notifyUi { it.onClipsReset() }
     }

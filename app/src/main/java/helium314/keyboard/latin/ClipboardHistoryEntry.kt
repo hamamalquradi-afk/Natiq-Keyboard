@@ -30,6 +30,7 @@ class ClipboardHistoryEntry(
     folderId: Long? = null,
     lastUsedAt: Long? = null,
 ) : Comparable<ClipboardHistoryEntry> {
+    internal var title: String = ""
     var lastUsedAt: Long? = lastUsedAt
         internal set
 

@@ -462,7 +462,7 @@ public final class KeyboardSwitcher {
                 || mKeyboardViewWrapper == null || mKeyboardViewWrapper.getNatiqLayoutSelector() != null) return;
         final int[] layouts = {R.string.natiq_layout_typing, R.string.layout_symbols,
                 R.string.natiq_layout_computer, R.string.natiq_layout_programming, R.string.natiq_layout_math,
-                R.string.natiq_layout_diacritics, R.string.nx_translation, android.R.string.cancel};
+                R.string.natiq_layout_diacritics, R.string.n5_recent, R.string.nx_translation, android.R.string.cancel};
         final int decorationRows = canDecorateSelection ? 1 : 0;
         final int searchIndex = decorationRows;
         final int layoutStart = searchIndex + 1;
@@ -491,6 +491,10 @@ public final class KeyboardSwitcher {
         choices.setOnItemClickListener((list, row, index, id) -> {
             dismissNatiqLayoutSelector();
             if (index == items.length - 1) return;
+            if (index == items.length - 3) {
+                helium314.keyboard.latin.SymbolShelf.show(mLatinIME);
+                return;
+            }
             if (index == items.length - 2) {
                 translate.run();
                 return;

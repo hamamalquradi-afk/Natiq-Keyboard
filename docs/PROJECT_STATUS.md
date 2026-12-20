@@ -792,3 +792,19 @@ Base 8681102. Owner confirmed gallery, static and animated application, persiste
 - Translation uses pinned Mozilla 2.2 blobs. For a restricted CDN, use the three original links for one direction, transfer those files to the phone and select them together in Install from files. Verify both directions in airplane mode. Never send a draft to diagnose a transfer.
 - Compare the local continuation helper on the 24 cases in NatiqFieldTest. The sample overlaps seed material and measures regression coverage only. Provider microphone timing, mixed editor usage, landscape popups, energy and actual in-place upgrade remain field checks.
 - Check the two Actions runs at this revision for final gates. Owner signing only. No production acceptance based on source review.
+
+## NATIQ-MASTER-014 · 1.0.5 (4209)
+
+Base dd7648e. Integration only. The following is the change and verification ledger. Final pass/fail evidence belongs to the two Actions runs for the delivery SHA.
+
+| Gates | Change and check | Outstanding field evidence |
+|---|---|---|
+| 01–03 | Suggestions refresh on space, visible strip during typing, original GPL-3.0-only Arabic, Yemeni and English utterances in NatiqContinuations, prefix backoff, phrases, accepted-word preferences, suppression and shortcuts. NatiqFieldTest, InputLogicTest, writingSelectsCompletionsAndPredictsAcrossSpace. | Cross-app quality, device latency and regional coverage. |
+| 04–06 | DB 9 adds a nullable authenticated title, folder operations retain clips. Text selection time follows host acceptance. IME editor, merging and separate retention. NatiqClipboardTest and inlineEditorProtectsHostAndPastesOnlySelection. | OEM selection menus, large data, combined merge preview limited to 250000 characters and 64 other visible entries. |
+| 07 | PopupKeySpec identity removes repeated alternatives. Arabic letters retain َ ُ ِ ْ ّ ً ٌ ٍ ٰ ـ and letter variants. Layout selector opens recent, most used, currency and math rows. Host handles undo and redo. | Landscape, mixed-direction selection and host-specific undo. |
+| 08–10 | See TRANSLATION.md and NatiqRecoveryTest. Draft remains in memory for the same editor only, with a 90-second reuse window. | ARM64, device document providers and Samsung network. |
+| 11,15 | Archive v2 accepts v1, uses existing authenticated encryption and optional protected media, folders and titles. Photos and artwork share a 12 MiB budget. Preferences are grouped by key. External dictionary writes, media, settings and photos cannot share a single SQLite transaction. | Full device upgrade and interruption across stores. |
+| 12–14 | Existing speech, licensed artwork, attribution and keyboard layouts retained. Invalidate pending strip callbacks and inline editing on editor change. | Stress, battery, thermal and physical-device tests. |
+| 16–20 | CI validates focused and complete tests, API 26/31/35 and unsigned packaging. Owner certificate and installation remain local. | Production acceptance requires owner verification. |
+
+Exploratory suffix lookup comparison against dd7648e, using the same 16 held-out full sentences from NatiqFieldTest. Top 1/3/5 counts were 4/5/5 to 5/6/6 for English (8), 1/1/1 to 3/3/3 for MSA (4), 0/0/0 to 3/3/3 for Yemeni (4). Some shorter contexts overlap training. The small authored set measures the continuation component only. It cannot establish independent linguistic quality or end-to-end accuracy.

@@ -87,6 +87,7 @@ fun PreferencesScreen(
         Settings.PREF_ENABLE_CLIPBOARD_HISTORY,
         if (!clipboardHistoryEnabled) null else if (BuildConfig.NATIQ) NATIQ_RETENTION
             else Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME,
+        "n5_media".takeIf { BuildConfig.NATIQ && clipboardHistoryEnabled },
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST else null,
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_USE_FILES else null,
         if (clipboardHistoryEnabled && prefs.getBoolean(Settings.PREF_CLIPBOARD_USE_FILES, Defaults.PREF_CLIPBOARD_USE_FILES))
@@ -251,6 +252,14 @@ fun createPreferencesSettings(context: Context) = listOf(
         SwitchPreference(it, false)
     },
     Setting(context, NATIQ_RETENTION, R.string.clipboard_history_retention_time) { setting ->
+        val ctx = LocalContext.current
+        ListPreference(setting, listOf(
+            stringResource(R.string.natiq_hour) to 60, stringResource(R.string.natiq_six) to 360,
+            stringResource(R.string.natiq_day) to 1440, stringResource(R.string.natiq_week) to 10080,
+            stringResource(R.string.natiq_month) to 43200, stringResource(R.string.natiq_unlimited) to 0
+        ), 0) { ClipboardDao.getInstance(ctx)?.clearOldClips(true) }
+    },
+    Setting(context, "n5_media", R.string.n5_media) { setting ->
         val ctx = LocalContext.current
         ListPreference(setting, listOf(
             stringResource(R.string.natiq_hour) to 60, stringResource(R.string.natiq_six) to 360,

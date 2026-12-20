@@ -1,0 +1,31 @@
+<resources>
+    <string name="n5_connecting">جارٍ الاتصال بموزيلا…</string>
+    <string name="n5_connect">تعذّر الاتصال. تحقق من الشبكة أو استورد ملفًا موثوقًا.</string>
+    <string name="n5_partial">استجابة ناقصة. استأنف التنزيل أو استورد ملفًا موثوقًا.</string>
+    <string name="n5_pack">استيراد ملف موثوق</string>
+    <string name="n5_space">مساحة متاحة</string>
+    <string name="n5_media">مدة حفظ الصور واللقطات</string>
+    <string name="n5_conflict">تحقق من النص والعنوان والتكرار</string>
+    <string name="n5_save">حفظ أو تثبيت الدمج</string>
+    <string name="n5_merge">دمج</string>
+    <string name="n5_sep">الفاصل</string>
+    <string name="n5_order">تدوير الترتيب</string>
+    <string name="n5_title">عنوان اختياري</string>
+    <string name="n5_rename">تغيير الاسم</string>
+    <string name="n5_unfolder">حذف المجلد فقط</string>
+    <string name="n5_shortcuts">اختصارات النص</string>
+    <string name="n5_auto">توسيع عند المسافة</string>
+    <string name="n5_key">الاختصار</string>
+    <string name="n5_value">النص الكامل</string>
+    <string name="n5_search">بحث</string>
+    <string name="n5_clear">مسح</string>
+    <string name="n5_forget">مسح ترتيب الكلمات المتعلّم</string>
+    <string name="n5_chosen">الكلمات المختارة لتحسين الترتيب</string>
+    <string name="n5_general">الإعدادات العامة</string>
+    <string name="n5_languages">اللغات والتخطيطات</string>
+    <string name="n5_tools">شريط الأدوات</string>
+    <string name="n5_muted">الاقتراحات المخفية</string>
+    <string name="n5_stars">المفضلة</string>
+    <string name="n5_images">صور الحافظة المحمية (حد مشترك ١٢ م.ب)</string>
+    <string name="n5_recent">الرموز الأخيرة</string>
+</resources>

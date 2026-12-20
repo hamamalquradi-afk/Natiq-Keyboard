@@ -69,12 +69,17 @@ class TranslationModels:ComponentActivity() {
         var busy by remember { mutableStateOf(false) }
         var error by remember { mutableIntStateOf(0) }
         var phase by remember { mutableIntStateOf(R.string.nr_verify) }
+        var detail by remember { mutableStateOf("") }
         fun fail(e:Exception) {
+            detail=e.message?.takeIf { it.matches(Regex("HTTP [0-9]{3}")) } ?: e.javaClass.simpleName
+
             error=when {
+                e is java.net.ConnectException || e is java.net.NoRouteToHostException -> R.string.n5_connect
+                e.message=="Short download" || e.message=="HTTP 416" || e.message=="HTTP 206" -> R.string.n5_partial
                 e is java.net.UnknownHostException -> R.string.n4_dns
                 e is java.net.SocketTimeoutException -> R.string.n4_timeout
                 e is javax.net.ssl.SSLException -> R.string.n4_tls
-                e is SecurityException || e is IllegalArgumentException -> R.string.n4_import_error
+                e is java.io.EOFException || e is SecurityException || e is IllegalArgumentException -> R.string.n4_import_error
                 e.message?.startsWith("HTTP ")==true -> R.string.n4_server
                 else -> when(e.message) {
                 "Wi-Fi required" -> R.string.nx_wifi
@@ -84,7 +89,7 @@ class TranslationModels:ComponentActivity() {
                 else -> if(e is java.io.IOException) R.string.nr_network else R.string.mt_failed
             }
             }
-            prefs().edit().putString("nr_failure",resources.getResourceEntryName(error)).apply()
+            prefs().edit().putString("nr_failure",resources.getResourceEntryName(error)).putString("n5_pair",pack.direction).apply()
         }
         var amount by remember { mutableLongStateOf(0L) }
         suspend fun inspect() = withContext(Dispatchers.IO) {
@@ -104,7 +109,7 @@ class TranslationModels:ComponentActivity() {
         fun runTransfer(remove:Boolean, local:List<android.net.Uri>?=null) {
             if(active!=null)return
             error=0
-            phase=R.string.mt_download
+            phase=if(local==null)R.string.n5_connecting else R.string.nr_verify
             busy=true
             active=scope.launch {
                 try {
@@ -115,7 +120,7 @@ class TranslationModels:ComponentActivity() {
                                 pack.importFiles(this@TranslationModels,local) { amount=it }
                                 phase=R.string.nr_verify
                             }
-                            pack.install(this@TranslationModels,wifi,{phase=it}) { amount=it }
+                            pack.install(this@TranslationModels,wifi,{phase=it}) { amount=it;phase=R.string.mt_download }
                         }
                     }
                 } catch(e:CancellationException) { throw e }
@@ -129,6 +134,9 @@ class TranslationModels:ComponentActivity() {
                 }
             }
         }
+        val single=androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+        ) { uri -> if(uri!=null) runTransfer(false,listOf(uri)) }
         val picker=androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()
         ) { uris -> if(uris.isNotEmpty()) runTransfer(false,uris) }
@@ -136,7 +144,9 @@ class TranslationModels:ComponentActivity() {
         Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text(title,style=MaterialTheme.typography.titleLarge)
+        Text(android.text.format.Formatter.formatFileSize(this@TranslationModels,noBackupFilesDir.usableSpace)+" · "+stringResource(R.string.n5_space))
         val fraction=(amount.toFloat()/pack.bytes).coerceIn(0f,1f)
+        if(busy || error!=0)Text("$amount / "+pack.bytes+" B")
         Text("%.1f / %.1f MB · %d%%".format(amount/1e6,pack.bytes/1e6,(fraction*100).toInt()))
         Text(stringResource(when {
             busy || !checked -> phase
@@ -147,7 +157,7 @@ class TranslationModels:ComponentActivity() {
         }))
         LinearProgressIndicator(progress={fraction},modifier=Modifier.fillMaxWidth())
 
-        if(error!=0)Text(stringResource(error),color=MaterialTheme.colorScheme.error)
+        if(error!=0)Text(stringResource(error)+" · "+pack.direction+" · "+detail,color=MaterialTheme.colorScheme.error)
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             if(busy) TextButton({active?.cancel()}) { Text(stringResource(R.string.nx_pause)) }
             else {
@@ -161,6 +171,9 @@ class TranslationModels:ComponentActivity() {
             }
         }
         if(!ready && !busy) {
+            OutlinedButton({single.launch(arrayOf("*/*"))},enabled=checked && active==null) {
+                Text(stringResource(R.string.n5_pack)+" · "+pack.direction+".natiq")
+            }
             var show by remember { mutableStateOf(false) }
             TextButton({show=!show}) { Text(stringResource(R.string.n4_local)) }
             if(show) {

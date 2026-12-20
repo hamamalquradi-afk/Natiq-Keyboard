@@ -68,7 +68,7 @@ internal data class LanguagePack(val direction:String,val files:Map<String,Conte
             }
             override fun onServiceDisconnected(name:ComponentName) { reply.complete(false) }
         }
-        check(ctx.bindService(Intent(ctx,TranslationService::class.java),connection,Context.BIND_AUTO_CREATE))
+        if(!ctx.bindService(Intent(ctx,TranslationService::class.java),connection,Context.BIND_AUTO_CREATE)) throw java.io.IOException("Engine")
         try {
             if(withTimeoutOrNull(45000L) { reply.await() }!=true) throw java.io.IOException("Engine")
         } finally { ctx.unbindService(connection) }
@@ -78,7 +78,59 @@ internal data class LanguagePack(val direction:String,val files:Map<String,Conte
         verified(folder(ctx)) && run { probe(ctx,false);true }
     }
     // Use opaque document streams. Never trust an external filename or extract archives.
+    // A fixed, app-derived header and exactly three raw payloads. No archive paths or compression.
+    internal fun header() = buildString {
+        append("NATIQ-MT/1\nMozilla Firefox Translations 2.2\n")
+        append(direction.take(2)+" -> "+direction.takeLast(2)+"\n")
+        append("MPL-2.0 https://mozilla.org/MPL/2.0/ https://github.com/mozilla/translations\n")
+        files.toSortedMap().forEach { (key,f) ->
+            append("$key "+f.bytes+" "+f.hash+" "+f.url()+"\n")
+        }
+        append("\n")
+    }.toByteArray()
+
+    internal suspend fun unpack(ctx: Context, stream: java.io.InputStream, progress:(Long)->Unit) = lock.withLock {
+        val expected=header()
+        val input=java.io.DataInputStream(stream.buffered())
+        val actual=ByteArray(expected.size)
+        input.readFully(actual)
+        require(actual.contentEquals(expected))
+        val dir=File(ctx.noBackupFilesDir, "incoming-$direction")
+        if(dir.exists()) check(dir.deleteRecursively())
+        if(!dir.mkdirs() || dir.usableSpace<bytes+8388608L) throw java.io.IOException("Storage")
+        try {
+            val block=ByteArray(65536)
+            var done=0L
+            for((key,f) in files.toSortedMap()) {
+                var left=f.bytes
+                File(dir,key).outputStream().use { sink ->
+                    while(left>0) {
+                        currentCoroutineContext().ensureActive()
+                        val n=minOf(left,block.size.toLong()).toInt()
+                        input.readFully(block,0,n)
+                        sink.write(block,0,n)
+                        left-=n
+                        done+=n
+                        progress(done)
+                    }
+                    sink.fd.sync()
+                }
+            }
+            require(input.read()==-1)
+            if(!verified(dir)) throw java.io.IOException("Invalid digest")
+            currentCoroutineContext().ensureActive()
+            stage(ctx).mkdirs()
+            for(key in files.keys) check(File(dir,key).renameTo(File(stage(ctx),key)))
+        } finally { dir.deleteRecursively() }
+    }
+
     suspend fun importFiles(ctx:Context, documents:List<android.net.Uri>, progress:(Long)->Unit) {
+        if(documents.size==1) {
+            val uri=documents.single()
+            require(uri.scheme=="content")
+            requireNotNull(ctx.contentResolver.openInputStream(uri)).use { unpack(ctx,it,progress) }
+            return
+        }
         lock.withLock {
             require(documents.size == files.size && documents.all { it.scheme=="content" })
             val dir=stage(ctx)
