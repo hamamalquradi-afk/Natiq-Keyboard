@@ -107,6 +107,7 @@ private val destinations=listOf(
             Text(stringResource(R.string.ime_settings),style=MaterialTheme.typography.headlineSmall)
         }
         OutlinedTextField(search,{search=it.take(80)},Modifier.fillMaxWidth(),singleLine=true,
+            keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(showKeyboardOnFocus=false),
             label={Text(stringResource(R.string.nr_search))},shape=MaterialTheme.shapes.large)
         key(search.isEmpty()) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=12.dp),

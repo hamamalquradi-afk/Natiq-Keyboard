@@ -830,7 +830,7 @@ class NatiqClipboardSettingsTest {
                 node.text?.toString() == details || node.contentDescription?.toString() == details
             fun openReset() {
                 automation.waitForIdle(350,8000)
-                val action=checkNotNull(clickableAncestor(scrollToPreference(reset)))
+                val action=checkNotNull(clickableAncestor(awaitNode("visible restore appearance action") { label(it,reset) && clickableAncestor(it)!=null }))
                 assertEquals(app.packageName,action.packageName.toString())
                 if(!action.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(action)
                 awaitNode("full explicit appearance reset confirmation", ::isResetExplanation)
@@ -870,7 +870,13 @@ class NatiqClipboardSettingsTest {
         val appearanceRow = awaitNode("Appearance settings action") {
             label(it, appearance) && clickableAncestor(it) != null
         }
-        tap(checkNotNull(clickableAncestor(appearanceRow)))
+        val action=checkNotNull(clickableAncestor(appearanceRow))
+        if(!action.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(action)
+        // Never scroll the outgoing dashboard or skip the first appearance rows.
+        awaitNode("appearance style control after navigation") {
+            label(it,app.getString(R.string.theme_style)) && clickableAncestor(it)!=null
+        }
+        automation.waitForIdle(350,8000)
     }
 
     private fun openThemePicker() {
@@ -878,7 +884,7 @@ class NatiqClipboardSettingsTest {
         val appearance = app.getString(R.string.settings_screen_appearance)
         val palette = app.getString(R.string.theme_colors)
         automation.waitForIdle(250, 8_000)
-        val paletteRow = scrollToPreference(palette)
+        val paletteRow = awaitNode("visible theme palette action") { label(it,palette) && clickableAncestor(it)!=null }
         val control = checkNotNull(clickableAncestor(paletteRow))
         assertEquals(app.packageName, control.packageName.toString())
         if (android.os.Build.VERSION.SDK_INT != 26 ||

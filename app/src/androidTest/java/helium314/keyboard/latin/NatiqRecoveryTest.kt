@@ -159,6 +159,14 @@ class NatiqRecoveryTest {
                     }
                 } else click(close)
                 ui.waitForIdle(400,5000)
+                // Oreo may restore the IME over both dashboard labels after the test field regains focus.
+                if(Build.VERSION.SDK_INT==26) {
+                    inst.runOnMainSync {
+                        val imm=main.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                        imm.hideSoftInputFromWindow(main.window.decorView.windowToken,0)
+                    }
+                    ui.waitForIdle(350,5000)
+                }
                 if(it==0)shot("gallery-return")
                 node("return to dashboard") { it.text?.toString()==main.getString(R.string.nx_shortcuts) || it.text?.toString()==main.getString(R.string.nx_welcome) }
                 SystemClock.sleep(400)

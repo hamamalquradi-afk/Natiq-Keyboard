@@ -30,6 +30,7 @@ internal fun TestField() {
     // Deliberately ephemeral, including across recreation.
     var test by remember { mutableStateOf("") }
     OutlinedTextField(test, { test = it.take(2048) }, Modifier.fillMaxWidth(),
+            keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(showKeyboardOnFocus=false),
         label = { Text(stringResource(R.string.nx_try_keys)) }, maxLines = 3)
 }
 

@@ -417,7 +417,8 @@ internal fun Gallery(title: String, create:Boolean=false, close: () -> Unit) {
                 })
             }
         }
-        OutlinedTextField(query,{query=it.take(100)},Modifier.fillMaxWidth(),singleLine=true,label={Text(ctx.getString(R.string.natiq_ui_search)+" · "+rows.size)})
+        OutlinedTextField(query,{query=it.take(100)},Modifier.fillMaxWidth(),singleLine=true,
+            keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(showKeyboardOnFocus=false),label={Text(ctx.getString(R.string.natiq_ui_search)+" · "+rows.size)})
         if(busy || (catalog.isEmpty() && !degraded)) LinearProgressIndicator()
         if(degraded || (catalog.isNotEmpty() && catalog.size!=index.size)) TextButton({retry++}) {
             Text(ctx.getString(R.string.natiq_ui_cannot_load_or_validate_resource)+" · "+ctx.getString(R.string.nx_retry))
