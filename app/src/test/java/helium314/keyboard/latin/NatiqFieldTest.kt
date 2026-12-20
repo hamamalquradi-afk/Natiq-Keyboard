@@ -122,4 +122,38 @@ class NatiqFieldTest {
             assertEquals(8,ranks.size)
         }
     }
+
+    @Test fun broadArabicContinuations() {
+        val evening = "الخير الورد الفل العسل الجمال السعادة الحب الخيرات الهنا الدلع العوافي الشوق".split(' ')
+        val how = "حالك الحال يعني صحتك الوضع أمورك الجو كانت مابدك".split(' ')
+        assertEquals(evening, NatiqContinuations.candidates(context("مساء"), "ar", "").take(12))
+        assertEquals(how, NatiqContinuations.candidates(context("كيف"), "ar", "").take(9))
+        assertEquals(listOf("الورد"), NatiqContinuations.candidates(context("مَسَاء"), "ar", "الور"))
+        assertEquals("اليوم", NatiqContinuations.candidates(context("كيف", "حالك"), "ar", "").first())
+        assertTrue("أعرف" in NatiqContinuations.candidates(context("أشتي"), "ar", "اع"))
+        for (key in NatiqCommonWords.arabic.keys) {
+            val row = NatiqContinuations.candidates(context(key), "ar", "")
+            assertTrue(row.isNotEmpty() && row.size <= 50 && row.none { it.isBlank() || ' ' in it })
+            assertEquals(row.distinct(), row)
+        }
+    }
+
+    @Test fun pairLearningIsContextualAndReversible() {
+        val options = listOf("الخير", "الورد")
+        NatiqPairRank.clear()
+        try {
+            NatiqPairRank.update("مساء", "الورد", 1)
+            assertTrue(NatiqPairRank.scores("مساء", options).isEmpty())
+            NatiqPairRank.update("مساء", "الورد", 1)
+            assertEquals(2, NatiqPairRank.scores("مساء", options)["الورد"])
+            assertTrue(NatiqPairRank.scores("صباح", options).isEmpty())
+            NatiqPairRank.update("مساء", "الورد", -1)
+            assertTrue(NatiqPairRank.scores("مساء", options).isEmpty())
+            NatiqPairRank.update("مساء", "الورد", 1)
+            NatiqPairRank.forget("الورد")
+            assertTrue(NatiqPairRank.scores("مساء", options).isEmpty())
+        } finally {
+            NatiqPairRank.clear()
+        }
+    }
 }

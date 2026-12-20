@@ -181,30 +181,41 @@ internal object NatiqContinuations {
                     row[words[i]]=(row[words[i]] ?: 0)+1
                 }
             }
-            counts.mapValues { (_,row) -> row.keys.sortedByDescending { row[it] }.take(5) }
+            counts.mapValues { (_,row) -> row.keys.sortedByDescending { row[it] }.take(SuggestedWords.MAX_SUGGESTIONS) }
         }
     }
     private val marks=Regex("[ًٌٍَُِّْٰـ]")
     fun candidates(context: NgramContext, language: String, prefix: String): List<String> {
         val rules = when (language) { "ar" -> ar; "en" -> en; else -> return emptyList() }
         var phrase = ""
-        var result = ""
+        val common = if (language == "ar") NatiqCommonWords.arabic else NatiqCommonWords.english
+        val result = linkedMapOf<String,String>()
+        val contexts = mutableListOf<String>()
         for (distance in 1..3) {
             val word = context.getNthPrevWord(distance)?.toString() ?: break
             if (word.isBlank() || word.length > 32) break
-            val token=if(language=="ar") marks.replace(word,"") else word.lowercase()
+            val token = if (language == "ar") marks.replace(word, "") else word.lowercase()
             phrase = (token + " " + phrase).trimEnd()
-            val learned=transitions[language]?.get(phrase)
-            if (learned!=null && learned.any { matches(it,prefix) }) result=learned.joinToString(" ")
-            rules[phrase]?.takeIf { words -> words.split(' ').any { matches(it,prefix) } }?.let { result = it }
+            contexts.add(phrase)
         }
-        return result.split(' ').filter { matches(it,prefix) }
+        // Keep precise continuations first, then fill from progressively shorter contexts.
+        for (key in contexts.asReversed()) {
+            val broad = common[key] ?: if (language == "ar") aliases[folded(key)] else null
+            val options = broad.orEmpty() + rules[key]?.split(' ').orEmpty() + transitions[language]?.get(key).orEmpty()
+            for (item in options) {
+                if (matches(item, prefix)) result.putIfAbsent(folded(item), item)
+            }
+            if (language == "en" && result.isNotEmpty()) break
+        }
+        return result.values.take(SuggestedWords.MAX_SUGGESTIONS)
             .map { if (it == "i" || prefix.firstOrNull()?.isUpperCase() == true) it.replaceFirstChar { c -> c.uppercase() } else it }
     }
 
+    private val aliases by lazy { NatiqCommonWords.arabic.mapKeys { folded(it.key) } }
+
     private fun folded(word:String)=marks.replace(word.lowercase(),"").replace('أ','ا').replace('إ','ا')
         .replace('آ','ا').replace('ى','ي').replace('ة','ه')
-    private fun matches(word:String,prefix:String)=word.length>prefix.length && folded(word).startsWith(folded(prefix))
+    private fun matches(word:String,prefix:String)=prefix.isEmpty() || (folded(word).length > folded(prefix).length && folded(word).startsWith(folded(prefix)))
 
     private val lexicons by lazy {
         samples.mapValues { (_,lines) -> lines.trimIndent().split(' ','\n').groupingBy { it }.eachCount()
@@ -252,20 +263,26 @@ internal object NatiqContinuations {
         val extra=fallback(language,prefix)
         if (prefix.isNotEmpty() && preferred.isEmpty() && extra.isEmpty()) return
         val known = rows.mapTo(hashSetOf()) { it.mWord.lowercase() }
-        for (word in preferred+extra+listOfNotNull(if(prefix.isEmpty()) phrase(context,language) else null)) {
+        for (word in preferred + extra + listOfNotNull(if (language == "en" && prefix.isEmpty()) phrase(context,language) else null)) {
             if (known.add(word.lowercase())) rows.add(SuggestedWordInfo(word, "", 0,
                 if (prefix.isEmpty()) SuggestedWordInfo.KIND_PREDICTION else SuggestedWordInfo.KIND_COMPLETION,
                 Dictionary.DICTIONARY_HARDCODED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
         }
         // Stable sorting preserves native frequency and contextual ranking within each tier.
+        val order = preferred.mapIndexed { i, word -> word.lowercase() to i }.toMap()
         if(preferred.isNotEmpty() || rows.none { it.mWord.equals(prefix,true) }) rows.sortBy { item ->
             val completion = item.mWord.startsWith(prefix,true)
             when {
                 completion && item.mSourceDict.mDictType in personal -> 0
-                preferred.any { it.equals(item.mWord,true) } -> 1
-                completion -> 2
-                else -> 3
+                item.mWord.lowercase() in order -> 1 + order.getValue(item.mWord.lowercase())
+                completion -> 1 + order.size
+                else -> 2 + order.size
             }
+        }
+        if (prefix.isEmpty() && rows.isNotEmpty()) {
+            val weights = NatiqPairRank.scores(helium314.keyboard.latin.settings.Settings.getValues(),
+                context, rows.map { it.mWord })
+            if (weights.isNotEmpty()) rows.sortByDescending { weights[it.mWord] ?: 0 }
         }
         if (rows.size > SuggestedWords.MAX_SUGGESTIONS) rows.subList(SuggestedWords.MAX_SUGGESTIONS, rows.size).clear()
     }

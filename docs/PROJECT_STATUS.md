@@ -808,3 +808,9 @@ Base dd7648e. Integration only. The following is the change and verification led
 | 16–20 | CI validates focused and complete tests, API 26/31/35 and unsigned packaging. Owner certificate and installation remain local. | Production acceptance requires owner verification. |
 
 Exploratory suffix lookup comparison against dd7648e, using the same 16 held-out full sentences from NatiqFieldTest. Top 1/3/5 counts were 4/5/5 to 5/6/6 for English (8), 1/1/1 to 3/3/3 for MSA (4), 0/0/0 to 3/3/3 for Yemeni (4). Some shorter contexts overlap training. The small authored set measures the continuation component only. It cannot establish independent linguistic quality or end-to-end accuracy.
+
+## 2026-12-20 — Next-word expansion (isolated task branch from f79aebe1)
+
+Added authored one-word continuations for 159 Arabic and 50 English keys. Arabic merges shorter contexts after exact matches. Pair reordering uses bounded process memory after two eligible commits. Native history remains the only persistent typing model. Existing strip choices and suppression remain in effect.
+
+Data checks only: 2,026 Arabic and 450 English distinct key/candidate pairs, requested مساء and كيف prefixes in order. Added Kotlin regression tests for ordering, filtering, context, and unlearning. No local Kotlin/Android toolchain or workflow run for the base SHA here. Unit, full gates, privacy field checks and physical IME verification pending. No APK built.

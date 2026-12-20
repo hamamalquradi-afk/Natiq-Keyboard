@@ -480,6 +480,11 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
     override fun unlearnFromUserHistory(word: String, ngramContext: NgramContext,
                     timeStampInSeconds: Long, event: DictionaryFacilitator.UnlearnEvent) {
+        if (event == DictionaryFacilitator.UnlearnEvent.BACKSPACE) {
+            ngramContext.getNthPrevWord(1)?.let { NatiqPairRank.update(it.toString(), word, -1) }
+        } else {
+            NatiqPairRank.forget(word)
+        }
         // TODO: Decide whether or not to remove the word on BACKSPACE.
         if (event != DictionaryFacilitator.UnlearnEvent.BACKSPACE) {
             currentlyPreferredDictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY)?.removeUnigramEntryDynamically(word)
@@ -592,12 +597,14 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
     private fun isBlacklisted(word: String): Boolean = dictionaryGroups.any { it.isBlacklisted(word) }
 
     override fun removeWord(word: String) {
+        NatiqPairRank.forget(word)
         for (dictionaryGroup in dictionaryGroups) {
             dictionaryGroup.removeWord(word)
         }
     }
 
     override fun clearUserHistoryDictionary(context: Context) {
+        NatiqPairRank.clear()
         for (dictionaryGroup in dictionaryGroups) {
             dictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY)?.clear()
         }
