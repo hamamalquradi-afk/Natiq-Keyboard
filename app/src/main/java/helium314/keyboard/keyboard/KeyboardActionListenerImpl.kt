@@ -33,6 +33,11 @@ import helium314.keyboard.latin.utils.prefs
 import kotlin.math.abs
 
 class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inputLogic: InputLogic) : KeyboardActionListener {
+    override fun dismissBySwipe(): Boolean {
+        if (!latinIME.canDismissFromKeys()) return false
+        latinIME.requestHideSelf(0)
+        return true
+    }
 
     private val connection = inputLogic.mConnection
     private val emojiAltPhysicalKeyDetector by lazy { EmojiAltPhysicalKeyDetector(latinIME.resources) }
@@ -254,6 +259,28 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun onLongPressAlphaSymbolForNumpad() {
         keyboardSwitcher.onLongPressAlphaSymbolForNumpad()
+    }
+
+    fun adjustWord(expand:Boolean) {
+        val start=connection.expectedSelectionStart
+        val end=connection.expectedSelectionEnd
+        if(start<0 || end<start) return
+        val span=(if(expand) connection.getTextBeforeCursor(1024,0)
+            else connection.getSelectedText(0))?.toString() ?: return
+        if(span.isBlank()) return
+        val iterator=java.text.BreakIterator.getWordInstance()
+        iterator.setText(span)
+        var pos=if(expand) iterator.last() else iterator.first()
+        while(true) {
+            val next=if(expand)iterator.previous() else iterator.next()
+            if(next==java.text.BreakIterator.DONE) return
+            val word=span.substring(minOf(pos,next),maxOf(pos,next))
+            pos=next
+            if(word.any { it.isLetterOrDigit() }) break
+        }
+        if(expand && pos==0 && start>span.length) return
+        val target=if(expand) start-span.length+pos else start+pos
+        if(target in 0..end) connection.setSelection(target,end)
     }
 
     fun adjustSelection(expand:Boolean) {

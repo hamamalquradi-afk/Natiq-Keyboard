@@ -3,9 +3,19 @@ package helium314.keyboard.latin
 
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.natiqAlternatives
 import helium314.keyboard.latin.database.finiteRetention
+import helium314.keyboard.keyboard.MainKeyboardView.DismissGesture
 import kotlin.test.*
 
 class NatiqFieldTest {
+    @Test fun downwardIntent() {
+        assertFalse(DismissGesture.deliberate(2f, 15f, 64f, 70))
+        assertFalse(DismissGesture.deliberate(60f, 68f, 64f, 90))
+        assertFalse(DismissGesture.deliberate(0f, -92f, 64f, 180))
+        assertFalse(DismissGesture.deliberate(0f, 92f, 64f, 500))
+        assertTrue(DismissGesture.deliberate(-7f, 72f, 64f, 180))
+        assertTrue("hello" in NatiqContinuations.fallback("en", "hell"))
+    }
+
     private fun context(vararg words: String) = NgramContext(*words.reversed().map { NgramContext.WordInfo(it) }.toTypedArray())
 
     @Test fun fieldLexiconAndMultilingualPhrases() {
@@ -23,8 +33,24 @@ class NatiqFieldTest {
         assertTrue("you very much" in NatiqContinuations.candidates(context("thank"),"en",""))
     }
 
+    @Test fun field107SuffixesAndSymbols() {
+        for((key,value) in mapOf("مساء" to "الورد والياسمين","كيف" to "حالك اليوم",
+            "السلام" to "عليكم ورحمة الله وبركاته","الحمد" to "لله رب العالمين")) {
+            val options=NatiqContinuations.candidates(context(key),"ar","")
+            assertTrue(value in options)
+            assertEquals(options.distinct(),options)
+            assertFalse(options.any { it.startsWith("$key ") })
+        }
+        for((prefix,target) in mapOf("صبا" to "صباح","المستش" to "المستشفى","الجام" to "الجامعة",
+            "translat" to "translation","applic" to "application","keybo" to "keyboard"))
+            assertTrue(target in NatiqContinuations.fallback(if(prefix.first() in 'a'..'z')"en" else "ar",prefix))
+        val shelf=SymbolShelf.groups.values.flatten()
+        assertTrue(listOf("??","/*","*/","<!--","-->","/=","*=","٪","٫","٬").all { it in shelf })
+    }
+
     @Test fun symbolInventoryAndLogicalLines() {
         val inventory=SymbolShelf.groups.values.flatten()
+        assertEquals(inventory.distinct(), inventory)
         for (v in (33..126).map { it.toChar() }.filterNot { it.isLetterOrDigit() })
             assertTrue(v.toString() in inventory)
         SymbolShelf.groups.values.forEach { assertEquals(it.distinct(),it) }

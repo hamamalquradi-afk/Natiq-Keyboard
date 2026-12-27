@@ -148,7 +148,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
                                 val tab=row.getChildAt(j) as TextView
                                 tab.isSelected=i==j
                                 tab.alpha=if(i==j) 1f else .74f
-                                tab.setTypeface(null,if(i==j) 1 else 0)
+                                tab.setTypeface(null, if (i == j) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
                             }
                         }
                     }
@@ -195,6 +195,31 @@ class ClipboardHistoryView @JvmOverloads constructor(
         setLayerType(LAYER_TYPE_HARDWARE, null)
     }
 
+    private val retryHistory = Runnable {
+        if (isShown && clipboardRecyclerView.adapter === clipboardAdapter) refreshPreviewHistory()
+    }
+
+    private fun updateHistoryState() {
+        removeCallbacks(retryHistory)
+        val state = clipboardHistoryManager.historyState()
+        val message = when (state) {
+            ClipboardHistoryManager.HistoryState.LOCKED -> R.string.n7_locked
+            ClipboardHistoryManager.HistoryState.UNAVAILABLE -> R.string.n7_unavailable
+            ClipboardHistoryManager.HistoryState.LOADING -> R.string.n7_loading
+            ClipboardHistoryManager.HistoryState.RETRY -> R.string.n7_retry
+            else -> R.string.nx_empty
+        }
+        placeholderView.setText(message)
+        if (message == R.string.n7_locked || message == R.string.n7_unavailable) {
+            clipboardAdapter.clearPreviewHistory()
+            clipboardAdapter.notifyDataSetChanged()
+        } else if (message == R.string.nx_empty) {
+            clipboardAdapter.refreshPreviewHistory()
+        } else {
+            postDelayed(retryHistory, if (message == R.string.n7_loading) 400L else 2000L)
+        }
+    }
+
     fun startClipboardHistory(
             historyManager: ClipboardHistoryManager,
             keyVisualAttr: KeyVisualAttributes?,
@@ -220,7 +245,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
             setTextColor(params.mTextColor)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, params.mLabelSize.toFloat() * 2)
         }
-        if (BuildConfig.NATIQ) clipboardAdapter.refreshPreviewHistory()
+        if (BuildConfig.NATIQ) updateHistoryState()
         clipboardRecyclerView.apply {
             adapter = clipboardAdapter
             val keyboardWidth = ResourceUtils.getKeyboardWidth(context, settings.current)
@@ -248,6 +273,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     fun stopClipboardHistory() {
+        removeCallbacks(retryHistory)
         if (!this::clipboardAdapter.isInitialized) return
         clipboardRecyclerView.adapter = null
         clipboardHistoryManager.detachHistoryListener(this)
@@ -293,7 +319,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         if (clipboardRecyclerView.isComputingLayout) {
             clipboardRecyclerView.post { refreshPreviewHistory() }
         } else {
-            clipboardAdapter.refreshPreviewHistory()
+            updateHistoryState()
         }
     }
 

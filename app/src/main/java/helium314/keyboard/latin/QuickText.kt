@@ -25,6 +25,11 @@ object QuickText {
         val pair = (3 downTo 2).map { context.getNthPrevWord(it)?.toString()?.lowercase() ?: return }
         if (pair.any { it.length !in 2..28 || !it.all(Char::isLetter) }) return
         val p = s.natiqPreferences
+        val third=context.getNthPrevWord(1)?.toString()?.lowercase()
+        if (third != null && third.length in 2..28 && third.all(Char::isLetter)) {
+            val recent=p.getString("n7_triples","").orEmpty().lineSequence().filter { it.isNotBlank() }.take(191)
+            p.edit().putString("n7_triples",(sequenceOf((pair+third).joinToString(" "))+recent).joinToString("\n")).apply()
+        }
         val history = p.getString("n6_history","").orEmpty().lineSequence().filter { it.isNotBlank() }.take(255)
         p.edit().putString("n6_history", (sequenceOf(pair.joinToString(" ")) + history).joinToString("\n")).apply()
     }
@@ -32,11 +37,20 @@ object QuickText {
     fun adaptive(s:SettingsValues, context:NgramContext, prefix:String):List<String> {
         if (!learns(s)) return emptyList()
         val prev = context.getNthPrevWord(1)?.toString()?.lowercase() ?: return emptyList()
-        return s.natiqPreferences.getString("n6_history","").orEmpty().lineSequence()
+        val prior=context.getNthPrevWord(2)?.toString()?.lowercase()
+        val phrases=s.natiqPreferences.getString("n7_triples","").orEmpty().lineSequence()
+            .mapNotNull { line -> when {
+                prior!=null && line.startsWith("$prior $prev ") -> line.substringAfterLast(' ')
+                line.startsWith("$prev ") -> line.substringAfter(' ')
+                else -> null
+            } }.filter { it.length>prefix.length && it.startsWith(prefix,true) }
+            .groupingBy { it }.eachCount().filterValues { it>=2 }.entries.sortedByDescending { it.value }.map { it.key }
+        val pairs=s.natiqPreferences.getString("n6_history","").orEmpty().lineSequence()
             .filter { it.startsWith("$prev ") }.map { it.substringAfter(' ') }
             .filter { it.length > prefix.length && it.startsWith(prefix,true) }
             .groupingBy { it }.eachCount().filterValues { it >= 2 }.entries.sortedByDescending { it.value }
             .map { it.key }.take(5)
+        return (phrases+pairs).distinct().take(8)
     }
 
     // Store only explicitly selected words. Limit the set and never save the surrounding text.

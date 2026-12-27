@@ -32,7 +32,9 @@ fun createPopupKeysArray(popupSet: PopupSet<*>?, params: KeyboardParams, label: 
         when (type) {
             POPUP_KEYS_NUMBER -> popupSet?.numberLabel?.let { popupKeys.add(it) }
             POPUP_KEYS_LAYOUT -> popupSet?.getPopupKeyLabels(params)?.let { popupKeys.addAll(it) }
-            POPUP_KEYS_SYMBOLS -> popupSet?.symbol?.let { popupKeys.add(it) }
+            POPUP_KEYS_SYMBOLS -> if (!helium314.keyboard.latin.BuildConfig.NATIQ ||
+                label.singleOrNull()?.let { it in 'ء'..'ي' && it.isLetter() } != true)
+                popupSet?.symbol?.let { popupKeys.add(it) }
             POPUP_KEYS_LANGUAGE -> params.mLocaleKeyboardInfos.getPopupKeys(label)?.let { popupKeys.addAll(it) }
             POPUP_KEYS_LANGUAGE_PRIORITY -> params.mLocaleKeyboardInfos.getPriorityPopupKeys(label)?.let { popupKeys.addAll(it) }
         }
@@ -56,9 +58,22 @@ fun createPopupKeysArray(popupSet: PopupSet<*>?, params: KeyboardParams, label: 
 
     val array = popupKeys.toTypedArray()
     for (i in array.indices) {
-        array[i] = transformLabel(array[i], params)
+        // Literal bracket shortcuts on alphabetic keys must emit the shown code point.
+        if (!(helium314.keyboard.latin.BuildConfig.NATIQ && label.singleOrNull()?.isLetter()==true &&
+                array[i].singleOrNull()?.let { it in "()[]{}<>" }==true))
+            array[i] = transformLabel(array[i], params)
     }
-    return array
+    if (!helium314.keyboard.latin.BuildConfig.NATIQ || label.singleOrNull()?.isLetter()!=true) return array
+    // Compare outputs after merging and transforming all popup sources.
+    val arabicLetter = label.singleOrNull()?.let { it in 'ء'..'ي' && it.isLetter() } == true
+    return array.mapNotNull { spec ->
+        val out = spec.substringAfterLast('|').removePrefix("◌")
+        if (arabicLetter && out.isNotEmpty() && out.all { it in 'ً'..'ٕ' || it == 'ٰ' }) {
+            if (out !in listOf("َ","ُ","ِ","ّ")) return@mapNotNull null
+            out
+        } else spec
+    }.distinctBy { if (it.startsWith("!") || it.endsWith("|")) it else it.substringAfterLast('|') }
+        .takeIf { it.isNotEmpty() }?.toTypedArray()
 }
 
 fun getHintLabel(popupSet: PopupSet<*>?, params: KeyboardParams, label: String): String? {

@@ -115,6 +115,7 @@ public interface KeyboardActionListener {
      * Called when the user performs a horizontal or vertical swipe gesture
      * on the space bar.
      */
+    default boolean dismissBySwipe() { return false; }
     boolean onHorizontalSpaceSwipe(int steps);
     boolean onVerticalSpaceSwipe(int steps);
     void onEndSpaceSwipe();

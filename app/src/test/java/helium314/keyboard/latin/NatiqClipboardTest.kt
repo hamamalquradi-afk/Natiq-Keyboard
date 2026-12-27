@@ -721,6 +721,31 @@ class NatiqClipboardTest {
         }
     }
 
+    @Test fun encryptedTenThousandRowsSurviveRetryAndReopen() {
+        val ctx=RuntimeEnvironment.getApplication()
+        val name="natiq-107-bulk.db"
+        val key=ClipboardKeyProvider { SecretKeySpec(ByteArray(32) { 9 }, "AES") }
+        val rows=(1..10001).map { helium314.keyboard.latin.database.SavedClip("سجل $it",it%100==0,it.toLong(),null) }
+        try {
+            Database(ctx,name).use { db ->
+                val dao=ClipboardDao(db,key,ctx)
+                dao.mergeBackup(rows.take(1)) { false }
+                var checks=0
+                val failure=runCatching { dao.mergeBackup(rows) { ++checks>20 } }
+                assertTrue(failure.isFailure)
+                assertEquals(1,dao.count())
+                dao.mergeBackup(rows) { false }
+                dao.mergeBackup(rows) { false }
+                assertEquals(10001,dao.count())
+            }
+            Database(ctx,name).use { db ->
+                val dao=ClipboardDao(db,key,ctx)
+                assertEquals(rows.map { it.text }.toSet(),dao.textHistorySnapshot().map { it.text }.toSet())
+                assertEquals(100,dao.getAll().count { it.isPinned })
+            }
+        } finally { ctx.deleteDatabase(name) }
+    }
+
     @Test fun fieldRetentionIsOptInAndPreservesPinnedCiphertextAcrossReopen() {
         val context = RuntimeEnvironment.getApplication()
         val pref = helium314.keyboard.latin.database.NATIQ_RETENTION

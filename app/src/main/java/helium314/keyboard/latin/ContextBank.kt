@@ -327,11 +327,111 @@ internal object ContextBank {
     "عايز|أعرف|أقول",
     "شلون|حالكم|الشغل",
     )
+    // Original NATIQ conversation examples (GPL-3.0-only), separate from evaluation.
+    private val sentences = """
+        مساء الخير والبركة على الجميع
+        مساء الورد والياسمين يا غالي
+        صباح الخير يا أهل اليمن
+        كيف حالك اليوم يا أخي
+        كيف أصبحت يا صاحبي
+        كيف أمسيت اليوم
+        كيف أمورك مع الشغل
+        إيش الأخبار عندكم اليوم
+        إيش معك من جديد
+        إيش تسوي في البيت
+        إيش حصل معك أمس
+        وين أنت الحين
+        وينك يا رجال
+        فينك من زمان
+        قدك بخير يا غالي
+        عادك في الطريق
+        عادني في العمل
+        ما بش مشكلة يا صاحبي
+        ما عليك إلا العافية
+        أشتي أروح السوق بكرة
+        اشتي أعرف متى با تجي
+        دحين أنا عند الباب
+        الحين باتصل بك
+        تمام الله يسعدك
+        الله يحفظك من كل شر
+        الله يعافيك يا طيب
+        تسلم يا غالي
+        يعطيك العافية على المساعدة
+        جزاك الله خير الجزاء
+        حياك الله يا هلا
+        على عيني وراسي
+        من عيوني يا حبيب
+        با نلتقي بعد صلاة المغرب
+        قد وصلنا إلى صنعاء
+        متى با تسافر عدن
+        سلم لي على الأهل
+        في انتظار ردكم الكريم
+        يرجى التأكد من صحة البيانات
+        نود أن نشكركم على تعاونكم
+        حسب ما ورد في التقرير
+        أعلن عن بدء العمل في المشروع
+        من أجل تحقيق التنمية المستدامة
+        في إطار التعاون بين البلدين
+        من ناحية أخرى أكد أن
+        على الرغم من أن الوضع
+        في وقت سابق من هذا العام
+        في منطقة الشرق الأوسط
+        عدد من الدول العربية
+        من قبل الحكومة في البلاد
+        في نهاية الأسبوع الماضي
+        خلال الفترة الماضية تم تنفيذ
+        في الوقت الذي أكد فيه
+        في حين أن هناك
+        إلى أن هذه الخطوة
+        من المقرر أن يبدأ
+        لا بد من وجود
+        من الممكن أن يكون
+        this is a good idea
+        thank you for your time
+        could you please send me the address
+        let me know when you arrive
+        i am on my way home
+        can we talk about this later
+        i have a question about the meeting
+        please check your email
+        see you in the morning
+    """.trimIndent()
+
+    val chains by lazy {
+        val table=mutableMapOf<String,MutableMap<String,Int>>()
+        fun add(key:String,next:String) {
+            val row=table.getOrPut(key){ linkedMapOf() }
+            row[next]=(row[next] ?: 0)+1
+        }
+        for(line in sentences.lines()) {
+            val words=line.split(' ')
+            for(i in 1 until words.size) for(n in 1..minOf(3,i))
+                add(words.subList(i-n,i).joinToString(" "),words[i])
+        }
+        for((context,values) in index) {
+            val parts=context.split(' ')
+            for(i in 1 until parts.size) add(parts.take(i).joinToString(" "),parts[i])
+            if(parts.size>1) values.take(3).forEach { add(parts.last(),it) }
+            for(v in values) if(' ' in v) add(context+" "+v.substringBefore(' '),v.substringAfter(' '))
+        }
+        table.mapValues { (_,row)->row.keys.sortedByDescending { row[it] }.take(12) }
+    }
     val index by lazy {
-        records.associate { it.substringBefore('|') to it.substringAfter('|').split('|') }
+        val rows=records.associate { it.substringBefore('|') to it.substringAfter('|').split('|') }.toMutableMap()
+        fun extend(key:String, words:String) {
+            rows[key]=(words.split('|')+rows[key].orEmpty()).distinct()
+        }
+        extend("مساء","الخير|الورد|الفل|العسل|الجمال|السعادة|الحب|الخيرات|الهنا|الدلع|العوافي|الشوق|النور|الياسمين|السرور|الورد والياسمين|الخير والبركة|الفل والياسمين|السعادة والرضا")
+        extend("كيف","حالك|الحال|صحتك|الوضع|أمورك|الجو|أخبارك|كانت|يعني|أقدر|أستطيع|ممكن|نعمل|صار|وصلت|أحوالك|الدراسة|الشغل|حالكم|حالك اليوم|الأمور|معك|أصبحت|أمسيت")
+        extend("صباح","الخير|النور|الورد|الفل|العسل|السعادة|الجمال|الخير والبركة|الورد والياسمين")
+        extend("السلام","عليكم|عليكم ورحمة الله|عليكم ورحمة الله وبركاته")
+        extend("الحمد","لله|لله رب العالمين")
+        extend("إيش","الأخبار|معك|تسوي|حصل")
+        extend("ايش","الأخبار|معك|تسوي|حصل")
+        rows
     }
     val vocabulary by lazy {
-        (index.keys + index.values.flatten() + listOf("مستشفى مستشفيات جامعة جامعات باقول قدنا كيفك وينك تمام خلاص","beautiful beautifully computer computing"))
+        (index.keys + index.values.flatten() + sentences.lines() + listOf("المستشفى الجامعة translation keyboard application hello morning") + listOf("مستشفى مستشفيات جامعة جامعات باقول قدنا كيفك وينك تمام خلاص","beautiful beautifully computer computing"))
             .flatMap { it.split(' ') }.distinct().groupBy { it.firstOrNull()?.lowercaseChar() }
     }
 }

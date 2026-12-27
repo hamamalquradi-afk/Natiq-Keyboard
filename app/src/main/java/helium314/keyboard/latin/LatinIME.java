@@ -179,6 +179,18 @@ public class LatinIME extends InputMethodService implements
                         values.mInputAttributes.mIsPasswordField);
     }
 
+    public boolean canDismissFromKeys() {
+        return translation == null && clipEditor == null && isInputViewShown();
+    }
+
+    public void adjustWord(boolean expand) {
+        if (!translationAllowed() || translation != null || clipEditor != null) return;
+        stopNatiqVoice(true);
+        mInputLogic.finishInput();
+        if (mKeyboardActionListener instanceof helium314.keyboard.keyboard.KeyboardActionListenerImpl keys)
+            keys.adjustWord(expand);
+    }
+
     public void adjustSelection(boolean expand) {
         if (!translationAllowed() || translation != null || clipEditor != null) return;
         stopNatiqVoice(true);
@@ -186,6 +198,8 @@ public class LatinIME extends InputMethodService implements
         if (mKeyboardActionListener instanceof helium314.keyboard.keyboard.KeyboardActionListenerImpl keys)
             keys.adjustSelection(expand);
     }
+
+    SuggestionStripView translationStrip() { return mSuggestionStripView; }
 
     public void openTranslation() {
         if (mInputView == null || translation != null || clipEditor != null) return;

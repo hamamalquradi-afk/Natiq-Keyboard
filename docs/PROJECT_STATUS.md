@@ -1,5 +1,7 @@
 # NATIQ — V1 current execution checkpoint
 
+See [1.0.7 field recovery](NATIQ-V1.0.7-RECOVERY-STATUS.md) for the current integration batch. Earlier entries below describe historical checkpoints.
+
 2026-12-10 · F1 active · base 9650a306a24e4ab6e04ee44cee2889c90f94bb88 · branch integration/natiq-v1.0-simple-first
 
 - Main bdb2eeaff66d0603c4927c65e159a906c6a1e9b1 unchanged. Historical P00 is not accepted; official recovery and this integration remain isolated.

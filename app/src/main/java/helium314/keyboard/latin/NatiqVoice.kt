@@ -216,6 +216,8 @@ internal class NatiqVoice @JvmOverloads constructor(
     }
 
     private inner class Callbacks(private val id: Long) : RecognitionListener {
+        private var lastSegment = ""
+        private var lastSegmentAt = 0L
         override fun onReadyForSpeech(params: Bundle?) {
             if (!callbackAllowed(id)) return
             ime.showNatiqVoiceStatus(true, R.string.natiq_voice_speak)
@@ -247,6 +249,10 @@ internal class NatiqVoice @JvmOverloads constructor(
             if (!callbackAllowed(id)) return
             val value = candidate(results)
             if (value.isEmpty()) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (value == lastSegment && !text.hasPartial && now-lastSegmentAt < 300L) return
+            lastSegment = value
+            lastSegmentAt = now
             segmented = true
             commit(value)
             if (!active) return

@@ -68,12 +68,13 @@ import helium314.keyboard.settings.preferences.Preference
             val history=(values["n6_history"] as? String).orEmpty().lines().filter { it.isNotBlank() }
             history.distinct().filter { it.contains(query,true) }.take(12).forEach { pair ->
                 TextButton({
-                    prefs.edit().putString("n6_history",history.filterNot { it==pair }.joinToString("\n")).apply()
+                    prefs.edit().putString("n7_triples",prefs.getString("n7_triples","").orEmpty().lines()
+                        .filterNot { it.startsWith("$pair ") || it.endsWith(" $pair") }.joinToString("\n")).putString("n6_history",history.filterNot { it==pair }.joinToString("\n")).apply()
                     values=prefs.all
                 }) { Text("× "+pair) }
             }
             if("n5_chosen" in values || history.isNotEmpty()) TextButton({
-                prefs.edit().remove("n5_chosen").remove("n6_history").apply()
+                prefs.edit().remove("n5_chosen").remove("n6_history").remove("n7_triples").apply()
                 values=prefs.all
             }) { Text(stringResource(R.string.n5_forget)) }
             val blocked=values["n5_muted"] as? Set<*>

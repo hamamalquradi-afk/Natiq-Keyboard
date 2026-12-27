@@ -578,12 +578,58 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         return mTimerHandler.popDoubleTapShiftKeyTimer();
     }
 
+    public static final class DismissGesture {
+        private DismissGesture() {}
+
+        public static boolean deliberate(float dx, float dy, float threshold, long elapsedMs) {
+            return elapsedMs >= 0 && elapsedMs <= 420 && dy >= threshold
+                    && Math.abs(dx) <= threshold / 2 && dy > Math.abs(dx) * 2;
+        }
+    }
+
+    private float swipeX, swipeY, swipeThreshold;
+    private boolean swipeEligible, dismissed;
+
+    private boolean tryDismiss(MotionEvent event) {
+        final float dx = Math.abs(event.getX() - swipeX);
+        final float dy = event.getY() - swipeY;
+        final int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            dismissed = false;
+            swipeEligible = false;
+            final var settings = Settings.getValues();
+            if (!helium314.keyboard.latin.BuildConfig.NATIQ || !settings.mToolbarSwipeDownToHide ||
+                    settings.mIsFloatingKeyboard || settings.mGestureInputEnabled) return false;
+            String mode = settings.natiqPreferences.getString("n7_dismiss", "64");
+            if ("toolbar".equals(mode)) return false;
+            swipeX = event.getX();
+            swipeY = event.getY();
+            Key hit = mKeyDetector.detectHitKey((int) swipeX, (int) swipeY);
+            swipeEligible = hit != null && Character.isLetter(hit.getCode());
+            swipeThreshold = getResources().getDisplayMetrics().density *
+                    ("48".equals(mode) ? 48 : "84".equals(mode) ? 84 : 64);
+        } else if (swipeEligible) {
+            if (event.getPointerCount() != 1 || isShowingPopupKeysPanel() ||
+                    event.getEventTime() - event.getDownTime() > 420 || dx > swipeThreshold / 2 ||
+                    dy < -swipeThreshold / 4 || action == MotionEvent.ACTION_CANCEL) {
+                swipeEligible = false;
+            } else if (DismissGesture.deliberate(dx, dy, swipeThreshold, event.getEventTime() - event.getDownTime())
+                    && mKeyboardActionListener.dismissBySwipe()) {
+                swipeEligible = false;
+                dismissed = true;
+                cancelAllOngoingEvents();
+            }
+        }
+        return dismissed;
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(final MotionEvent event) {
         if (getKeyboard() == null) {
             return false;
         }
+        if (tryDismiss(event)) return true;
         if (mNonDistinctMultitouchHelper != null) {
             if (event.getPointerCount() > 1 && mTimerHandler.isInKeyRepeat()) {
                 // Key repeating timer will be canceled if 2 or popup keys are in action.

@@ -70,7 +70,7 @@ internal fun Gallery(title: String, create:Boolean=false, close: () -> Unit) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
     val scope = rememberCoroutineScope()
-    val ar = ctx.resources.configuration.locale.language == "ar"
+    val ar = androidx.compose.ui.platform.LocalConfiguration.current.locale.language == "ar"
     var index by remember { mutableStateOf(emptyList<String>()) }
     var wifi by remember { mutableStateOf(prefs.getBoolean("nx_wifi",false)) }
     var quality by remember { mutableIntStateOf(prefs.getInt("nx_motion",1)) }
@@ -577,7 +577,6 @@ private fun Sample(s: StudioStyle, image: Bitmap?, compact: Boolean=false, langu
                             .then(if(onKey==null)Modifier else Modifier.clickable { onKey(if(ch=='↵')"\n" else ch.toString()) })
                             .background(when {
                             ch=='↵' -> Color(s.accent)
-                            ch=='Q' -> Color(s.function)
                             s.borders -> Color(s.key).copy(alpha=s.opacity/100f)
                             else -> Color.Transparent
                         },shape).then(if(s.borders && s.outline>0) Modifier.border(s.outline.dp,Color(s.tools),shape) else Modifier),contentAlignment=Alignment.Center) {
@@ -647,7 +646,7 @@ private fun Editor(s: StudioStyle, change: (StudioStyle)->Unit, pick:Boolean, co
         Control(ctx.getString(R.string.natiq_ui_photo_opacity),s.photoAlpha) {change(s.copy(photoAlpha=it))}
     }
     Text(ctx.getString(R.string.nx_motif))
-    val arabic=ctx.resources.configuration.locale.language=="ar"
+    val arabic=androidx.compose.ui.platform.LocalConfiguration.current.locale.language=="ar"
     val motifs=if(arabic) StudioCollection.arabic+FieldPlates.ar else StudioCollection.names+FieldPlates.en
     Choices(listOf("—")+motifs, if(s.motif>=101)s.motif-90 else s.motif) {
         change(s.copy(motif=if(it>10)it+90 else it))

@@ -493,6 +493,7 @@ class ClipboardDao internal constructor(
     fun insertNewEntry(
         timestamp: Long, pinned: Boolean, text: String?, filename: String?,
         mimeTypes: List<String>?, context: Context?, folderId: Long? = null, lastUsedAt: Long? = null,
+        restoring: Boolean = false,
     ) {
         val cv = ContentValues(6)
         cv.put(COLUMN_TIMESTAMP, timestamp)
@@ -517,6 +518,8 @@ class ClipboardDao internal constructor(
             deleteIfSizeExceeded(context.prefs())
         boundText(entry, text)
         cache.add(entry)
+        // A restore transaction replaces the whole cache once at commit or rollback.
+        if (restoring) return
         cache.sort()
         notifyUi { it.onClipInserted(cache.indexOf(entry)) }
     }
@@ -817,9 +820,9 @@ class ClipboardDao internal constructor(
                     if (!seen.add(clip.text)) continue
                     check(!locked())
                     val folder = clip.folder?.let { checkNotNull(ensureFolder(it)).id }
-                    insertNewEntry(clip.time, clip.pinned, clip.text, null, null, null, folder,clip.used)
+                    insertNewEntry(clip.time, clip.pinned, clip.text, null, null, null, folder,clip.used,restoring=true)
                     if(clip.title.isNotBlank()) {
-                        val row=cache.first { it.filename==null && it.matches(clip.text) }
+                        val row=cache.last()
                         val values=ContentValues().apply { put("TITLE_CIPHER",checkNotNull(titleKey).seal(row.id,clip.title)) }
                         check(update(TABLE,values,"ID=?",arrayOf(row.id.toString()))==1)
                     }
@@ -829,7 +832,7 @@ class ClipboardDao internal constructor(
         } finally { reloadAfterRestore() }
     }
 
-    fun count() = cache.size
+    @Synchronized fun count() = cache.size
 
     internal fun reloadAfterRestore() = synchronized(this) {
         if (folderCrypto != null && protectedFolders != null) {
@@ -1019,6 +1022,8 @@ class ClipboardDao internal constructor(
             private set
 
         /** Returns the instance or creates a new one. Returns null if instance can't be created (e.g. no access to db due to device being locked) */
+        internal fun waitingForRetry() = instance == null && SystemClock.elapsedRealtime() < retryNotBefore
+
         fun getInstance(context: Context): ClipboardDao? {
             instance?.let { return it }
             if (BuildConfig.NATIQ && Build.VERSION.SDK_INT >= 24 &&

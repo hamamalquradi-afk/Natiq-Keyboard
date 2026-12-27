@@ -29,6 +29,7 @@ import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -71,7 +72,7 @@ private val sections=listOf(R.string.n5_general,R.string.n5_languages,R.string.n
     R.string.n5_shortcuts,R.string.n5_muted,R.string.n5_stars,R.string.n5_chosen)
 private fun section(k:String)=when {
     k.startsWith("n5_text_") || k.startsWith("n5_auto_")->4
-    k=="n5_chosen" || k=="n6_history" || k=="n6_pairs" ->7
+    k=="n5_chosen" || k=="n7_triples" || k=="n6_history" || k=="n6_pairs" ->7
     k=="n5_muted" ->5
     k.contains("favorite") ->6
     k.startsWith(STUDIO) || k.contains("theme") || k.contains("color") ->3
@@ -84,7 +85,7 @@ private fun section(k:String)=when {
     val floats:Map<String,Float>,val strings:Map<String,String>,val sets:Map<String,Set<String>>,
     val images:Map<String,String>,val words:List<Lexeme>?,val clips:List<SavedClip>?,val media:List<PhotoClip> = emptyList()
 )
-private fun portable(key:String) = key !in setOf(Settings.PREF_LIBRARY_CHECKSUM,"natiq_clipboard_device_lock","natiq_voice_remote_consent") &&
+private fun portable(key:String) = key!="n7_live_insert" && key !in setOf(Settings.PREF_LIBRARY_CHECKSUM,"natiq_clipboard_device_lock","natiq_voice_remote_consent") &&
     !key.contains("consent",true) && !key.contains("version_code",true) && !key.contains("permission",true)
 
 private fun words(ctx:Context): List<Lexeme> {
@@ -98,13 +99,20 @@ private fun backgrounds(ctx: Context) = (0..3).associate { i ->
     "photo$i" to Settings.getCustomBackgroundFile(ctx,i>=2,i%2==1)
 }
 
+// Keep the existing encrypted format. Reserve headroom for the JSON, base64,
+// plaintext and GCM copies, and never lift the wire limit above 24 MiB.
+private fun mediaBudget() = minOf(16L*1024*1024, Runtime.getRuntime().maxMemory()/16)
+private val restoreMutex = kotlinx.coroutines.sync.Mutex()
+
 internal fun snapshot(ctx:Context,lexicon:Boolean,clipboard:Boolean,media:Boolean=false,includeSections:Set<Int> = sections.indices.toSet()): ByteArray {
+    val budget = mediaBudget()
+    require(ctx.cacheDir.usableSpace > 8388608L)
     val data=ctx.prefs().all.filterKeys { portable(it) && section(it) in includeSections }
     val images=mutableMapOf<String,String>()
     var total=0L
     fun include(id:String,file:File) {
         total+=file.length()
-        require(total<=12*1024*1024)
+        require(total<=budget)
         val bytes = file.readBytes()
         if (!id.startsWith("photo")) require(bytes.artHash() == id)
         images[id]=Base64.encodeToString(bytes,Base64.NO_WRAP)
@@ -128,7 +136,7 @@ internal fun snapshot(ctx:Context,lexicon:Boolean,clipboard:Boolean,media:Boolea
             val bytes=dao.readProtectedMedia(id) { !NatiqClipboardLock.isLocked(ctx) }
             try {
                 total+=bytes.size
-                require(total<=12*1024*1024)
+                require(total<=budget)
                 PhotoClip(Base64.encodeToString(bytes,Base64.NO_WRAP),entry.mimeTypes!!.first(),entry.timeStamp,entry.isPinned,
                     ctx.clipIndex().getBoolean("star"+entry.id,false),ctx.clipIndex().getBoolean("shot"+entry.id,false))
             } finally { bytes.fill(0) }
@@ -139,7 +147,9 @@ internal fun snapshot(ctx:Context,lexicon:Boolean,clipboard:Boolean,media:Boolea
         data.filterValues { it is Int } as Map<String,Int>,data.filterValues { it is Long } as Map<String,Long>,
         data.filterValues { it is Float } as Map<String,Float>,data.filterValues { it is String } as Map<String,String>,
         data.filterValues { it is Set<*> } as Map<String,Set<String>>,images,if(lexicon)words(ctx) else null,clips,photos)
-    return Json.encodeToString(archive).toByteArray()
+    val json=Json.encodeToString(archive)
+    require(json.length <= ArchiveCipher.LIMIT-51)
+    return json.toByteArray().also { require(it.size <= ArchiveCipher.LIMIT-51) }
 }
 
 internal fun merge(ctx:Context,bytes:ByteArray,lexicon:Boolean,clipboard:Boolean,media:Boolean=false,includeSections:Set<Int> = sections.indices.toSet()) {
@@ -159,7 +169,13 @@ internal fun merge(ctx:Context,bytes:ByteArray,lexicon:Boolean,clipboard:Boolean
             "nx_mode" -> require(v is Int && v in 0..4)
             "nx_motion" -> require(v is Int && v in 0..2)
             "nx_wifi","nx_setup_seen","nx_labels" -> require(v is Boolean)
-            "n6_pairs" -> require(v is Boolean)
+            "n7_triples" -> require(v is String && v.length<=16896 && v.lines().size<=192 && v.lines().all { line ->
+                line.isEmpty() || line.split(' ').let { parts -> parts.size==3 && parts.all { it.length in 2..28 && it.all(Char::isLetter) } }
+            })
+            "n7_digits" -> require(v in setOf("inherit","language","western","arabic"))
+            "n7_toolbar_symbols" -> require(v in setOf("first","last","off"))
+            "n7_dismiss" -> require(v in setOf("toolbar","48","64","84"))
+            "n7_live_insert","n6_pairs" -> require(v is Boolean)
             "n6_history" -> require(v is String && v.length<=15000 && v.lines().size<=256 &&
                 v.lines().all { it.isEmpty() || (it.split(' ').size==2 && it.split(' ').all { w -> w.length in 2..28 && w.all(Char::isLetter) }) })
             "n5_chosen" -> require(v is String && v.length<=3200 && v.all { it.isLetter() || it==' ' })
@@ -191,7 +207,7 @@ internal fun merge(ctx:Context,bytes:ByteArray,lexicon:Boolean,clipboard:Boolean
         archive.images.forEach { (id,encoded) ->
             val data=Base64.decode(encoded,Base64.NO_WRAP)
             total += data.size
-            require(total <= 12 * 1024 * 1024)
+            require(total <= maxOf(12L*1024*1024,mediaBudget()))
             val dest=photos[id]
             if(dest!=null) staged[dest]=checkNotNull(stageBackgroundImage(dest) { data.inputStream() })
             else {
@@ -208,7 +224,7 @@ internal fun merge(ctx:Context,bytes:ByteArray,lexicon:Boolean,clipboard:Boolean
             total+=decoded.size
             val options=android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds=true }
             android.graphics.BitmapFactory.decodeByteArray(decoded,0,decoded.size,options)
-            require(total<=12*1024*1024 && options.outWidth>0 && options.outHeight>0 && options.outMimeType==it.type)
+            require(total<=maxOf(12L*1024*1024,mediaBudget()) && options.outWidth>0 && options.outHeight>0 && options.outMimeType==it.type)
         }
         val existing=if (lexicon && archive.words!=null) words(ctx).map { it.text to it.locale }.toMutableSet() else null
         val dao=if ((clipboard && archive.clips!=null) || media) {
@@ -264,7 +280,9 @@ internal fun ArchivePreference(title:String) {
         media=false
         enabled=sections.indices.toSet()-7
     }
-    fun execute(uri:android.net.Uri?, restore:Boolean) {
+    val pending=remember { File(ctx.noBackupFilesDir,"pending-restore.natiq") }
+    var interrupted by remember { mutableStateOf(pending.isFile) }
+    fun execute(uri:android.net.Uri?, restore:Boolean, resume:Boolean=false) {
         if(uri==null || busy || password.length<12 || !open)return
         val secret=password.toCharArray()
         password=""
@@ -272,9 +290,9 @@ internal fun ArchivePreference(title:String) {
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    if(restore) {
+                    if(restore) restoreMutex.withLock {
                         val buf=ByteArrayOutputStream()
-                        checkNotNull(ctx.contentResolver.openInputStream(uri)).use { src ->
+                        (if(resume) pending.inputStream() else checkNotNull(ctx.contentResolver.openInputStream(uri))).use { src ->
                             val block=ByteArray(8192)
                             while(true) {
                                 val n=src.read(block)
@@ -283,7 +301,20 @@ internal fun ArchivePreference(title:String) {
                                 buf.write(block,0,n)
                             }
                         }
-                        merge(ctx,ArchiveCipher.open(secret,buf.toByteArray()),lexicon,clipboard,media,enabled)
+                        val encrypted=buf.toByteArray()
+                        val plain=ArchiveCipher.open(secret,encrypted)
+                        try {
+                            if (!resume) {
+                                require(!pending.exists() && pending.parentFile!!.usableSpace>encrypted.size*3L+8388608L)
+                                val tmp=File(pending.parentFile,"pending-restore.tmp")
+                                try {
+                                    tmp.outputStream().use { it.write(encrypted); it.fd.sync() }
+                                    check(tmp.renameTo(pending))
+                                } finally { tmp.delete() }
+                            }
+                            merge(ctx,plain,lexicon,clipboard,media,enabled)
+                            check(pending.delete())
+                        } finally { plain.fill(0) }
                     } else {
                         val bytes=ArchiveCipher.seal(secret,snapshot(ctx,lexicon,clipboard,media,enabled))
                         check(!(clipboard || media) || !NatiqClipboardLock.isLocked(ctx))
@@ -295,7 +326,7 @@ internal fun ArchivePreference(title:String) {
                 dismiss()
             } catch (_:Exception) {
                 Toast.makeText(ctx,ctx.getString(R.string.natiq_ui_could_not_complete_check_file_password_permi),Toast.LENGTH_LONG).show()
-            } finally { secret.fill(' ');busy=false }
+            } finally { secret.fill(' ');interrupted=pending.isFile;busy=false }
         }
     }
     val create=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { execute(it,false) }
@@ -303,6 +334,16 @@ internal fun ArchivePreference(title:String) {
     Preference(name=title,onClick={open=true})
     if(open)AlertDialog(properties=androidx.compose.ui.window.DialogProperties(securePolicy=androidx.compose.ui.window.SecureFlagPolicy.SecureOn),onDismissRequest={if(!busy) dismiss()},title={Text(title)},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
+            if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if(interrupted) {
+                Text(ctx.getString(R.string.n7_resume))
+                TextButton({ execute(android.net.Uri.EMPTY,true,true) },enabled=!busy && password.length>=12) {
+                    Text(ctx.getString(R.string.nx_resume))
+                }
+                TextButton({ interrupted=!pending.delete() && pending.exists() },enabled=!busy) {
+                    Text(ctx.getString(R.string.nx_discard))
+                }
+            }
             Text(ctx.getString(R.string.natiq_ui_encrypted_file_restore_overwrites_matching_s))
             OutlinedTextField(password,{password=it},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),
                 keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(
@@ -317,5 +358,5 @@ internal fun ArchivePreference(title:String) {
             if(busy)LinearProgressIndicator()
         }
     },confirmButton={TextButton({create.launch("NATIQ-v1.natiq")},enabled=!busy && password.length>=12) {Text(ctx.getString(R.string.natiq_ui_back_up))}},
-        dismissButton={TextButton({read.launch(arrayOf("*/*"))},enabled=!busy && password.length>=12) {Text(ctx.getString(R.string.natiq_ui_restore))}})
+        dismissButton={TextButton({read.launch(arrayOf("*/*"))},enabled=!interrupted && !busy && password.length>=12) {Text(ctx.getString(R.string.natiq_ui_restore))}})
 }

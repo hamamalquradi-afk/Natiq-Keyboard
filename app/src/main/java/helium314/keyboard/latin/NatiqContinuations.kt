@@ -184,18 +184,30 @@ internal object NatiqContinuations {
             counts.mapValues { (_,row) -> row.keys.sortedByDescending { row[it] }.take(5) }
         }
     }
+    private val connectors=setOf("في","إلى","الى","على","عن","من")
     private val marks=Regex("[ًٌٍَُِّْٰـ]")
     fun candidates(context: NgramContext, language: String, prefix: String): List<String> {
         val rules = when (language) { "ar" -> ar; "en" -> en; else -> return emptyList() }
         var phrase = ""
         var result = ""
         var alternatives = emptyList<String>()
+        var contextual = emptyList<String>()
+        var corpus = emptyList<String>()
+        var specific = false
         for (distance in 1..4) {
-            val word = context.getNthPrevWord(distance)?.toString() ?: break
+            val word = context.getNthPrevWord(distance)?.toString()?.trimEnd('،',',',':','؛') ?: break
             if (word.isBlank() || word.length > 32) break
             if ((language=="ar") != (word.first() in '؀'..'ۿ')) break
             val token=if(language=="ar") marks.replace(word,"") else word.lowercase()
             phrase = (token + " " + phrase).trimEnd()
+            // Bare prepositions are ambiguous. Require the previous word
+            // before promoting a corpus or suffix continuation for them.
+            val ambiguous = distance == 1 && token in connectors
+            if (!ambiguous && language=="ar") ArabicRelations.rows[phrase]?.let {
+                corpus=it
+                specific=distance>=2
+            }
+            if (!ambiguous) ContextBank.chains[phrase]?.let { contextual=it }
             ContextBank.index[phrase]?.let { values ->
                 if (values.any { matches(it,prefix) }) alternatives = values
             }
@@ -203,8 +215,9 @@ internal object NatiqContinuations {
             if (learned!=null && learned.any { matches(it,prefix) }) result=learned.joinToString(" ")
             rules[phrase]?.takeIf { words -> words.split(' ').any { matches(it,prefix) } }?.let { result = it }
         }
-        return (result.split(' ') + alternatives).distinct().filter { matches(it,prefix) }
-            .map { if (it == "i" || prefix.firstOrNull()?.isUpperCase() == true) it.replaceFirstChar { c -> c.uppercase() } else it }
+        val ranked=if (specific) corpus + alternatives + contextual else alternatives + contextual + corpus
+        return (result.split(' ') + ranked).distinct().filter { matches(it,prefix) }
+            .map { if (it == "i" || prefix.firstOrNull()?.isUpperCase() == true) it.replaceFirstChar { c -> c.uppercase() } else it }.distinctBy { it.lowercase() }
     }
 
     private fun folded(word:String)=marks.replace(word.lowercase(),"").replace('أ','ا').replace('إ','ا')

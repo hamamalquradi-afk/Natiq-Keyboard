@@ -56,6 +56,7 @@ fun ToolbarScreen(
         || !prefs.getBoolean(Settings.PREF_TOOLBAR_HIDING_GLOBAL, Defaults.PREF_TOOLBAR_HIDING_GLOBAL)
     val items = listOf(
         Settings.PREF_TOOLBAR_MODE,
+        "n7_toolbar_symbols","n7_dismiss",
         if (helium314.keyboard.latin.BuildConfig.NATIQ) "nx_labels" else null,
         if (toolbarMode == ToolbarMode.HIDDEN) Settings.PREF_TOOLBAR_HIDING_GLOBAL else null,
         if (toolbarMode != ToolbarMode.HIDDEN) Settings.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE else null,
@@ -83,6 +84,16 @@ fun ToolbarScreen(
 }
 
 fun createToolbarSettings(context: Context) = listOf(
+    Setting(context,"n7_toolbar_symbols",R.string.layout_symbols) {
+        ListPreference(it,listOf(stringResource(R.string.n7_first) to "first",
+            stringResource(R.string.n7_last) to "last",stringResource(R.string.n7_off) to "off"),"last") {
+            KeyboardSwitcher.getInstance().setThemeNeedsReload()
+        }
+    },
+    Setting(context,"n7_dismiss",R.string.n7_dismiss) {
+        ListPreference(it,listOf(stringResource(R.string.n7_toolbar) to "toolbar",
+            "48 dp" to "48","64 dp" to "64","84 dp" to "84"),"64") {}
+    },
     Setting(context, "nx_labels", R.string.nx_labels) { setting ->
         androidx.compose.foundation.layout.Column {
             SwitchPreference(setting, false) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }

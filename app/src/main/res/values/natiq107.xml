@@ -1,0 +1,22 @@
+<resources>
+    <string name="n7_digits">Numeric keypad digits</string>
+    <string name="n7_language">Follow keyboard language</string>
+    <string name="n7_snippets">Programming sequences</string>
+    <string name="n7_loading">Loading clipboard…</string>
+    <string name="n7_retry">Clipboard unavailable. Retrying…</string>
+    <string name="n7_locked">Clipboard locked</string>
+    <string name="n7_unavailable">Unlock the device to access history</string>
+    <string name="n7_live">Insert translations automatically in this editor</string>
+    <string name="n7_first">First tool</string>
+    <string name="n7_last">Default position</string>
+    <string name="n7_off">Hidden</string>
+    <string name="n7_dismiss">Swipe down to hide from letter keys</string>
+    <string name="n7_toolbar">Toolbar only</string>
+    <string name="n7_resume">Restore interrupted. Select the same categories and enter the password to retry. Discard removes only the encrypted retry file.</string>
+    <string name="n7_word_expand">Extend selection by word</string>
+    <string name="n7_word_reduce">Reduce selection by word</string>
+    <string name="n7_ar_punct">Arabic punctuation</string>
+    <string name="n7_brackets">Brackets</string>
+    <string name="n7_quotes">Quotation marks</string>
+    <string name="n7_logic">Logical operators</string>
+</resources>

@@ -45,6 +45,9 @@ class TranslationModels:ComponentActivity() {
         Text(stringResource(R.string.mt_notice))
         Text("Slimt · Mozilla Firefox Translations 2.2 · MPL-2.0")
         Text(stringResource(R.string.nr_compat),style=MaterialTheme.typography.bodySmall)
+        var insert by remember { mutableStateOf(preferences.getBoolean("n7_live_insert",false)) }
+        FilterChip(insert,{insert=!insert;preferences.edit().putBoolean("n7_live_insert",insert).apply()},
+            { Text(stringResource(R.string.n7_live)) })
         var auto by remember { mutableStateOf(preferences.getBoolean("mt_detect",false)) }
         FilterChip(auto,{auto=!auto;preferences.edit().putBoolean("mt_detect",auto).apply()},
             { Text(stringResource(R.string.nr_auto)) })
@@ -179,7 +182,11 @@ class TranslationModels:ComponentActivity() {
         Text(title,style=MaterialTheme.typography.titleLarge)
         Text(android.text.format.Formatter.formatFileSize(this@TranslationModels,noBackupFilesDir.usableSpace)+" · "+stringResource(R.string.n5_space))
         val fraction=(amount.toFloat()/pack.bytes).coerceIn(0f,1f)
-        if(busy || error!=0)Text("$amount / "+pack.bytes+" B")
+        if(busy || error!=0) {
+            var offset=0L
+            val current=pack.files.entries.firstOrNull { offset+=it.value.bytes; amount<offset }
+            Text((current?.key.orEmpty())+" · $amount / "+pack.bytes+" B")
+        }
         Text("%.1f / %.1f MB · %d%%".format(amount/1e6,pack.bytes/1e6,(fraction*100).toInt()))
         Text(stringResource(when {
             busy || !checked -> phase

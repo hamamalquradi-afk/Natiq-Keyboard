@@ -561,6 +561,22 @@ f""", // no newline at the end
         }
     }
 
+    @Test fun natiqRenderedAlternativeInventory() {
+        val ar=SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.forLanguageTag("ar"),"arabic",true)
+        val en=SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH,"qwerty",true)
+        for (subtype in listOf(ar,en)) {
+            val (kb,_)=buildKeyboard(EditorInfo(),subtype,KeyboardElement.ALPHABET)
+            for(key in kb.sortedKeys.filter { Character.isLetter(it.code) }) {
+                val outputs=key.popupKeys.orEmpty().map { alt ->
+                    alt.mOutputText ?: if (Character.isValidCodePoint(alt.mCode)) String(Character.toChars(alt.mCode)) else "#"+alt.mCode
+                }
+                println("NATIQ-POPUP "+key.label+" "+key.popupKeys.orEmpty().map { it.mLabel }+" -> "+outputs)
+                assertEquals(outputs.distinct(),outputs)
+                assertTrue(outputs.none { "◌" in it || it.isEmpty() })
+            }
+        }
+    }
+
     @Test fun natiqArabicNumberRowsFollowPreferenceInAlphabetAndSymbols() {
         val arabic = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.forLanguageTag("ar"), "arabic", true)
         val english = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)

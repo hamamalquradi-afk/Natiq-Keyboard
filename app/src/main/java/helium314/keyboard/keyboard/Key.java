@@ -831,6 +831,8 @@ public class Key implements Comparable<Key> {
      * state.
      * @see #onReleased()
      */
+    public boolean isPressed() { return mPressed; }
+
     public void onPressed() {
         mPressed = true;
     }
@@ -1132,8 +1134,15 @@ public class Key implements Comparable<Key> {
                     // Keep the default alternative first, then group the combining marks.
                     final java.util.ArrayList<PopupKeySpec> ordered = new java.util.ArrayList<>();
                     final java.util.LinkedHashMap<Integer,PopupKeySpec> marks = new java.util.LinkedHashMap<>();
+                    final java.util.HashSet<String> outputs = new java.util.HashSet<>();
                     for (PopupKeySpec spec : tempPopupKeys) {
-                        if (spec.isArabicMark()) marks.putIfAbsent(spec.mCode, spec);
+                        final String output = spec.mOutputText != null ? spec.mOutputText :
+                                Character.isValidCodePoint(spec.mCode) ? new String(Character.toChars(spec.mCode)) : null;
+                        if (label != null && !label.isEmpty() && Character.isLetter(label.codePointAt(0))
+                                && output != null && !outputs.add(output)) continue;
+                        if (spec.isArabicMark()) {
+                            if (!marks.containsKey(spec.mCode)) marks.put(spec.mCode, spec);
+                        }
                         else if (!ordered.contains(spec)) ordered.add(spec);
                     }
                     if (!marks.isEmpty()) {

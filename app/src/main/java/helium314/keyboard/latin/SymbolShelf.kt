@@ -8,15 +8,20 @@ import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.settings.Settings
 
 object SymbolShelf {
-    private val math="+−×÷=≠≈±≤≥√∞%∑∫∂π∏∈∉∩∪∅∇≡∝∆θµΩ∠⊥∥∓∛⊂⊃∀∃°¹²³⁴⁵⁶⁷⁸⁹⁰".map(Char::toString)
+    private val math="+−×÷=≠≈±≤≥√∞%∑∫∂π∏∈∉∩∪∅∇≡∝∆θµΩ∠⊥∥∓∛⊂⊃°¹²³⁴⁵⁶⁷⁸⁹⁰".map(Char::toString)
     private val currency="$€£¥₹﷼¢₽₩₺₿".map(Char::toString)+listOf("ر.ي","YER","ر.س","د.إ")
     internal val groups = linkedMapOf(
-        R.string.n6_writing to "،؛؟…«»“”‘’•·§¶©®™‰½¼¾⅓⅔–—".map(Char::toString),
-        R.string.natiq_layout_programming to ((33..126).map { it.toChar() }.filterNot { it.isLetterOrDigit() }
-            .map(Char::toString) + listOf("==","!=","<=",">=","&&","||","++","--","->","=>","::","===","!==","+=","-=","/*","*/","//")),
+        R.string.n7_ar_punct to "،؛؟٪٫٬…".map(Char::toString),
+        R.string.n7_brackets to "()[]{}〈〉".map(Char::toString),
+        R.string.n7_quotes to "«»“”‘’".map(Char::toString),
+        R.string.n7_logic to "∀∃∧∨¬⊕⊤⊢⊨".map(Char::toString),
+        R.string.n6_writing to "•·§¶©®™‰½¼¾⅓⅔–—".map(Char::toString),
+        R.string.natiq_layout_programming to ((33..126).map { it.toChar() }.filterNot { it.isLetterOrDigit() || it in "()[]{}$" }
+            .map(Char::toString)),
+        R.string.n7_snippets to listOf("??","*=","/=","<!--","-->","==","!=","<=",">=","&&","||","++","--","->","=>","::","===","!==","+=","-=","/*","*/","//"),
         R.string.natiq_layout_math to math,
         R.string.n6_money to currency,
-        R.string.natiq_layout_diacritics to "ًٌٍَُِّْٰٕٓٔـ".map(Char::toString),
+        R.string.natiq_layout_diacritics to "ًٌٍَُِّْٰٕٓٔـ".map(Char::toString) + listOf("َّ","ُّ","ِّ","ًّ","ٌّ","ٍّ"),
         R.string.n6_arrows to "←↑→↓↔↕↖↗↘↙↩↪⇐⇒⇔⇧⇩⟶".map(Char::toString),
         R.string.n6_units to "αβγδεζηικλμνξρστφχψωΣΦΨΔℏℓ℮℃℉Å".map(Char::toString)
     )
@@ -40,7 +45,7 @@ object SymbolShelf {
             val line=LinearLayout(ime)
             items.forEach { value ->
                 line.addView(Button(ime).apply {
-                    text=if (value.length==1 && Character.getType(value[0])==Character.NON_SPACING_MARK.toInt()) "◌"+value else value
+                    text=if (value.isNotEmpty() && Character.getType(value[0])==Character.NON_SPACING_MARK.toInt()) "◌"+value else value
                     isAllCaps=false
                     minWidth=0
                     minimumWidth=(48*resources.displayMetrics.density).toInt()

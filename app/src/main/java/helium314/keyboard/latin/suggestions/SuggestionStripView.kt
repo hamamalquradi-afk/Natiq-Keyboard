@@ -262,6 +262,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         fun tool(label:String, action:(LatinIME)->Unit) {
             systemRow.addView(TextView(context,null,R.attr.suggestionWordStyle).apply {
                 text=label
+                contentDescription=label
+                isSingleLine=true
                 gravity=Gravity.CENTER
                 setTextColor(Settings.getValues().mColors.get(ColorType.KEY_TEXT))
                 setPadding(10.dpToPx(resources),0,10.dpToPx(resources),0)
@@ -269,11 +271,18 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 setOnClickListener { (listener as? LatinIME)?.let(action) }
             },LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.MATCH_PARENT))
         }
+        val symbols = context.prefs().getString("n7_toolbar_symbols","last")
+        if (symbols=="first") tool(resources.getString(R.string.layout_symbols)) { SymbolShelf.show(it) }
         tool(resources.getString(R.string.nx_translation)) { it.openTranslation() }
         systemRow.addView(toolbar,LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.MATCH_PARENT))
         tool(resources.getString(R.string.n6_select)+" +") { it.adjustSelection(true) }
         tool(resources.getString(R.string.n6_select)+" −") { it.adjustSelection(false) }
-        tool(resources.getString(R.string.layout_symbols)) { SymbolShelf.show(it) }
+        tool("W+") { it.adjustWord(true) }
+        systemRow.getChildAt(systemRow.childCount-1).contentDescription=resources.getString(R.string.n7_word_expand)
+        tool("W−") { it.adjustWord(false) }
+        systemRow.getChildAt(systemRow.childCount-1).contentDescription=resources.getString(R.string.n7_word_reduce)
+        if (symbols=="last") tool(resources.getString(R.string.layout_symbols)) { SymbolShelf.show(it) }
+        tool("⌄") { it.requestHideSelf(0) }.also { systemRow.getChildAt(systemRow.childCount-1).contentDescription=resources.getString(R.string.n7_dismiss) }
         container.addView(systemRow,FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.MATCH_PARENT))
         toolbar.minimumWidth = 0
         (toolbarExpandKey.layoutParams as LinearLayout.LayoutParams).marginStart = 0
@@ -521,7 +530,35 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         natiqScroll?.layoutDirection = LAYOUT_DIRECTION_LTR
     }
 
+    private var draftRow: LinearLayout? = null
+    private var restoreMic=false
+    fun bindDraft(row:LinearLayout?):Boolean {
+        val scroll=natiqScroll ?: return false
+        if (row===draftRow) return true
+        if (row!=null) {
+            restoreMic=natiqMic?.isVisible==true
+            setToolbarVisibility(false)
+            scroll.removeView(suggestionsStrip)
+            scroll.addView(row,FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+            draftRow=row
+            natiqMic?.isVisible=false
+            pinViewport?.isVisible=false
+            toolbarExpandKey.isVisible=false
+            scroll.isVisible=true
+        } else {
+            scroll.removeView(draftRow)
+            draftRow=null
+            scroll.addView(suggestionsStrip,FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+            natiqMic?.isVisible=restoreMic
+            toolbarExpandKey.isVisible=Settings.getValues().mToolbarMode==ToolbarMode.EXPANDABLE
+            setToolbarVisibility(false)
+        }
+        scroll.scrollTo(0,0)
+        return true
+    }
+
     fun setToolbarVisibility(toolbarVisible: Boolean) {
+        if (draftRow!=null) return
         if (natiqPreview && natiqStatus?.isVisible == true) return
         natiqScroll?.isVisible = !toolbarVisible
         pinViewport?.isVisible = !toolbarVisible
@@ -539,6 +576,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     fun setSuggestions(suggestions: SuggestedWords, isRtlLanguage: Boolean) {
+        if (draftRow!=null) return
         val previousTyped = suggestedWords.typedWordInfoOrNull?.mWord
         val keepScroll = natiqPreview && !isExternalSuggestionVisible && !previousTyped.isNullOrEmpty() &&
             previousTyped == suggestions.typedWordInfoOrNull?.mWord &&
@@ -845,6 +883,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun updateKeys() {
+        if (draftRow!=null) return
         updateVoiceKey()
         val settingsValues = Settings.getValues()
 

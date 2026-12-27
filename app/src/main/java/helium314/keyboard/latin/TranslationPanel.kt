@@ -56,7 +56,48 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
     private val handler=Handler(Looper.getMainLooper())
     private val originalStrip=(panel.parent as? View)?.findViewById<View>(R.id.strip_container)
     private val oldVisibility=originalStrip?.visibility
+    private val strip=ime.translationStrip()
+    private var attached=false
+    private var caret=0
     private var draft=""
+        set(value) { field=value; caret=value.length }
+    private val choices=LinearLayout(ime)
+    private fun replaceDraft(from:Int,to:Int,insert:String) {
+        if(from !in 0..to || to>draft.length || draft.length+insert.length-(to-from)>512) return
+        draft=draft.replaceRange(from,to,insert)
+        caret=from+insert.length
+        schedule()
+    }
+    private fun suggestDraft() {
+        choices.removeAllViews()
+        choices.layoutDirection=if(pair=="aren") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        if (choosing!=0 || draft.isBlank()) return
+        val before=draft.take(caret)
+        val prefix=before.takeLastWhile(Char::isLetter)
+        val start=caret-prefix.length
+        val end=caret+draft.drop(caret).takeWhile(Char::isLetter).length
+        val lang=if(pair=="aren") "ar" else "en"
+        val tokens=before.take(start).split(' ','،',',','\n').filter(String::isNotBlank).takeLast(3)
+        val context=NgramContext(*tokens.asReversed().map { NgramContext.WordInfo(it) }.toTypedArray())
+        val muted=ime.prefs().getStringSet("n5_muted",emptySet()).orEmpty()
+        val options=NatiqContinuations.candidates(context,lang,prefix)+NatiqContinuations.fallback(lang,prefix)
+        val revision=serial
+        options.distinctBy { it.lowercase() }.filterNot { it.lowercase() in muted }.take(12).forEach { word ->
+            choices.addView(Button(ime).apply {
+                isAllCaps=false
+                text=word
+                minWidth=0
+                minimumWidth=0
+                minHeight=0
+                setPadding(12,0,12,0)
+                isFocusable=false
+                setOnClickListener {
+                    if(valid() && revision==serial && choosing==0)
+                        replaceDraft(start,end,word)
+                }
+            })
+        }
+    }
     private var result=""
     private var auto=ime.prefs().getBoolean("mt_detect",false)
     private var pair=if(ime.prefs().getString("mt_pair","aren")=="enar")"enar" else "aren"
@@ -96,9 +137,13 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
             setOnClickListener { if(valid())callback() else ime.endTranslation() }
         })
     }
+    private fun unlocked(): Boolean {
+        val lock = ime.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        return if (android.os.Build.VERSION.SDK_INT >= 22) !lock.isDeviceLocked else !lock.isKeyguardLocked
+    }
     private fun valid() = !closed && ime.isInputViewShown && editor!=null &&
         ime.currentInputEditorInfo===editor && connection!=null && ime.currentInputConnection===connection &&
-        ime.translationAllowed() && !(ime.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceLocked
+        ime.translationAllowed() && unlocked()
     private fun cursor():Int {
         val e=connection?.getExtractedText(ExtractedTextRequest().apply { hintMaxChars=4096;hintMaxLines=12 },0) ?: return -1
         if(e.selectionStart<0 || e.selectionStart!=e.selectionEnd)return -1
@@ -117,8 +162,9 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
         if(saved.isNotEmpty()) draft=saved
         saved=""
         start=cursor()
-        manual=start<0 || draft.isNotEmpty()
-        originalStrip?.visibility=View.GONE
+        manual=start<0 || draft.isNotEmpty() || !ime.prefs().getBoolean("n7_live_insert",false)
+        attached=strip?.bindDraft(choices)==true
+        originalStrip?.visibility=if(attached) View.VISIBLE else View.GONE
         panel.setBackgroundColor(Color.rgb(40,32,45))
         val bar=LinearLayout(ime)
         bar.addView(Button(ime).apply {
@@ -132,11 +178,23 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
         panel.addView(bar)
         panel.addView(source)
         panel.addView(status)
+        // Host suggestions carry a host InputConnection. Use a separate source-only strip.
+        if(!attached) panel.addView(HorizontalScrollView(ime).apply { addView(choices) })
+        source.setOnTouchListener { view, event ->
+            if(event.actionMasked==android.view.MotionEvent.ACTION_UP && valid() && draft.isNotEmpty() && choosing==0) {
+                caret=source.getOffsetForPosition(event.x,event.y).coerceIn(0,draft.length)
+                if(caret in 1 until draft.length && draft[caret].isLowSurrogate()) caret--
+                view.performClick()
+                schedule()
+            }
+            true
+        }
         panel.visibility=View.VISIBLE
-        render()
+        if(draft.isEmpty()) render() else schedule()
     }
     private fun render() {
         controls.removeAllViews()
+        suggestDraft()
         if(choosing!=0) {
             action(R.string.mt_cancel) { choosing=0;render();schedule() }
             for(id in listOf(R.string.mt_ar,R.string.mt_en)) {
@@ -177,7 +235,11 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
         if(Build.VERSION.SDK_INT>=31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ime))
             action(R.string.mt_voice) { dictate() }
         action(R.string.mt_models) { settings() }
-        source.text=draft.ifEmpty { ime.getString(R.string.mt_draft) }
+        source.text=if (draft.isEmpty()) ime.getString(R.string.mt_draft) else
+            android.text.SpannableStringBuilder(draft).apply {
+                if(caret<length) setSpan(android.text.style.UnderlineSpan(),caret,
+                    draft.offsetByCodePoints(caret,1),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
         status.setText(if(pack.folder(ime).isDirectory)R.string.mt_ready else R.string.mt_download)
     }
     private fun stopSpeech() {
@@ -253,13 +315,14 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
         if(!valid()) { ime.endTranslation();return true }
         val point=if(code==KeyCode.SHIFT_ENTER)10 else if(code==KeyCode.DELETE)code else if(!event.isFunctionalKeyEvent)event.codePoint else return true
         if(choosing!=0) { filter=TranslationRules.edit(filter,point);render() }
-        else { draft=TranslationRules.edit(draft,point);schedule() }
+        else if (point==KeyCode.DELETE) {
+            if(caret>0) replaceDraft(draft.offsetByCodePoints(caret,-1),caret,"")
+        } else TranslationRules.edit("",point).takeIf { it.isNotEmpty() }?.let { replaceDraft(caret,caret,it) }
         return true
     }
     fun text(value:String?) {
         if(!valid() || choosing!=0 || value.isNullOrEmpty() || value.length+draft.length>512)return
-        draft+=value
-        schedule()
+        replaceDraft(caret,caret,value)
     }
     private fun invalidate() {
         serial++
@@ -296,7 +359,7 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
                     if(!bound)status.setText(R.string.mt_failed)
                 }
             }
-        },if(draft.last() in ".!?؟。")120L else 340L)
+        },if(draft.last() in ".!?؟。")100L else if(draft.last().isWhitespace())165L else 340L)
     }
     private fun dispatch() {
         if(!queryPending || !valid())return
@@ -380,7 +443,7 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
         invalidate()
         if(valid() && ownsRange())connection?.finishComposingText()
         if(editor!=null && editor===ime.currentInputEditorInfo && ime.translationAllowed() &&
-            !(ime.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceLocked) {
+            unlocked()) {
             saved=draft
             lastEditor=java.lang.ref.WeakReference(editor)
             until=SystemClock.elapsedRealtime()+90000L
@@ -395,6 +458,7 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
         status.text=""
         panel.removeAllViews()
         panel.visibility=View.GONE
+        if(attached) strip?.bindDraft(null)
         if(oldVisibility!=null)originalStrip?.visibility=oldVisibility
     }
 }

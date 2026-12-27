@@ -67,6 +67,15 @@ class ClipboardHistoryManager(
     private var mediaMigration: Job? = null
     private val accessScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    internal enum class HistoryState { LOADING, READY, EMPTY, LOCKED, UNAVAILABLE, RETRY }
+    internal fun historyState(): HistoryState {
+        if (locked()) return HistoryState.LOCKED
+        if (Build.VERSION.SDK_INT >= 24 && latinIME.getSystemService(android.os.UserManager::class.java)?.isUserUnlocked != true)
+            return HistoryState.UNAVAILABLE
+        val dao = clipboardDao ?: return if (ClipboardDao.waitingForRetry()) HistoryState.RETRY else HistoryState.LOADING
+        return if (dao.count() == 0) HistoryState.EMPTY else HistoryState.READY
+    }
+
     private fun locked() = NatiqClipboardLock.isLocked(latinIME)
 
     fun onCreate() {
@@ -85,6 +94,7 @@ class ClipboardHistoryManager(
         if (BuildConfig.NATIQ) accessScope.launch {
             NatiqClipboardLock.changes.collect {
                 if (locked()) {
+                    pendingCopy++
                     removeClipboardSuggestion()
                     val switcher = KeyboardSwitcher.getInstance()
                     if (switcher.isShowingClipboardHistory) switcher.resetKeyboardStateToAlphabet()
@@ -115,7 +125,9 @@ class ClipboardHistoryManager(
         clipboardManager.removePrimaryClipChangedListener(this)
     }
 
+    private var pendingCopy=0L
     override fun onPrimaryClipChanged() {
+        pendingCopy++
         // Make sure we read clipboard content only if history settings is set
         if (latinIME.mSettings.current.mClipboardHistoryEnabled) {
             fetchPrimaryClip()
@@ -148,7 +160,26 @@ class ClipboardHistoryManager(
             val content = clipItem.coerceToText(latinIME)
             if (TextUtils.isEmpty(content)) return
             try {
-                clipboardDao?.addClip(timeStamp, false, content.toString())
+                val ready=clipboardDao
+                if (ready!=null) ready.addClip(timeStamp, false, content.toString())
+                else if (BuildConfig.NATIQ) {
+                    // Wait only for the current editor and copy. Never replay an old
+                    // clipboard across a lock, a new session or a newer primary clip.
+                    val info=latinIME.currentInputEditorInfo
+                    val ticket=++pendingCopy
+                    accessScope.launch {
+                        repeat(32) {
+                            kotlinx.coroutines.delay(400)
+                            if (ticket!=pendingCopy || locked() || info!==latinIME.currentInputEditorInfo ||
+                                !latinIME.mSettings.current.mClipboardHistoryEnabled) return@launch
+                            if (clipboardDao!=null) {
+                                val current=clipboardManager.primaryClip ?: return@launch
+                                if (ClipboardManagerCompat.getClipTimestamp(current)==timeStamp) fetchPrimaryClip()
+                                return@launch
+                            }
+                        }
+                    }
+                }
             } catch (_: android.database.sqlite.SQLiteFullException) {
                 android.widget.Toast.makeText(latinIME, R.string.natiq_store_full, android.widget.Toast.LENGTH_LONG).show()
             } catch (_: Exception) {

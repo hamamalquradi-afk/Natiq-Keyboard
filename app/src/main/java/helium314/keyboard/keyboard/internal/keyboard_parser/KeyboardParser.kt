@@ -115,7 +115,13 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             for (row in baseKeys) for ((i,key) in row.withIndex()) {
                 val digit = key.label.singleOrNull()?.digitToIntOrNull()
                 if (digit != null) digits[digit]?.let { localized ->
-                    row[i] = key.copy(newLabel=localized.label, newCode=KeyCode.UNSPECIFIED,
+                    val display = when (context.prefs().getString("n7_digits", "inherit")) {
+                        "western" -> digit.toString()
+                        "arabic" -> ('٠' + digit).toString()
+                        "language" -> if (params.mId.subtype.locale.language == "ar") ('٠' + digit).toString() else digit.toString()
+                        else -> localized.label
+                    }
+                    row[i] = key.copy(newLabel=display, newCode=KeyCode.UNSPECIFIED,
                         newPopup=localized.popup.merge(key.popup))
                 }
                 // Preserve the touch anchor of ABC across the alphabetic and numeric pages.
@@ -150,7 +156,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
                     code = KeyCode.NATIQ_CTRL, width = 0.10f))
             }
             val where = row?.indexOfLast { it.label == KeyLabel.SPACE || it.code == Constants.CODE_SPACE } ?: -1
-            if (where >= 0) row?.add(where + 1, TextKeyData(
+            if (where >= 0) row?.add((row.lastIndex).coerceAtLeast(where + 1), TextKeyData(
                 type = KeyType.FUNCTION, label = context.getString(R.string.natiq_layout_key),
                 code = KeyCode.NATIQ_LAYOUTS, width = 0.10f,
             ))

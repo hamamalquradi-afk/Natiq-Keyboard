@@ -136,7 +136,7 @@ private val destinations=listOf(
         "voice"->listOf(NatiqVoice.FEEDBACK_HAPTIC,NatiqVoice.FEEDBACK_SOUND)
         "sound"->listOf(Settings.PREF_SOUND_ON,Settings.PREF_KEYPRESS_SOUND_VOLUME,Settings.PREF_VIBRATE_ON,
             Settings.PREF_VIBRATION_DURATION_SETTINGS,Settings.PREF_VIBRATE_IN_DND_MODE)
-        "gestures"->listOf(Settings.PREF_SPACE_HORIZONTAL_SWIPE,Settings.PREF_SPACE_VERTICAL_SWIPE,
+        "gestures"->listOf(Settings.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE,"n7_dismiss",Settings.PREF_SPACE_HORIZONTAL_SWIPE,Settings.PREF_SPACE_VERTICAL_SWIPE,
             Settings.PREF_DELETE_SWIPE,Settings.PREF_TOUCHPAD_SENSITIVITY,Settings.PREF_SPACE_TO_CHANGE_LANG)
         "security"->listOf(Settings.PREF_ALWAYS_INCOGNITO_MODE,SettingsWithoutKey.BACKUP_RESTORE)
         else->listOf(helium314.keyboard.settings.screens.NATIQ_MANAGE_CLIPBOARD,helium314.keyboard.settings.screens.NATIQ_CLIPBOARD_LOCK,

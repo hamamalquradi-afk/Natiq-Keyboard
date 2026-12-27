@@ -1,0 +1,78 @@
+# NATIQ-RECOVERY-017
+Integration only. Start and current implementation base 8629927fbf8d1ffbebe436f6cb7f333c19010f87. Preserved snapshot workflow and 1.0.6 history. Clean starting tree. No release run yet.
+First checks cover signer, native compatibility and arithmetic. Pending input, data, UI, lifecycle, regression evidence and release. Device acceptance and signing are owner-local.
+
+## Local checkpoint
+- Native host C++17 and UBSan passed 66 tests in 21 suites. FormatUtils explicitly rejects 2 and 201. Check 202 separately and use unsigned masks at bit 31. Termux tests passed ten cases including owner V3.0 and public-key rejection.
+- First local Robolectric run ran out of /tmp space. Test scratch moved to tmpfs. The next pass ran 312 tests. Four XLink tests missed the network proxy. A custom currency mapping was collapsed by code-only uniqueness. Preserve custom non-letter mappings. Restrict inserted-output comparison to letters. Next check full XML with configured JVM proxy.
+- Clipboard database initialization and 10-second cooldown used to look empty. History now retries, respects the privacy lock and invalidates pending copy callbacks. Bulk restore skips repeated UI refreshes and sorting until transaction completion. Large history test checks 10,001 encrypted rows, failed merge, repeat and reopen. Restore stages encrypted input in private no-backup storage for authenticated replay. No new schema. Multi-provider rollback is not atomic.
+- Keyboard and input changes cover numeric preferences, script-specific popups, symbol snippets, swipe down, word selection, borderless keys, voice callbacks, local phrase preferences, conditional candidates and draft-only prediction. Explicit MT live insertion opt-in excluded from backup. The original model digests remain pinned. Test actual live network, ZIP and separate editor in CI.
+- Pending release workflow IDs, Android checks, Lint and final evidence. Do not infer hardware acceptance from emulator results. No signing credentials in the workspace.
+
+## Integration review
+
+Branch `integration/natiq-v1.0-simple-first`. Resolve the current candidate with `git rev-parse HEAD` and the matching workflow IDs with `gh run list --commit "$(git rev-parse HEAD)"`. No CI attempts before this checkpoint.
+
+| Area | Change and cause | Remaining acceptance |
+|---|---|---|
+| Input | Broaden sparse phrase matches with local frequency data. Limit ambiguous one-word prepositions. Use learned multi-token history only under learning controls. [Measurements](../tools/natiq-evaluation/README.md) cover 800 contexts. | First-choice Yemeni accuracy still low. Check device typing and restart. |
+| Keyboard | Remove unrelated popup fallbacks, retain custom currency keys, support keypad-specific digits and reposition the layout selector. Offer toolbar symbol access and word controls. Filter short, slow and sideways movement. | Check physical touch, voice interruptions, gesture conflicts and alternate layouts. |
+| Clipboard | Distinguish transient initialization from an empty database. Batch merge refresh. Exercise 100 session changes on API 31. | Verify on-device encrypted history across update, lock, process death and rotation. |
+| Translation | Hidden host suggestions could not edit drafts. Bind a dedicated candidate row and isolate the host unless live insertion is enabled. | Verify downloaded and imported models and both directions. |
+| UI | Avoid drawing native key plates over borderless designs. Keep gallery assets unchanged. | Inspect emulator evidence and compare actual key styles on the owner device. |
+| Archive | Stage authenticated ciphertext for replay. No schema replacement. | Cross-provider writes cannot be one database transaction. Verify owner archives and mixed media under memory pressure. |
+| Native and signing | Avoid signed high-bit shift. Separate supported format from rejected legacy formats. Accept V3.0 signer label and reject public-key hashes. | Verify production certificate locally and upgrade in place. |
+
+Local full JVM round reached 311/312. Codeberg returned HTTP 504 to HEAD for emoji_mni.dict. No exception added to the test. Next run the targeted checks and use the same SHA for Android and release validation.
+
+## Batch paths
+- .github/workflows/natiq-integration-checks.yml
+- app/build.gradle.kts
+- app/src/androidTest/java/helium314/keyboard/latin/NatiqClipboardImeTest.kt
+- app/src/main/assets/natiq-tatoeba.txt
+- app/src/main/java/helium314/keyboard/keyboard/Key.java
+- app/src/main/java/helium314/keyboard/keyboard/KeyboardActionListener.java
+- app/src/main/java/helium314/keyboard/keyboard/KeyboardActionListenerImpl.kt
+- app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+- app/src/main/java/helium314/keyboard/keyboard/MainKeyboardView.java
+- app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardHistoryView.kt
+- app/src/main/java/helium314/keyboard/keyboard/internal/keyboard_parser/KeyboardParser.kt
+- app/src/main/java/helium314/keyboard/keyboard/internal/keyboard_parser/floris/NatiqAlternatives.kt
+- app/src/main/java/helium314/keyboard/latin/ArabicRelations.kt
+- app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
+- app/src/main/java/helium314/keyboard/latin/ContextBank.kt
+- app/src/main/java/helium314/keyboard/latin/LatinIME.java
+- app/src/main/java/helium314/keyboard/latin/NatiqContinuations.kt
+- app/src/main/java/helium314/keyboard/latin/NatiqVoice.kt
+- app/src/main/java/helium314/keyboard/latin/QuickText.kt
+- app/src/main/java/helium314/keyboard/latin/SymbolShelf.kt
+- app/src/main/java/helium314/keyboard/latin/TranslationModels.kt
+- app/src/main/java/helium314/keyboard/latin/TranslationPanel.kt
+- app/src/main/java/helium314/keyboard/latin/database/ClipboardDao.kt
+- app/src/main/java/helium314/keyboard/latin/settings/Defaults.kt
+- app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt
+- app/src/main/java/helium314/keyboard/latin/utils/PopupKeysUtils.kt
+- app/src/main/java/helium314/keyboard/settings/NatiqHub.kt
+- app/src/main/java/helium314/keyboard/settings/preferences/NatiqArchive.kt
+- app/src/main/java/helium314/keyboard/settings/screens/NatiqGallery.kt
+- app/src/main/java/helium314/keyboard/settings/screens/PreferencesScreen.kt
+- app/src/main/java/helium314/keyboard/settings/screens/QuickPreference.kt
+- app/src/main/java/helium314/keyboard/settings/screens/ToolbarScreen.kt
+- app/src/main/jni/src/dictionary/utils/trie_map.h
+- app/src/main/jni/tests/dictionary/utils/format_utils_test.cpp
+- app/src/main/res/values-ar/natiq107.xml
+- app/src/main/res/values/natiq107.xml
+- app/src/test/java/helium314/keyboard/KeyboardParserTest.kt
+- app/src/test/java/helium314/keyboard/latin/NatiqClipboardTest.kt
+- app/src/test/java/helium314/keyboard/latin/NatiqFieldTest.kt
+- docs/NATIQ-V1.0.7-RECOVERY-STATUS.md
+- docs/PROJECT_STATUS.md
+- tools/natiq-evaluation/README.md
+- tools/natiq-evaluation/probe.py
+- tools/natiq-evaluation/relationships.py
+- tools/natiq-evaluation/yemen.txt
+- tools/natiq-release/README.md
+- tools/natiq-release/sign.sh
+- tools/natiq-release/termux.sh
+- tools/natiq-release/test-termux.sh
+- tools/natiq-release/validate-release.sh

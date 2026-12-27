@@ -164,6 +164,26 @@ class NatiqClipboardImeTest {
         val seeded = dao.getAll().single { it.text == CLIP }
 
         try {
+            if (android.os.Build.VERSION.SDK_INT==31) {
+                val times=mutableListOf<Long>()
+                val startMemory=android.os.Debug.getPss()
+                repeat(100) { cycle ->
+                    // Changing the prefix proves that this is the new fixture, not a cached window.
+                    openHost(marksCase=cycle%2==0)
+                    val begin=SystemClock.elapsedRealtime()
+                    openClipboard()
+                    waitFor("authorized tile on cycle $cycle") {
+                        it.packageName==app.packageName && it.text?.toString()==CLIP
+                    }
+                    times.add(SystemClock.elapsedRealtime()-begin)
+                    assertEquals(listOf(CLIP),dao.getAll().map { it.text })
+                    if(cycle==99) evidence("clipboard-100")
+                    tap(revealClipboardToolbarButton(R.string.close_history, towardStart=false).second)
+                    assertMainKeyboard()
+                }
+                android.util.Log.i("NatiqImeFixture","cycles=100 medianMsIncludingIdle="+times.sorted()[50]+
+                    " firstMs="+times.first()+" startPssKiB="+startMemory+" endPssKiB="+android.os.Debug.getPss())
+            }
             val host = openHost()
             openClipboard()
             tap(waitFor("saved clipboard tile") { it.packageName == app.packageName && it.text?.toString() == CLIP })
@@ -270,16 +290,34 @@ class NatiqClipboardImeTest {
         prepareClipboard()
         val prefs=app.prefs()
         val old=prefs.getString("mt_pair",null)
+        val live=prefs.all["n7_live_insert"] as? Boolean
         val pack=LanguagePack.packs.single { it.direction=="enar" }
         val stage=pack.stage(app)
         assertTrue("Use a fresh disposable model store",!pack.folder(app).exists() && stage.mkdirs())
         try {
             prepareMtFixture(instrumentation,pack,stage)
             kotlinx.coroutines.runBlocking { pack.install(app,false) {} }
-            assertTrue(prefs.edit().putString("mt_pair","enar").commit())
+            assertTrue(prefs.edit().putBoolean("n7_live_insert",true).putString("mt_pair","enar").commit())
             val host=openHost()
+            assertTrue(prefs.edit().putBoolean("n7_live_insert",false).commit())
             // Keep the layout-menu check, then verify the separate expanded toolbar entry.
             selectMode(R.string.nx_translation)
+            for (letter in "hell") tapKey(letter.toString())
+            tap(waitFor("completion from translation source",windowFilter={it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD}) {
+                it.packageName==app.packageName && it.text?.toString()=="hello" && it.isClickable
+            })
+            waitFor("draft suggestion isolated from host") {
+                it.packageName==app.packageName && it.text?.toString()?.trim()=="hello" && !it.isClickable
+            }
+            waitFor("manual translation output") {
+                it.packageName==app.packageName && it.text?.toString()?.contains("مرحبا")==true
+            }
+            waitFor("no automatic host write") {
+                it.packageName==host && it.contentDescription==EDITOR && it.text?.toString()==PREFIX+SUFFIX
+            }
+            evidence("draft-only")
+            repeat(5) { tapKey(app.getString(R.string.spoken_description_delete)) }
+            assertTrue(prefs.edit().putBoolean("n7_live_insert",true).commit())
             tap(waitFor("close the first translation panel",windowFilter={it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD}) {
                 it.packageName==app.packageName && it.text?.toString()==app.getString(R.string.mt_close)
             })
@@ -319,7 +357,9 @@ class NatiqClipboardImeTest {
             assertMainKeyboard()
             expect("مرحبا")
         } finally {
-            prefs.edit().putString("mt_pair",old).commit()
+            prefs.edit().putString("mt_pair",old).apply {
+                if(live==null) remove("n7_live_insert") else putBoolean("n7_live_insert",live)
+            }.commit()
             kotlinx.coroutines.runBlocking { pack.erase(app) }
         }
     }
@@ -345,9 +385,11 @@ class NatiqClipboardImeTest {
         }
         assertEditor("")
         enterMode(R.string.natiq_layout_programming)
+        evidence("programming")
         tapKey("{")
         assertEditor("{")
         enterMode(R.string.natiq_layout_math)
+        evidence("math")
         tapKey("π")
         assertEditor("{π")
         enterMode(R.string.natiq_layout_computer)
@@ -1472,6 +1514,17 @@ class NatiqClipboardImeTest {
             evidence("prediction-ar")
             tap(candidate("الخير"))
             expect("morning thank you صباح الخير")
+            if (android.os.Build.VERSION.SDK_INT == 31) {
+                type(' ')
+                "مساء".forEach { type(it) }
+                type(' ')
+                candidate("الخير")
+                evidence("evening")
+                "كيف".forEach { type(it) }
+                type(' ')
+                candidate("حالك")
+                evidence("how")
+            }
         } finally {
             instrumentation.runOnMainSync {
                 switcher.switchToSubtype(old)
