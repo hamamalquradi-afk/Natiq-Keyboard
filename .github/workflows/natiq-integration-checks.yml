@@ -96,7 +96,7 @@ jobs:
         run: |
           set -euo pipefail
           bash tools/natiq-release/test-termux.sh
-          for attempt in {1..75}; do
+          for attempt in {1..105}; do
             state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/natiq-clipboard-android.yml/runs?head_sha=$GITHUB_SHA&event=push" \
               --jq '.workflow_runs | map(select(.head_branch == "integration/natiq-v1.0-simple-first")) | first | .conclusion // "pending"')
             echo "Android matrix for $GITHUB_SHA = $state"

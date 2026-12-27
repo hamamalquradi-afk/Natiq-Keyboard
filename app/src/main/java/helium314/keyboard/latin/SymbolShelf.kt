@@ -16,7 +16,7 @@ object SymbolShelf {
         R.string.n7_quotes to "«»“”‘’".map(Char::toString),
         R.string.n7_logic to "∀∃∧∨¬⊕⊤⊢⊨".map(Char::toString),
         R.string.n6_writing to "•·§¶©®™‰½¼¾⅓⅔–—".map(Char::toString),
-        R.string.natiq_layout_programming to ((33..126).map { it.toChar() }.filterNot { it.isLetterOrDigit() || it in "()[]{}$" }
+        R.string.natiq_layout_programming to ((33..126).map { it.toChar() }.filterNot { it.isLetterOrDigit() || it in "()[]{}+=%$" }
             .map(Char::toString)),
         R.string.n7_snippets to listOf("??","*=","/=","<!--","-->","==","!=","<=",">=","&&","||","++","--","->","=>","::","===","!==","+=","-=","/*","*/","//"),
         R.string.natiq_layout_math to math,

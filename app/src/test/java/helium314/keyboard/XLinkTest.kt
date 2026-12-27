@@ -93,11 +93,24 @@ class XLinkTest { // Without the X, SubtypeTests fail with ClassCastException. W
         if (link.contains("wiki/"))
             return checkWikiLink(link)
         val url = URL(link)
-        val connection = url.openConnection() as HttpURLConnection
-        connection.requestMethod = "HEAD"
-        if (connection.responseCode != 200)
-            println("error checking $link")
-        assertEquals(200, connection.responseCode)
+        // Retry the same URL only. Never resample the dictionary family on gateway failure.
+        val attempts = if (url.host == "codeberg.org" && url.path.endsWith(".dict")) 3 else 1
+        var status = -1
+        for (attempt in 1..attempts) {
+            val connection = url.openConnection() as HttpURLConnection
+            status = try {
+                connection.requestMethod = "HEAD"
+                connection.connectTimeout = 15000
+                connection.readTimeout = 30000
+                connection.responseCode
+            } finally {
+                connection.disconnect()
+            }
+            if (attempt == attempts || status !in 502..504) break
+            println("HTTP $status for $link, retrying same dictionary ($attempt)")
+            Thread.sleep(1000L * attempt)
+        }
+        assertEquals(200, status, link)
     }
 
     private fun checkWikiLink(link: String) {

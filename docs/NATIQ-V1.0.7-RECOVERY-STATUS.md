@@ -76,3 +76,15 @@ Local full JVM round reached 311/312. Codeberg returned HTTP 504 to HEAD for emo
 - tools/natiq-release/termux.sh
 - tools/natiq-release/test-termux.sh
 - tools/natiq-release/validate-release.sh
+
+## Reconnected workspace
+
+Recovered 50 staged paths at 2403f5f907c75cc44ce5e4c93fac2d2c7058715b. Verified an incremental bundle and binary patch against 8629927. Completed symbol deduplication. The same Codeberg emoji_mni.dict HEAD returned 200. Retry only HTTP 502–504 on the exact dictionary URL up to twice, still require 200. 14 field tests plus knownDictionaries passed. Android test Kotlin compiled. Lint now reports 444 MissingTranslation errors outside Arabic/English and no other error categories. No lint suppression added.
+
+Additional paths
+- app/src/test/java/helium314/keyboard/XLinkTest.kt
+- app/src/androidTest/java/helium314/keyboard/latin/NatiqUpgradeTest.kt
+- .github/scripts/natiq-clipboard-android.sh
+- .github/workflows/natiq-clipboard-android.yml
+
+API 31 installs Preview from f2f6f92, seeds a pinned clip, folder, learned token preference, shortcut and language pair, then replaces it in place with the candidate Preview using the same ephemeral runner identity. This exercises a same-code Preview replacement, not owner Release signatures or every data type. Next retrieve the same-commit workflow records, inspect XML, device logs, screenshots and the APK before delivery.

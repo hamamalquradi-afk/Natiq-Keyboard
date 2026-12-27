@@ -22,8 +22,21 @@ adb shell cat /proc/meminfo | tr -d '\r' |
 apps=(app/build/outputs/apk/preview/*.apk)
 tests=(app/build/outputs/apk/androidTest/preview/*.apk)
 [[ "${#apps[@]}" -eq 1 && "${#tests[@]}" -eq 1 ]]
-adb install "${apps[0]}" | tee "$dir/install.txt"
-adb install "${tests[0]}" | tee -a "$dir/install.txt"
+if [[ "$actual_api" == 31 ]]; then
+    adb install "$RUNNER_TEMP/natiq-platform-fixtures/prior106.apk" | tee "$dir/install.txt"
+    adb install "${tests[0]}" | tee -a "$dir/install.txt"
+    for stage in seed verify; do
+        if [[ "$stage" == verify ]]; then
+            adb install -r "${apps[0]}" | tee -a "$dir/install.txt"
+        fi
+        adb shell am instrument -w -r -e class helium314.keyboard.latin.NatiqUpgradeTest -e upgrade "$stage" \
+            com.natiq.keyboard.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee "$dir/upgrade-$stage-instrumentation.txt"
+        grep -Fx 'OK (1 test)' "$dir/upgrade-$stage-instrumentation.txt"
+    done
+else
+    adb install "${apps[0]}" | tee "$dir/install.txt"
+    adb install "${tests[0]}" | tee -a "$dir/install.txt"
+fi
 # Android may publish the test runner and IME asynchronously after adb reports
 # a successful install. Wait for both exact registrations, not for test failures.
 expected_component=com.natiq.keyboard.test/androidx.test.runner.AndroidJUnitRunner
