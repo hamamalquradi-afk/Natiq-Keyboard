@@ -302,10 +302,29 @@ class NatiqClipboardImeTest {
             assertTrue(prefs.edit().putBoolean("n7_live_insert",false).commit())
             // Keep the layout-menu check, then verify the separate expanded toolbar entry.
             selectMode(R.string.nx_translation)
-            for (letter in "hell") tapKey(letter.toString())
+            fun expectDraft(value: String) {
+                waitFor("translation source length ${value.length}", windowFilter = {
+                    it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+                }) {
+                    it.packageName == app.packageName &&
+                        it.viewIdResourceName?.endsWith(":id/natiq_translation_source") == true &&
+                        it.text?.toString() == value
+                }
+            }
+            for ((index, letter) in "hell".withIndex()) {
+                tapKey(letter.toString())
+                expectDraft("hell".take(index + 1))
+            }
+            // Earlier prefixes can already offer hello in a different position.
+            instrumentation.waitForIdleSync()
+            automation.waitForIdle(200, 5000)
+            if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
+            else if (android.os.Build.VERSION.SDK_INT > 26) automation.setServiceInfo(automation.serviceInfo)
+            evidence("translation-candidates")
             tap(waitFor("completion from translation source",windowFilter={it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD}) {
                 it.packageName==app.packageName && it.text?.toString()=="hello" && it.isClickable
             })
+            expectDraft("hello")
             waitFor("draft suggestion isolated from host") {
                 it.packageName==app.packageName && it.text?.toString()?.trim()=="hello" && !it.isClickable
             }
@@ -818,7 +837,14 @@ class NatiqClipboardImeTest {
                 assertEquals(helium314.keyboard.keyboard.KeyboardElement.NUMPAD, switcher.keyboard?.mId?.element)
             }
             automation.waitForIdle(200, 5000)
+            // Android 14+ can cache the previous alphabet descendants under
+            // these same virtual IDs even after the live NUMPAD assertion.
+            if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
             val letters = keyBounds(app.getString(R.string.spoken_description_to_alpha))
+            instrumentation.runOnMainSync {
+                assertEquals(helium314.keyboard.keyboard.KeyboardElement.NUMPAD, switcher.keyboard?.mId?.element)
+                assertEquals("ar", richImm.currentSubtypeLocale.language)
+            }
             evidence(if (digit=="1") "numeric-latin" else "numeric-arabic")
             assertTrue("The symbol switch changed touch target", letters.contains(symbols.centerX(), symbols.centerY()))
             tapKey(digit)

@@ -25,6 +25,11 @@ tests=(app/build/outputs/apk/androidTest/preview/*.apk)
 if [[ "$actual_api" == 31 ]]; then
     adb install "$RUNNER_TEMP/natiq-platform-fixtures/prior106.apk" | tee "$dir/install.txt"
     adb install "${tests[0]}" | tee -a "$dir/install.txt"
+    # Use Android’s normal active-IME access to the system personal dictionary.
+    upgrade_ime="$(adb shell ime list -a -s | tr -d "\r" | grep "^com[.]natiq[.]keyboard/")"
+    adb shell ime enable "$upgrade_ime"
+    adb shell ime set "$upgrade_ime"
+    [[ "$(adb shell settings get secure default_input_method | tr -d "\r")" == "$upgrade_ime" ]]
     for stage in seed verify; do
         if [[ "$stage" == verify ]]; then
             adb install -r "${apps[0]}" | tee -a "$dir/install.txt"

@@ -956,7 +956,15 @@ class NatiqClipboardSettingsTest {
         }
         awaitNode("Preferences input category") { label(it, inputCategory) }
         val manage = app.getString(R.string.natiq_clipboard_manage)
-        tap(scrollToPreference(manage))
+        // A partially scrolled Compose row can expose text under the navigation bar.
+        // Activate the actual preference, as for the Appearance screen.
+        scrollToPreference(manage)
+        automation.waitForIdle(200, 5000)
+        if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
+        else if (android.os.Build.VERSION.SDK_INT > 26) automation.setServiceInfo(automation.serviceInfo)
+        val row = awaitNode("enabled clipboard preference") { label(it, manage) && clickableAncestor(it) != null }
+        val control = checkNotNull(clickableAncestor(row))
+        if (!control.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(control)
         val transition = SystemClock.uptimeMillis() + 1_500
         while (SystemClock.uptimeMillis() < transition) {
             if (nodes().any(::isClipboardSearch)) return

@@ -61,7 +61,7 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
     private var caret=0
     private var draft=""
         set(value) { field=value; caret=value.length }
-    private val choices=LinearLayout(ime)
+    private val choices=LinearLayout(ime).apply { id = R.id.natiq_translation_candidates }
     private fun replaceDraft(from:Int,to:Int,insert:String) {
         if(from !in 0..to || to>draft.length || draft.length+insert.length-(to-from)>512) return
         draft=draft.replaceRange(from,to,insert)
@@ -70,6 +70,7 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
     }
     private fun suggestDraft() {
         choices.removeAllViews()
+        (choices.parent as? HorizontalScrollView)?.scrollTo(0, 0)
         choices.layoutDirection=if(pair=="aren") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         if (choosing!=0 || draft.isBlank()) return
         val before=draft.take(caret)
@@ -81,7 +82,8 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
         val context=NgramContext(*tokens.asReversed().map { NgramContext.WordInfo(it) }.toTypedArray())
         val muted=ime.prefs().getStringSet("n5_muted",emptySet()).orEmpty()
         val options=NatiqContinuations.candidates(context,lang,prefix)+NatiqContinuations.fallback(lang,prefix)
-        val revision=serial
+        val snapshot = draft
+        val position = caret
         options.distinctBy { it.lowercase() }.filterNot { it.lowercase() in muted }.take(12).forEach { word ->
             choices.addView(Button(ime).apply {
                 isAllCaps=false
@@ -92,7 +94,7 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
                 setPadding(12,0,12,0)
                 isFocusable=false
                 setOnClickListener {
-                    if(valid() && revision==serial && choosing==0)
+                    if(valid() && draft == snapshot && caret == position && choosing==0 && isAttachedToWindow)
                         replaceDraft(start,end,word)
                 }
             })
@@ -119,9 +121,56 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
     private var filter=""
     private var queryPending=false
     private val controls=LinearLayout(ime)
-    private val source=line()
-    private val status=line()
-    private fun line()=TextView(ime).apply {
+    private val source = object : TextView(ime) {
+        private var tappedOffset: Int? = null
+
+        override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_UP -> {
+                    tappedOffset = getOffsetForPosition(event.x, event.y)
+                    performClick()
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> tappedOffset = null
+            }
+            return true
+        }
+
+        override fun performClick(): Boolean {
+            super.performClick()
+            val offset = tappedOffset ?: draft.length
+            tappedOffset = null
+            return moveTo(offset)
+        }
+
+        private fun moveTo(offset: Int): Boolean {
+            if (!valid() || draft.isEmpty() || choosing != 0 || offset !in 0..draft.length) return false
+            caret = if (offset in 1 until draft.length && draft[offset].isLowSurrogate()) offset - 1 else offset
+            schedule()
+            return true
+        }
+
+        override fun onInitializeAccessibilityNodeInfo(info: android.view.accessibility.AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(info)
+            if (draft.isNotEmpty() && choosing == 0) {
+                info.setTextSelection(caret, caret)
+                info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_SELECTION)
+            }
+        }
+
+        override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+            if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_SELECTION) {
+                val start = arguments?.getInt(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, -1) ?: -1
+                val end = arguments?.getInt(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, -1) ?: -1
+                return start == end && moveTo(start)
+            }
+            return super.performAccessibilityAction(action, arguments)
+        }
+    }.apply {
+        id = R.id.natiq_translation_source
+        configureLine()
+    }
+    private val status=TextView(ime).apply { configureLine() }
+    private fun TextView.configureLine() {
         textSize=16f
         setTextColor(Color.WHITE)
         setPadding(14,4,14,6)
@@ -180,15 +229,6 @@ class TranslationPanel(private val ime:LatinIME,private val panel:LinearLayout):
         panel.addView(status)
         // Host suggestions carry a host InputConnection. Use a separate source-only strip.
         if(!attached) panel.addView(HorizontalScrollView(ime).apply { addView(choices) })
-        source.setOnTouchListener { view, event ->
-            if(event.actionMasked==android.view.MotionEvent.ACTION_UP && valid() && draft.isNotEmpty() && choosing==0) {
-                caret=source.getOffsetForPosition(event.x,event.y).coerceIn(0,draft.length)
-                if(caret in 1 until draft.length && draft[caret].isLowSurrogate()) caret--
-                view.performClick()
-                schedule()
-            }
-            true
-        }
         panel.visibility=View.VISIBLE
         if(draft.isEmpty()) render() else schedule()
     }

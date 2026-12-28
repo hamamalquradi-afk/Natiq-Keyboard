@@ -88,3 +88,11 @@ Additional paths
 - .github/workflows/natiq-clipboard-android.yml
 
 API 31 installs Preview from f2f6f92, seeds a pinned clip, folder, learned token preference, shortcut and language pair, then replaces it in place with the candidate Preview using the same ephemeral runner identity. This exercises a same-code Preview replacement, not owner Release signatures or every data type. Next retrieve the same-commit workflow records, inspect XML, device logs, screenshots and the APK before delivery.
+
+## Corrective validation after 6c35e149c1d64d41654148dee9d5ce6fd05e64c4
+
+- Runs 52170022560 and 52170022371. Verified XML 242/242 focused, 313/313 full. API 26 passed 53/53. API 31 passed 58/60 including both upgrade stages. API 35 passed 50/53. Optional credential passed on 26 and 31. API 35 could no longer locate the system PIN field before keystrokes. Keep authentication intact. Release correctly gated.
+- API 35 NUMPAD was active, but the reported accessibility descendants still belonged to the alphabet. Explicitly refresh the automation cache after the switch, verify the actual page and Arabic subtype again. Clipboard timeouts showed the Preferences hierarchy, zero editable actions. Re-query the enabled row after scrolling and invoke its semantic click instead of relying on possibly clipped text coordinates. Keep all original search and persistence checks.
+- The API 31 draft exposed a suggestion but did not confirm selection. Give the source a stable ID, support accessible caret changes, invalidate candidate clicks by source and caret instead of inference generation, and assert every prefix before selecting a freshly laid out candidate. Verify exact source and host separately.
+- Expanded Preview upgrade across the existing 1.0.6 build and candidate using real encrypted media, screenshot flags, title, folder, favorite, model hashes, downloaded art, custom theme, toolbar, voice and retention. Check the Android user dictionary when its provider resolves. Remove synthetic records only after verification.
+- Next verify corrective CI reports by head SHA. Do not issue a candidate if the Android gate fails. Signing and device acceptance remain separate.
