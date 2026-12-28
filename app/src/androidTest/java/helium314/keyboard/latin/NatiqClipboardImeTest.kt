@@ -49,6 +49,7 @@ import helium314.keyboard.latin.NatiqClipboardTestEditor.PREFIX
 import helium314.keyboard.latin.NatiqClipboardTestEditor.SUFFIX
 import helium314.keyboard.latin.NatiqClipboardTestEditor.WAITING
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.FixMethodOrder
@@ -178,8 +179,16 @@ class NatiqClipboardImeTest {
                     times.add(SystemClock.elapsedRealtime()-begin)
                     assertEquals(listOf(CLIP),dao.getAll().map { it.text })
                     if(cycle==99) evidence("clipboard-100")
-                    tap(revealClipboardToolbarButton(R.string.close_history, towardStart=false).second)
+                    // The first reveal scrolls the toolbar. An immediate touch during
+                    // the fling can stop scrolling without activating the close key.
+                    val (close, bounds) = revealClipboardToolbarButton(R.string.close_history, towardStart=false)
+                    if (!close.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(bounds)
+                    automation.waitForIdle(150, 5000)
+                    automation.setServiceInfo(automation.serviceInfo)
                     assertMainKeyboard()
+                    instrumentation.runOnMainSync {
+                        assertFalse(KeyboardSwitcher.getInstance().isShowingClipboardHistory)
+                    }
                 }
                 android.util.Log.i("NatiqImeFixture","cycles=100 medianMsIncludingIdle="+times.sorted()[50]+
                     " firstMs="+times.first()+" startPssKiB="+startMemory+" endPssKiB="+android.os.Debug.getPss())

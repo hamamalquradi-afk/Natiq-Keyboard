@@ -98,7 +98,7 @@ class NatiqUpgradeTest {
             checkNotNull(ctx.contentResolver.query(Words.CONTENT_URI, arrayOf(Words.WORD), selection, args, null))
                 .use { assertTrue(it.moveToFirst()) }
         }
-        println("upgrade=$stage userDictionary=$hasDictionary")
+        android.util.Log.i("NatiqUpgradeFixture", "upgrade=$stage userDictionary=$hasDictionary")
         assertEquals(3, dao.getAll().size)
         val media = dao.getAll().filter { it.filename != null }
         assertEquals(2, media.size)

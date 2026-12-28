@@ -958,12 +958,7 @@ class NatiqClipboardSettingsTest {
         val manage = app.getString(R.string.natiq_clipboard_manage)
         // A partially scrolled Compose row can expose text under the navigation bar.
         // Activate the actual preference, as for the Appearance screen.
-        scrollToPreference(manage)
-        automation.waitForIdle(200, 5000)
-        if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
-        else if (android.os.Build.VERSION.SDK_INT > 26) automation.setServiceInfo(automation.serviceInfo)
-        val row = awaitNode("enabled clipboard preference") { label(it, manage) && clickableAncestor(it) != null }
-        val control = checkNotNull(clickableAncestor(row))
+        val control = scrollToPreference(manage, requireAction = true)
         if (!control.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(control)
         val transition = SystemClock.uptimeMillis() + 1_500
         while (SystemClock.uptimeMillis() < transition) {
@@ -1017,16 +1012,35 @@ class NatiqClipboardSettingsTest {
     private fun canSetText(node: AccessibilityNodeInfo): Boolean =
         AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_TEXT in node.actionList
 
-    private fun scrollToPreference(title: String): AccessibilityNodeInfo {
+    private fun scrollToPreference(title: String, requireAction: Boolean = false): AccessibilityNodeInfo {
+        fun freshTarget(): AccessibilityNodeInfo? {
+            // LazyColumn may expose an entering label before its actionable row.
+            // Drop stale windows from the finished Activity, including on API 31.
+            if (requireAction) {
+                automation.waitForIdle(200, 5000)
+                if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
+                else if (android.os.Build.VERSION.SDK_INT > 26) automation.setServiceInfo(automation.serviceInfo)
+            }
+            val active = automation.rootInActiveWindow?.windowId
+            val matches = nodes().filter { label(it, title) }
+            if (!requireAction) return matches.firstOrNull()
+            return matches.filter { it.windowId == active }.firstNotNullOfOrNull(::clickableAncestor)
+        }
         repeat(8) {
-            nodes().firstOrNull { label(it, title) }?.let { return it }
+            val target = freshTarget()
+            if (target != null && !requireAction) return target
             val root = checkNotNull(automation.rootInActiveWindow)
             assertTrue("Swipe only the foreground NATIQ Preferences window", root.packageName == app.packageName)
             val bounds = Rect().also(root::getBoundsInScreen)
             assertFalse("Preferences window has empty bounds", bounds.isEmpty)
             val x = bounds.exactCenterX()
             val from = bounds.top + bounds.height() * 0.81f
-            val to = bounds.top + bounds.height() * 0.32f
+            val row = target?.let { Rect().also(it::getBoundsInScreen) }
+            if (row != null && !row.isEmpty && row.centerY() < bounds.top + bounds.height() * 0.82f)
+                return checkNotNull(target)
+            // Move a clipped bottom row well inside the viewport. Never tap the
+            // navigation bar or settle for text without an enabled click action.
+            val to = bounds.top + bounds.height() * (if (row == null) 0.32f else 0.53f)
             val started = SystemClock.uptimeMillis()
             touch(MotionEvent.ACTION_DOWN, x, from, started)
             for (step in 1..16) {
@@ -1037,6 +1051,7 @@ class NatiqClipboardSettingsTest {
             touch(MotionEvent.ACTION_UP, x, to, started)
             SystemClock.sleep(350)
         }
+        if (requireAction) return checkNotNull(freshTarget()) { "No visible enabled row for $title" }
         return awaitNode("manage clipboard row after scrolling Preferences") { label(it, title) }
     }
 

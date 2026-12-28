@@ -37,6 +37,7 @@ if [[ "$actual_api" == 31 ]]; then
         adb shell am instrument -w -r -e class helium314.keyboard.latin.NatiqUpgradeTest -e upgrade "$stage" \
             com.natiq.keyboard.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee "$dir/upgrade-$stage-instrumentation.txt"
         grep -Fx 'OK (1 test)' "$dir/upgrade-$stage-instrumentation.txt"
+        adb logcat -d -s NatiqUpgradeFixture:I > "$dir/upgrade-$stage-provider.txt"
     done
 else
     adb install "${apps[0]}" | tee "$dir/install.txt"
