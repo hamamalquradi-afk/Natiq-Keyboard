@@ -316,13 +316,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             parent.addView(TextView(context).apply {
                 text=label
                 contentDescription=name
+                tag=code
                 gravity=Gravity.CENTER
                 setTextColor(tone)
                 textSize=14f
                 setOnClickListener { (listener as? LatinIME)?.onCodeInput(code,-1,-1,false) }
             },position,LinearLayout.LayoutParams(40.dpToPx(resources),LayoutParams.MATCH_PARENT))
         }
-        shortcut("Ctrl","Ctrl ⋯",KeyCode.NATIQ_CTRL,1)
+        shortcut("Ctrl","Ctrl ⋯",KeyCode.NATIQ_CTRL,parent.childCount-1)
         shortcut("☷",resources.getString(R.string.natiq_layout_menu),KeyCode.NATIQ_LAYOUTS,parent.childCount-1)
         val voiceLine = LinearLayout(context).apply {
             setPaddingRelative(10.dpToPx(resources),0,4.dpToPx(resources),0)

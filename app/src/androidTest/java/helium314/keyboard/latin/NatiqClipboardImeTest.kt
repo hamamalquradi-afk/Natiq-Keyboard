@@ -862,6 +862,12 @@ class NatiqClipboardImeTest {
             }
         }
         fun tapBoth(digit: String, initial: String) {
+            instrumentation.runOnMainSync {
+                val row = checkNotNull(switcher.keyboard).sortedKeys.filter { it.code == '1'.code || it.code == '١'.code }
+                assertEquals(listOf(digit.single().code),row.map { it.code })
+            }
+            // API 34+ caches the previous numeral row under the same virtual ids.
+            if(android.os.Build.VERSION.SDK_INT>=34) automation.clearCache()
             tapKey(digit)
             assertArabicText(initial + digit)
             val symbols = keyBounds(app.getString(R.string.spoken_description_to_symbol))
@@ -1129,7 +1135,11 @@ class NatiqClipboardImeTest {
         val bounds = waitFor("keyboard key $description", windowFilter = {
             it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
         }) {
-            it.packageName == app.packageName && it.contentDescription?.toString() == description
+            // Earlier releases lack UiAutomation.clearCache. Refresh reused virtual
+            // number keys directly before matching their current label and bounds.
+            if (android.os.Build.VERSION.SDK_INT < 34 && description.firstOrNull()?.isDigit() == true &&
+                it.className == "helium314.keyboard.keyboard.Key" && (!it.refresh() || !it.isVisibleToUser)) false
+            else it.packageName == app.packageName && it.contentDescription?.toString() == description
         }
         val windowBounds = automation.currentFixtureWindows().filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
             .map { Rect().also(it::getBoundsInScreen) }

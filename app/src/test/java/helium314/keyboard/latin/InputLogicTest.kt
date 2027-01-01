@@ -1242,7 +1242,16 @@ class InputLogicTest {
         assertEquals("/48", InputLogic.getInlineEmojiSearchString("2606:127.0.0.1::/48")) // do we want this?
     }
 
+    private fun selectHorizontalCursorMode() {
+        val cursorMode=helium314.keyboard.keyboard.KeyboardActionListener.SwipeAction.MOVE_CURSOR
+        latinIME.prefs().edit { putString(Settings.PREF_SPACE_HORIZONTAL_SWIPE,cursorMode.name) }
+        Settings.getInstance().loadSettings(latinIME, Locale.ENGLISH,
+            InputAttributes(latinIME.currentInputEditorInfo, false, latinIME.packageName))
+        assertEquals(cursorMode,settingsValues.mSpaceSwipeHorizontal)
+    }
+
     @Test fun moveCursorHorizontally() {
+        selectHorizontalCursorMode()
         chainInput("hello")
         assertEquals(5, cursor)
         latinIME.mKeyboardActionListener.onHorizontalSpaceSwipe(-2)
@@ -1260,6 +1269,7 @@ class InputLogicTest {
     }
 
     @Test fun natiqSwipeCursorMovesAcrossWholeEmojiAndArabicCombiningMarks() {
+        selectHorizontalCursorMode()
         val family = "👨‍👩‍👧‍👦"
         val vowelized = "ب" + "\u0651\u064E\u0652\u0654\u0670"
         setText("L" + family + vowelized + "R")

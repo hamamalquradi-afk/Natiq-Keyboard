@@ -28,7 +28,19 @@ class NatiqWritingPlatformTest {
                 assertEquals(page, keyboard.mId.element)
                 assertEquals(Locale.forLanguageTag(tag).language, keyboard.mId.subtype.locale.language)
                 val codes = keyboard.sortedKeys.map { it.code }.toSet()
-                assertTrue("No layout selector on $tag/$page", KeyCode.NATIQ_LAYOUTS in codes)
+                if (page==KeyboardElement.ALPHABET) {
+                    // R2 moved these actions to the fixed tool strip. Check the actual
+                    // inflated controls alongside the keyboard and exercise taps in the IME suite.
+                    val ctx=android.view.ContextThemeWrapper(instrumentation.targetContext,R.style.KeyboardTheme_Rounded_Base)
+                    val strip=helium314.keyboard.latin.suggestions.SuggestionStripView(ctx,null)
+                    for(code in listOf(KeyCode.NATIQ_LAYOUTS,KeyCode.NATIQ_CTRL)) {
+                        val action=checkNotNull(strip.findViewWithTag<android.view.View>(code))
+                        assertTrue(action.isClickable && action.visibility==android.view.View.VISIBLE)
+                        assertTrue(!action.contentDescription.isNullOrBlank())
+                    }
+                    assertTrue(codes.containsAll(listOf(KeyCode.SYMBOL,KeyCode.NUMPAD)))
+                    assertTrue(KeyCode.LANGUAGE_SWITCH !in codes)
+                } else assertTrue("No layout selector on $tag/$page", KeyCode.NATIQ_LAYOUTS in codes)
                 return codes
             }
             val alphabet = codes(KeyboardElement.ALPHABET)
