@@ -45,7 +45,7 @@ class TranslationModels:ComponentActivity() {
         Text(stringResource(R.string.mt_notice))
         Text("Slimt · Mozilla Firefox Translations 2.2 · MPL-2.0")
         Text(stringResource(R.string.nr_compat),style=MaterialTheme.typography.bodySmall)
-        var insert by remember { mutableStateOf(preferences.getBoolean("n7_live_insert",false)) }
+        var insert by remember { mutableStateOf(preferences.getBoolean("n7_live_insert",true)) }
         FilterChip(insert,{insert=!insert;preferences.edit().putBoolean("n7_live_insert",insert).apply()},
             { Text(stringResource(R.string.n7_live)) })
         var auto by remember { mutableStateOf(preferences.getBoolean("mt_detect",false)) }

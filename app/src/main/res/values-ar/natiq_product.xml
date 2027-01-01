@@ -75,7 +75,7 @@
     <string name="mt_delete">حذف</string>
     <string name="mt_close">إغلاق</string>
     <string name="mt_cancel">إلغاء</string>
-    <string name="mt_draft">اكتب النص الأصلي</string>
+    <string name="mt_draft">اكتب النص الأصلي (١–٥١٢ حرفًا)</string>
     <string name="mt_insert">إدراج</string>
     <string name="mt_swap">تبديل اللغتين</string>
     <string name="mt_loading">جارٍ الترجمة محليًا…</string>

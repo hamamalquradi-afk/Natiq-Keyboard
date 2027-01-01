@@ -24,17 +24,53 @@ internal fun natiqAlternatives(label: String): List<String> {
     val key = label.singleOrNull() ?: return emptyList()
     val digit = key.digitToIntOrNull()
     if (digit != null) return listOf("⁰¹²³⁴⁵⁶⁷⁸⁹"[digit].toString(), "₀₁₂₃₄₅₆₇₈₉"[digit].toString())
-    val marks = if (key in 'ء'..'ي' && key.isLetter()) "ًٌٍَُِّْٰـ" else ""
-    return (variants[label].orEmpty() + marks).toList().filter { it != key }.distinct().map { it.toString() }
+    return variants[label].orEmpty().filter { it != key }.map { it.toString() }.distinct()
 }
 
-// The full inventory remains available on the diacritics page. Limit the live
-// hold menu to the related letter family and a short set of frequent marks.
+private val primary = buildMap {
+    fun row(keys:String, hints:String) {
+        val values=hints.split(" ")
+        require(keys.length==values.size)
+        keys.forEachIndexed { i,c -> put(c.toString(),values[i]) }
+    }
+    row("ضصثقفغعهخحج","١ ٢ ٣ ٤ ٥ ٦ ٧ ٨ ٩ ٠ @")
+    row("شسيبلاتنمكط","ڜ $ ى پ لا أ # ( ) گ /")
+    row("ذءؤرىةوزظد","* آ \" ' ئ : ؛ ژ ! ؟")
+    row("qwertyuiop","1 2 3 4 5 6 7 8 9 0")
+    row("asdfghjkl","á ß $ _ & - + ( )")
+    row("zxcvbnm","* \" ç : ; ñ ?")
+}
+private val families = mapOf(
+    "د" to "?", "ظ" to "‼", "ن" to "[{", "م" to "]}", "ط" to "\\",
+    "ر" to "ڕ", "ء" to "ؤئأإ", "y" to "ý", "r" to "ř", "f" to "ƒ", "l" to "ł",
+    "d" to "ďđ", "g" to "ğ", "z" to "žźż", "a" to "ãåā", "o" to "õœ", "s" to "ś"
+)
+internal val marksGrid = listOf(
+    "ِ","ٰ","ٓ","َ","ُ","ٔ","ٕ","ـ",
+    "ً","ٌ","ٍ","ْ","ّ","ًّ","َّ","-",
+    "/","؛","…","*",":","!","؟","@"
+)
+
 internal fun natiqPopup(label:String):List<String> {
-    if (label=="ل") return listOf("لا","لأ","لإ","لآ")
-    val candidates=natiqAlternatives(label.lowercase())
-    if (label.singleOrNull()?.let { it in 'ء'..'ي' } == true)
-        return candidates.filterNot { it in listOf("ً","ٌ","ٍ","ٰ","ـ","ْ") }
-    return if (label.firstOrNull()?.isUpperCase()==true)
-        candidates.map { it.uppercase() }.distinct() else candidates
+    val key=label.lowercase()
+    if (key=="ل") return listOf("لا","لأ","لإ","لآ")
+    val items=listOfNotNull(primary[key])+natiqAlternatives(key)+families[key].orEmpty().map { it.toString() }
+    return items.filterNot { it=="ٰ" }.map {
+        if (label.firstOrNull()?.isUpperCase()==true && it.length==1) it.first().uppercaseChar().toString() else it
+    }.distinct()
+}
+
+fun fieldPopup(language:String,label:String?):Array<String>? {
+    val key=label?.lowercase() ?: return null
+    val arabic=language=="ar"
+    if (!arabic && language!="en") return null
+    if (key=="." && arabic) {
+        // The popup builder enumerates rows from the bottom.
+        return (listOf(helium314.keyboard.keyboard.Key.POPUP_KEYS_FIXED_COLUMN_ORDER+"8")+
+            marksGrid.chunked(8).asReversed().flatten().map { if(it.length==2) "◌$it|$it" else it }).toTypedArray()
+    }
+    if (key==".") return listOf("…","!","?",":",";","\"","'","“","”","‘","’").toTypedArray()
+    if (key=="," || key=="،") return (if(arabic) ",؛:؟!«»…" else ";:'\"“”‘’،").map { it.toString() }.toTypedArray()
+    if (key !in primary || arabic != (key.first() in 'ء'..'ي')) return null
+    return natiqPopup(label).map { if(it=="\\") "\\\\" else it }.toTypedArray()
 }

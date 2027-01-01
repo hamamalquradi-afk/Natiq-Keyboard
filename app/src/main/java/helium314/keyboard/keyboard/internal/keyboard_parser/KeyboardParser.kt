@@ -110,34 +110,53 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         }
 
         val numberRow = getNumberRow()
+        val arabic = params.mId.subtype.locale.language == "ar"
+        val r2 = BuildConfig.NATIQ && !params.mId.subtype.isCustom &&
+            (arabic || params.mId.subtype.locale.language=="en")
+        params.r2Letters=r2 && element.isAlphabet
+        fun action(label:String, code:Int, width:Float) = TextKeyData(type=KeyType.FUNCTION,
+            label=label,code=code,width=width,labelFlags=Key.LABEL_FLAGS_PRESERVE_CASE or Key.LABEL_FLAGS_AUTO_X_SCALE)
+        fun letters(width:Float) = action(if(arabic) "أبج" else "ABC",KeyCode.ALPHA,width)
         if (BuildConfig.NATIQ && element == KeyboardElement.NUMPAD) {
-            val digits = numberRow.associateBy { it.label.singleOrNull()?.digitToIntOrNull() }
+            val prefs=context.prefs()
+            val eastern = when (prefs.getString("n7_digits","inherit")) {
+                "arabic" -> true
+                "language" -> arabic
+                "western" -> false
+                else -> arabic && prefs.contains(Settings.PREF_LOCALIZED_NUMBER_ROW) &&
+                    getHasLocalizedNumberRow(params.mId.subtype.rawSubtype,prefs)
+            }
             for (row in baseKeys) for ((i,key) in row.withIndex()) {
-                val digit = key.label.singleOrNull()?.digitToIntOrNull()
-                if (digit != null) digits[digit]?.let { localized ->
-                    val display = when (context.prefs().getString("n7_digits", "inherit")) {
-                        "western" -> digit.toString()
-                        "arabic" -> ('٠' + digit).toString()
-                        "language" -> if (params.mId.subtype.locale.language == "ar") ('٠' + digit).toString() else digit.toString()
-                        else -> localized.label
-                    }
-                    row[i] = key.copy(newLabel=display, newCode=KeyCode.UNSPECIFIED,
-                        newPopup=localized.popup.merge(key.popup))
-                }
-                // Preserve the touch anchor of ABC across the alphabetic and numeric pages.
-                // The toggle changes layouts on DOWN. A plain ALPHA at the same
-                // coordinates would also handle UP and immediately undo the switch.
-                if (key.label == KeyLabel.ALPHA) {
-                    val width = if (i == 0 && key.width == 0.15f) 0.215f else key.width
-                    row[i] = key.copy(newLabel = KeyLabel.SYMBOL_ALPHA,
-                        newCode = KeyCode.SYMBOL_ALPHA, newWidth = width)
+                val digit=key.label.singleOrNull()?.digitToIntOrNull()
+                row[i]=when {
+                    digit!=null -> key.copy(newLabel=if(eastern) ('٠'+digit).toString() else digit.toString(),
+                        newCode=KeyCode.UNSPECIFIED)
+                    key.label==KeyLabel.ALPHA -> letters(.215f)
+                    key.label==KeyLabel.SYMBOL -> action("@?!",KeyCode.SYMBOL,.116f)
+                    key.label=="%" -> action(if(eastern) "1234" else "١٢٣٤",KeyCode.NATIQ_DIGITS,.15f)
+                        .copy(newPopup=SimplePopups(listOf("%","٪","$")))
+                    else -> key
                 }
             }
         }
-        addNumberRowOrPopupKeys(baseKeys, numberRow)
+        val symbols=r2 && (element==KeyboardElement.SYMBOLS || element==KeyboardElement.SYMBOLS_SHIFTED)
+        val more=element==KeyboardElement.SYMBOLS_SHIFTED
+        if(symbols) {
+            baseKeys.clear()
+            fun characters(line:String) = line.mapTo(mutableListOf<KeyData>()) {
+                val other=it.digitToIntOrNull()?.let { d -> if(more) ('٠'+d).toString() else d.toString() }
+                TextKeyData(type=KeyType.CHARACTER, label=if(it=='|' || it=='\\') "\\$it" else it.toString(),
+                    code=it.code,popup=SimplePopups(listOfNotNull(other)))
+            }
+            baseKeys.add(characters(if(more) "1234567890" else "١٢٣٤٥٦٧٨٩٠"))
+            baseKeys.add(characters(if(more) "£€﷼`√π÷×=|" else "★♥ـ٪%«»“”~"))
+            baseKeys.add(characters(if(more) "↹^°{}[]<>\\" else "@#\$_&-+()/"))
+            baseKeys.add(characters(if(more) "∆©®™✓§¶" else "*\"':؛!؟"))
+        }
+        if (!symbols) addNumberRowOrPopupKeys(baseKeys, numberRow)
         if (element.isAlphabet)
             addSymbolPopupKeys(baseKeys)
-        if (element.isAlphaOrSymbol && params.mId.numberRowEnabled) {
+        if (!symbols && element.isAlphaOrSymbol && params.mId.numberRowEnabled) {
             val newLabelFlags = defaultLabelFlags or
                     if (Settings.getValues().mShowNumberRowHints) 0 else Key.LABEL_FLAGS_DISABLE_HINT_LABEL
             baseKeys.add(0, numberRow.mapTo(mutableListOf()) { it.copy(newLabelFlags = newLabelFlags) })
@@ -147,7 +166,19 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
 
         val allFunctionalKeys = LayoutParser.parseLayout(LayoutType.FUNCTIONAL, params, context)
         adjustBottomFunctionalRowAndBaseKeys(allFunctionalKeys, baseKeys)
-        if (BuildConfig.NATIQ && element.isAlphaOrSymbol) {
+        if(r2 && element.isAlphaOrSymbol && allFunctionalKeys.lastOrNull()?.any { it.label==KeyLabel.SPACE }==true) {
+            val bottom=allFunctionalKeys.last()
+            val space=bottom.first { it.label==KeyLabel.SPACE }
+            val enter=bottom.last()
+            bottom.clear()
+            bottom.addAll(listOf(
+                if(symbols) letters(.12f) else action("@?!",KeyCode.SYMBOL,.12f),
+                action("123",KeyCode.NUMPAD,.12f),
+                TextKeyData(label=KeyLabel.COMMA,width=.105f),
+                space.copy(newWidth=-1f),
+                TextKeyData(label=KeyLabel.PERIOD,width=.105f),
+                enter.copy(newWidth=.15f)))
+        } else if (BuildConfig.NATIQ && element.isAlphaOrSymbol) {
             val row = allFunctionalKeys.lastOrNull()
             // SYMBOL_ALPHA changes pages on DOWN. PointerTracker then hit-tests
             // the same coordinates on the other page, so the switch must not move.

@@ -1116,20 +1116,25 @@ public class Key implements Comparable<Key> {
             }
 
             // popupKeys
-            final String[] popupKeys = PopupKeysUtilsKt.createPopupKeysArray(popupSet, mKeyboardParams, label != null ? label : keySpec);
+            final String[] field = params.r2Letters
+                    ? helium314.keyboard.keyboard.internal.keyboard_parser.floris.NatiqAlternativesKt.fieldPopup(
+                            localeForUpcasing.getLanguage(), mLabel) : null;
+            final String[] popupKeys = field != null ? field : PopupKeysUtilsKt.createPopupKeysArray(popupSet, mKeyboardParams, label != null ? label : keySpec);
             mPopupKeysColumnAndFlags = getPopupKeysColumnAndFlagsAndSetNullInArray(params, popupKeys);
             final String[] finalPopupKeys = popupKeys == null ? null : PopupKeySpec.filterOutEmptyString(popupKeys);
             if (finalPopupKeys != null && finalPopupKeys.length > 0) {
                 PopupKeySpec[] tempPopupKeys = new PopupKeySpec[finalPopupKeys.length];
                 boolean hasRepeatPopup = false;
                 for (int i = 0; i < finalPopupKeys.length; i++) {
-                    tempPopupKeys[i] = new PopupKeySpec(finalPopupKeys[i], needsToUpcase, localeForUpcasing);
+                    tempPopupKeys[i] = new PopupKeySpec(finalPopupKeys[i], field == null && needsToUpcase, localeForUpcasing);
                     if (tempPopupKeys[i].mCode == KeyCode.KEY_REPEAT)
                         hasRepeatPopup = true;
                 }
                 if (hasRepeatPopup) {
                     mPopupKeys = null;
                     actionFlags |= ACTION_FLAGS_IS_REPEATABLE;
+                } else if (field != null) {
+                    mPopupKeys = tempPopupKeys;
                 } else {
                     // Keep the default alternative first, then group the combining marks.
                     final java.util.ArrayList<PopupKeySpec> ordered = new java.util.ArrayList<>();
@@ -1161,7 +1166,10 @@ public class Key implements Comparable<Key> {
             }
 
             // hint label
-            if ((mLabelFlags & LABEL_FLAGS_DISABLE_HINT_LABEL) != 0) {
+            if (field != null && label != null && Character.isLetter(label.codePointAt(0))) {
+                mHintLabel = field[0];
+                mHintIconName = null;
+            } else if ((mLabelFlags & LABEL_FLAGS_DISABLE_HINT_LABEL) != 0) {
                 mHintLabel = null;
                 mHintIconName = null;
             } else {

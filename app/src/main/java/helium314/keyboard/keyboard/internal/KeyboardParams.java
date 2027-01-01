@@ -89,6 +89,7 @@ public class KeyboardParams {
 
     @NonNull
     private final UniqueKeysCache mUniqueKeysCache;
+    public boolean r2Letters;
     public boolean mAllowRedundantPopupKeys;
     @NonNull
     public LocaleKeyboardInfos mLocaleKeyboardInfos;
@@ -150,7 +151,7 @@ public class KeyboardParams {
     }
 
     public void removeRedundantPopupKeys() {
-        if (mAllowRedundantPopupKeys || baseKeys == null) {
+        if (r2Letters || mAllowRedundantPopupKeys || baseKeys == null) {
             return;
         }
         final PopupKeySpec.LettersOnBaseLayout lettersOnBaseLayout =

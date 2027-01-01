@@ -88,6 +88,16 @@ class ClipEditor(private val ime:LatinIME, private val slot:LinearLayout,
         }
         action(android.R.string.selectAll) { field.selectAll() }
         action(android.R.string.copy) { field.onTextContextMenuItem(android.R.id.copy) }
+        action(R.string.nx_translation) {
+            val from=text.selectionStart.coerceAtLeast(0)
+            val to=text.selectionEnd.coerceAtLeast(0)
+            val value=if(from==to) text.text.toString() else text.text.substring(minOf(from,to),maxOf(from,to))
+            if (value.isBlank() || value.length>512) Toast.makeText(ime,R.string.mt_draft,Toast.LENGTH_SHORT).show()
+            else if (valid() && !NatiqClipboardLock.isLocked(ime)) {
+                ime.closeClipEditor()
+                ime.openTranslation(value)
+            }
+        }
         action(R.string.mt_clipboard) { field.onTextContextMenuItem(android.R.id.paste) }
         action(R.string.n5_merge) {
             PopupMenu(ime,text).apply {
@@ -146,7 +156,7 @@ class ClipEditor(private val ime:LatinIME, private val slot:LinearLayout,
     fun key(e:Event):Boolean {
         if(!valid()) { ime.closeClipEditor();return true }
         when(e.keyCode) {
-            KeyCode.SHIFT, KeyCode.CAPS_LOCK, KeyCode.SYMBOL_ALPHA, KeyCode.ALPHA, KeyCode.SYMBOL, KeyCode.LANGUAGE_SWITCH -> return false
+            KeyCode.SHIFT, KeyCode.CAPS_LOCK, KeyCode.SYMBOL_ALPHA, KeyCode.ALPHA, KeyCode.SYMBOL, KeyCode.NUMPAD, KeyCode.LANGUAGE_SWITCH -> return false
             KeyCode.DELETE -> {
                 val pos=field.selectionStart
                 if(pos>0 && pos==field.selectionEnd) field.setSelection(Character.offsetByCodePoints(field.text,pos,-1),pos)

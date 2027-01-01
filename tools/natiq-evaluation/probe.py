@@ -4,7 +4,7 @@ from pathlib import Path
 import sys,re,random,subprocess,hashlib
 work=Path(sys.argv[1])
 src=Path('app/src/main/java/helium314/keyboard/latin')
-base='f2f6f922ad544023c6d9ed7e8ed445d6a0df111a'
+base='9156c4dcd789b853ab323327536c740cef4066b5'
 code='class NgramContext(val w:List<String>){fun getNthPrevWord(n:Int)=w.getOrNull(w.size-n)}\n'
 for version in ('Old','New'):
  def read(name):
@@ -39,7 +39,7 @@ assert len(data)==800
 code+="""
 fun main(args:Array<String>){
  val samples=java.io.File(args[0]).readLines().map{it.split("\\t")}.groupBy{it.first()}
- val f=if(args[1]=="106") Old::candidates else New::candidates
+ val f=if(args[1]=="107") Old::candidates else New::candidates
  val runtime=Runtime.getRuntime()
  fun used():Long { System.gc(); Thread.sleep(100); return runtime.totalMemory()-runtime.freeMemory() }
  val before=used()

@@ -65,6 +65,11 @@ internal class KeyCodeDescriptionMapper private constructor() {
      */
     fun getDescriptionForKey(context: Context, keyboard: Keyboard?, key: Key, shouldObscure: Boolean): String? {
         val code = key.code
+        if (helium314.keyboard.latin.BuildConfig.NATIQ) {
+            if(code==KeyCode.NUMPAD && key.label=="123") return context.getString(R.string.spoken_description_to_symbol)
+            if(code==KeyCode.SYMBOL && key.label=="@?!" && keyboard?.mId?.element!=KeyboardElement.NUMPAD) return "@?!"
+            if(code==KeyCode.NATIQ_DIGITS) return key.label
+        }
         if (keyboard?.mId?.element == KeyboardElement.NUMPAD) {
             if (code == KeyCode.SYMBOL_ALPHA || code == KeyCode.ALPHA)
                 return context.getString(R.string.spoken_description_to_alpha)

@@ -1,6 +1,6 @@
-# NATIQ 1.0.7 · owner signing
+# NATIQ 1.0.8 · owner signing
 
-Preflight on the trusted signing host. Check existing Play App Signing, distribution records, keystores, and the highest published code. The candidate uses 4211, after 1.0.6 (4210). Stop if a higher code exists or the production lineage is uncertain. A Play upload certificate may differ from the installed app certificate.
+Preflight on the trusted signing host. Check existing Play App Signing, distribution records, keystores, and the highest published code. The candidate uses 4212, after 1.0.7 (4211). Stop if a higher code exists or the production lineage is uncertain. A Play upload certificate may differ from the installed app certificate.
 
 Use only the existing 4096-bit owner key. The signer pins certificate SHA-256 493606e11b2ded557fa7ee878f932ef20e6852d7a7501acdc4923ed41f512856. Install the verified signed update over production without uninstalling or clearing data.
 

@@ -208,9 +208,11 @@ class ClipboardHistoryManager(
             }
             if (!canAccess()) return@launch
             try {
-                val dao = clipboardDao ?: return@launch
                 // Open while the source grant is fresh. Serialize memory-intensive validation and encryption.
                 checkNotNull(latinIME.contentResolver.openInputStream(uri)).use { input ->
+                    var attempts=0
+                    while (clipboardDao==null && attempts++<20 && canAccess()) kotlinx.coroutines.delay(100)
+                    val dao=checkNotNull(clipboardDao)
                     persistence.lock()
                     try {
                         val data=ByteArray(helium314.keyboard.latin.database.ClipboardMediaCrypto.MAX_CONTENT_BYTES)
@@ -368,15 +370,19 @@ class ClipboardHistoryManager(
                 val children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(uri,
                     android.provider.DocumentsContract.getTreeDocumentId(uri))
                 val since=index.getLong("after",Long.MAX_VALUE)
+                var incomplete=Long.MAX_VALUE
                 val found=mutableListOf<Pair<Long,String>>()
                 latinIME.contentResolver.query(children,arrayOf("document_id","_display_name","last_modified","_size"),null,null,null)?.use { c ->
                     while(isActive && c.moveToNext()) {
                         val t=c.getLong(2)
-                        if(t>since && t<=System.currentTimeMillis() && screenshotName(c.getString(1).orEmpty()) &&
-                            c.getLong(3) in 1L..helium314.keyboard.latin.database.ClipboardMediaCrypto.MAX_CONTENT_BYTES.toLong())
+                        if(t<=since || t>System.currentTimeMillis() || !screenshotName(c.getString(1).orEmpty())) continue
+                        if (!c.isNull(3) && c.getLong(3)==0L && System.currentTimeMillis()-t<60000L)
+                            incomplete=minOf(incomplete,t)
+                        else if(c.isNull(3) || c.getLong(3) in 1L..helium314.keyboard.latin.database.ClipboardMediaCrypto.MAX_CONTENT_BYTES.toLong())
                             found.add(t to c.getString(0))
                     }
                 }
+                    ?: error("Screenshot tree unavailable")
                 for(group in found.groupBy { it.first }.toSortedMap().entries.take(12)) {
                     for((time,id) in group.value) {
                         if(!allowed()) return@launch
@@ -389,7 +395,7 @@ class ClipboardHistoryManager(
                             accessScope.launch { historyListener?.onClipsReset() }
                         } finally { persistence.unlock() }
                     }
-                    if(allowed()) index.edit().putLong("after",group.key).apply()
+                    if(allowed() && group.key<incomplete) index.edit().putLong("after",group.key).apply()
                 }
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
             catch(_:Exception) { if(allowed()) accessScope.launch { if(!locked()) imageError() } }
@@ -420,7 +426,7 @@ class ClipboardHistoryManager(
         !locked() && clipboardDao?.findById(entry.id) === entry
 
     // The caller bounds concurrency and runs this off the IME thread.
-    internal fun loadProtectedThumbnail(entry: ClipboardHistoryEntry, edge: Int, isActive: () -> Boolean): Bitmap? {
+    internal fun loadProtectedThumbnail(entry: ClipboardHistoryEntry, edge: Int, isActive: () -> Boolean, full:Boolean=false): Bitmap? {
         val id = parseProtectedClipboardFilename(entry.filename) ?: return null
         val dao = clipboardDao ?: return null
         val allowed = { isActive() && !locked() }
@@ -428,7 +434,7 @@ class ClipboardHistoryManager(
         return try {
             val bytes = dao.readProtectedMedia(id, allowed)
             try {
-                if (allowed()) decodeProtectedClipboardThumbnail(bytes, edge) else null
+                if (allowed()) decodeProtectedClipboardThumbnail(bytes, edge,full) else null
             } finally {
                 bytes.fill(0)
             }

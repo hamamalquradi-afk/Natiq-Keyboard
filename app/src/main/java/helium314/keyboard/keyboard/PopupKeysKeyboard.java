@@ -272,7 +272,8 @@ public final class PopupKeysKeyboard extends Keyboard {
             // This {@link PopupKeysKeyboard} is invoked from the <code>key</code>.
             mParentKey = key;
 
-            final int keyWidth, rowHeight;
+            int keyWidth;
+            final int rowHeight;
             if (isSinglePopupKeyWithPreview) {
                 // Use pre-computed width and height if this popup keys keyboard has only one key to
                 // mitigate visual flicker between key preview and popup keys keyboard.
@@ -301,7 +302,9 @@ public final class PopupKeysKeyboard extends Keyboard {
             boolean marks = false;
             for (PopupKeySpec spec : popupKeys) marks |= spec.isArabicMark();
             int defaultColumns = key.getPopupKeysColumnNumber();
-            if (marks) {
+            if (marks && popupKeys.length==24 && key.isPopupKeysFixedColumn() && defaultColumns==8) {
+                keyWidth=Math.min(keyWidth, Math.max(1,keyboard.mId.getWidth()/8-dividerWidth));
+            } else if (marks) {
                 defaultColumns = 5;
                 for (int columns : new int[]{4,5,6}) {
                     if (popupKeys.length % columns == 0) { defaultColumns = columns; break; }

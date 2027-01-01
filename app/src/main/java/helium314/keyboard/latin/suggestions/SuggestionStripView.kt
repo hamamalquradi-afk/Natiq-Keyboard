@@ -282,6 +282,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         tool("W−") { it.adjustWord(false) }
         systemRow.getChildAt(systemRow.childCount-1).contentDescription=resources.getString(R.string.n7_word_reduce)
         if (symbols=="last") tool(resources.getString(R.string.layout_symbols)) { SymbolShelf.show(it) }
+        tool("🌐") { (it.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showInputMethodPicker() }
         tool("⌄") { it.requestHideSelf(0) }.also { systemRow.getChildAt(systemRow.childCount-1).contentDescription=resources.getString(R.string.n7_dismiss) }
         container.addView(systemRow,FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.MATCH_PARENT))
         toolbar.minimumWidth = 0
@@ -310,6 +311,19 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         parent.addView(microphone, 0)
         natiqMic = microphone
         val tone = Settings.getValues().mColors.get(ColorType.KEY_TEXT)
+        // Fixed shell actions stay reachable when the configurable toolbar is collapsed.
+        fun shortcut(label:String, name:String, code:Int, position:Int) {
+            parent.addView(TextView(context).apply {
+                text=label
+                contentDescription=name
+                gravity=Gravity.CENTER
+                setTextColor(tone)
+                textSize=14f
+                setOnClickListener { (listener as? LatinIME)?.onCodeInput(code,-1,-1,false) }
+            },position,LinearLayout.LayoutParams(40.dpToPx(resources),LayoutParams.MATCH_PARENT))
+        }
+        shortcut("Ctrl","Ctrl ⋯",KeyCode.NATIQ_CTRL,1)
+        shortcut("☷",resources.getString(R.string.natiq_layout_menu),KeyCode.NATIQ_LAYOUTS,parent.childCount-1)
         val voiceLine = LinearLayout(context).apply {
             setPaddingRelative(10.dpToPx(resources),0,4.dpToPx(resources),0)
             background = android.graphics.drawable.GradientDrawable().apply {
@@ -541,7 +555,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             scroll.removeView(suggestionsStrip)
             scroll.addView(row,FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
             draftRow=row
-            natiqMic?.isVisible=false
+            natiqMic?.isVisible=android.os.Build.VERSION.SDK_INT>=31 && android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
             pinViewport?.isVisible=false
             toolbarExpandKey.isVisible=false
             scroll.isVisible=true

@@ -30,7 +30,10 @@ if [[ "$actual_api" == 31 ]]; then
     adb shell ime enable "$upgrade_ime"
     adb shell ime set "$upgrade_ime"
     [[ "$(adb shell settings get secure default_input_method | tr -d "\r")" == "$upgrade_ime" ]]
-    for stage in seed verify; do
+    for stage in seed checkpoint verify; do
+        if [[ "$stage" == checkpoint ]]; then
+            adb install -r "$RUNNER_TEMP/natiq-platform-fixtures/prior107.apk" | tee -a "$dir/install.txt"
+        fi
         if [[ "$stage" == verify ]]; then
             adb install -r "${apps[0]}" | tee -a "$dir/install.txt"
         fi
@@ -125,7 +128,7 @@ run_platform_suite offline-dictionaries helium314.keyboard.latin.NatiqDictionari
     platform_failed=1
 }
 adb logcat -d -s NATIQ-DICT-QA:I > "$dir/dictionary-timings.txt"
-run_platform_suite instrumentation helium314.keyboard.latin.NatiqClipboardPlatformTest 9 || platform_failed=1
+run_platform_suite instrumentation helium314.keyboard.latin.NatiqClipboardPlatformTest 10 || platform_failed=1
 adb logcat -d -s NATIQ-DICT-QA:I > "$dir/field-timings.txt"
 run_platform_suite writing-instrumentation helium314.keyboard.latin.NatiqWritingPlatformTest 2 || platform_failed=1
 

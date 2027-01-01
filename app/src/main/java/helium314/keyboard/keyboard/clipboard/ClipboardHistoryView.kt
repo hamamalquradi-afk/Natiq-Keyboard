@@ -114,7 +114,10 @@ class ClipboardHistoryView @JvmOverloads constructor(
         placeholderView = findViewById(R.id.clipboard_empty_view)
         clipboardRecyclerView = findViewById<ClipboardHistoryRecyclerView>(R.id.clipboard_list).apply {
             val colCount = if(BuildConfig.NATIQ) 1 else resources.getInteger(R.integer.config_clipboard_keyboard_col_count)
-            layoutManager = StaggeredGridLayoutManager(colCount, StaggeredGridLayoutManager.VERTICAL)
+            if (BuildConfig.NATIQ) {
+                layoutManager=androidx.recyclerview.widget.LinearLayoutManager(context)
+                itemAnimator=null
+            } else layoutManager = StaggeredGridLayoutManager(colCount, StaggeredGridLayoutManager.VERTICAL)
             @Suppress("deprecation") // "no cache" should be fine according to warning in https://developer.android.com/reference/android/view/ViewGroup#setPersistentDrawingCache(int)
             persistentDrawingCache = PERSISTENT_NO_CACHE
             clipboardLayoutParams.setListProperties(this)
@@ -141,9 +144,11 @@ class ClipboardHistoryView @JvmOverloads constructor(
                             context.startActivity(android.content.Intent(context,helium314.keyboard.settings.SettingsActivity::class.java)
                                 .putExtra("n4_search",true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                         } else {
+                            clipboardRecyclerView.stopScroll()
                             clipboardAdapter.category=i
-                            clipboardAdapter.refreshPreviewHistory()
-                            clipboardRecyclerView.scrollToPosition(0)
+                            refreshPreviewHistory()
+                            if (clipboardAdapter.itemCount>0) clipboardRecyclerView.scrollToPosition(0)
+                            if (i==2 || i==3) clipboardHistoryManager.scanScreenshots()
                             for(j in 0 until row.childCount) {
                                 val tab=row.getChildAt(j) as TextView
                                 tab.isSelected=i==j
@@ -216,6 +221,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
         } else if (message == R.string.nx_empty) {
             clipboardAdapter.refreshPreviewHistory()
         } else {
+            clipboardAdapter.clearPreviewHistory()
+            clipboardAdapter.notifyDataSetChanged()
             postDelayed(retryHistory, if (message == R.string.n7_loading) 400L else 2000L)
         }
     }
@@ -245,7 +252,14 @@ class ClipboardHistoryView @JvmOverloads constructor(
             setTextColor(params.mTextColor)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, params.mLabelSize.toFloat() * 2)
         }
-        if (BuildConfig.NATIQ) updateHistoryState()
+        if (BuildConfig.NATIQ) {
+            placeholderView.setOnClickListener {
+                if (clipboardHistoryManager.historyState()==ClipboardHistoryManager.HistoryState.RETRY)
+                    helium314.keyboard.latin.database.ClipboardDao.getInstance(context)
+                refreshPreviewHistory()
+            }
+            updateHistoryState()
+        }
         clipboardRecyclerView.apply {
             adapter = clipboardAdapter
             val keyboardWidth = ResourceUtils.getKeyboardWidth(context, settings.current)

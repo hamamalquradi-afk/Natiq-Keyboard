@@ -270,6 +270,31 @@ class NatiqClipboardImeTest {
             // wrap-content tile's height. Touch the settled, visible part of the card.
             if(android.os.Build.VERSION.SDK_INT==31) {
                 val labels=app.resources.getStringArray(R.array.n4_filters)
+                val switcher=KeyboardSwitcher.getInstance()
+                val expected=dao.getAll().map { it.id }.toSet()
+                val list=checkNotNull(switcher.visibleKeyboardView.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.clipboard_list))
+                val adapter=list.adapter as helium314.keyboard.keyboard.clipboard.ClipboardAdapter
+                repeat(20) { cycle ->
+                    for(index in listOf(0,1,2,3,4,5,0)) {
+                        instrumentation.runOnMainSync {
+                            val tabs=ArrayList<android.view.View>()
+                            switcher.visibleKeyboardView.findViewsWithText(tabs,labels[index],android.view.View.FIND_VIEWS_WITH_TEXT)
+                            val tab=tabs.filterIsInstance<android.widget.TextView>().single { it.text.toString()==labels[index] }
+                            assertTrue(tab.performClick())
+                            assertTrue(tab.isSelected)
+                            assertEquals(index,adapter.category)
+                            if(index==0) {
+                                assertEquals(expected.size,adapter.itemCount)
+                                assertEquals(expected,adapter.visibleEntries.map { it.id }.toSet())
+                                assertTrue(list.visibility==android.view.View.VISIBLE)
+                            }
+                        }
+                        instrumentation.waitForIdleSync()
+                    }
+                    assertEquals(expectedDigest,sha256(dao.readProtectedMedia(checkNotNull(
+                        helium314.keyboard.latin.database.parseProtectedClipboardFilename(seeded.filename))) { true }))
+                    android.util.Log.i("NatiqImeFixture","category-cycle=$cycle verified")
+                }
                 for(which in listOf(2,3,0)) {
                     tap(waitFor("clipboard category",windowFilter={it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD}) {
                         it.packageName==app.packageName && it.text?.toString()==labels[which]
@@ -463,10 +488,10 @@ class NatiqClipboardImeTest {
         val dao = prepareClipboard()
         val host = openHost(marksCase = true)
         val original = ARABIC_PREFIX + SUFFIX
-        val ctrl = keyBounds("Ctrl")
-        assertTrue(ctrl.centerX() < keyBounds(app.getString(R.string.spoken_description_to_symbol)).centerX())
+        val ctrl = keyBounds("Ctrl ⋯")
+        assertTrue(ctrl.bottom <= keyBounds(app.getString(R.string.spoken_description_to_symbol)).top)
         fun shortcut(letter: String, label: Int) {
-            tapKey("Ctrl")
+            tapKey("Ctrl ⋯")
             val ar = app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration).apply {
                 setLocale(Locale.forLanguageTag("ar"))
             })
@@ -870,6 +895,7 @@ class NatiqClipboardImeTest {
                 val arabic = SubtypeSettings.getAllAvailableSubtypes().single {
                     it.locale().toLanguageTag() == "ar" && it.mainLayoutNameOrQwerty() == "arabic"
                 }
+                SubtypeSettings.addEnabledSubtype(prefs, originalSubtype)
                 SubtypeSettings.addEnabledSubtype(prefs, arabic)
                 switcher.switchToSubtype(arabic)
             }
@@ -881,7 +907,20 @@ class NatiqClipboardImeTest {
             tapBoth("1", "\u0661\u0661")
             assertTrue("Returning from Symbols must restore Arabic", richImm.currentSubtypeLocale.language == "ar")
             if(android.os.Build.VERSION.SDK_INT==31) {
-                for((name,letter) in listOf("alif" to 'ا',"dad" to 'ض',"jim" to 'ج')) {
+                evidence("r2-arabic")
+                tapKey(app.getString(R.string.spoken_description_to_symbol))
+                tapKey("١٢٣٤")
+                keyBounds("1234")
+                evidence("r2-eastern")
+                tapKey("1234")
+                keyBounds("١٢٣٤")
+                tapKey(app.getString(R.string.spoken_description_to_symbol))
+                keyBounds(app.getString(R.string.spoken_description_to_alpha))
+                evidence("r2-symbols")
+                tapKey(app.getString(R.string.spoken_description_to_alpha))
+                assertEquals("ar",richImm.currentSubtypeLocale.language)
+                keyBounds("@?!")
+                for((name,letter) in listOf("alif" to 'ا',"dad" to 'ض',"jim" to 'ج',"marks" to '.')) {
                     val view=checkNotNull(switcher.mainKeyboardView)
                     val key=checkNotNull(switcher.keyboard?.getKey(letter.code))
                     val point=IntArray(2)
@@ -902,13 +941,25 @@ class NatiqClipboardImeTest {
                     } finally { inject(MotionEvent.ACTION_CANCEL) }
                     SystemClock.sleep(300)
                 }
+                assertArabicText("١١11")
+                val spaceName=app.getString(R.string.spoken_description_space)
+                val distance=56f*app.resources.displayMetrics.density
+                swipeOneStep(keyBounds(spaceName),distance)
+                automation.waitForIdle(250,5000)
+                assertEquals(originalSubtype,richImm.currentSubtype.rawSubtype)
+                assertArabicText("١١11")
+                evidence("r2-language")
+                swipeOneStep(keyBounds(spaceName),-distance)
+                automation.waitForIdle(250,5000)
+                assertEquals("ar",richImm.currentSubtypeLocale.language)
+                assertArabicText("١١11")
             }
         } finally {
             instrumentation.runOnMainSync {
                 switcher.switchToSubtype(originalSubtype)
                 val editor = prefs.edit()
                 for (key in listOf(Settings.PREF_SHOW_NUMBER_ROW, Settings.PREF_SHOW_NUMBER_ROW_IN_SYMBOLS,
-                    Settings.PREF_LOCALIZED_NUMBER_ROW, Settings.PREF_ENABLED_SUBTYPES, Settings.PREF_SELECTED_SUBTYPE)) {
+                    "n7_digits", Settings.PREF_LOCALIZED_NUMBER_ROW, Settings.PREF_ENABLED_SUBTYPES, Settings.PREF_SELECTED_SUBTYPE)) {
                     when (val old = original[key]) {
                         is Boolean -> editor.putBoolean(key, old)
                         is String -> editor.putString(key, old)

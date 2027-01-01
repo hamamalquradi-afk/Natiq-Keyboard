@@ -472,6 +472,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
 
     @Override
     protected void onDetachedFromWindow() {
+        spaceOwned=false;
         super.onDetachedFromWindow();
         mDrawingPreviewPlacerView.removeAllViews();
     }
@@ -587,6 +588,57 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         }
     }
 
+    private boolean spaceOwned, spaceCancelled;
+    private int spaceDirection, lineSteps;
+    private float spaceX, spaceY;
+
+    // Route a single space contact before PointerTracker can start legacy picker timers.
+    private boolean routeSpace(MotionEvent e) {
+        final int action=e.getActionMasked();
+        final var settings=Settings.getValues();
+        if (action==MotionEvent.ACTION_DOWN) {
+            spaceOwned=false;
+            if (!helium314.keyboard.latin.BuildConfig.NATIQ || !getKeyboard().mId.getElement().isAlphabet()
+                    || settings.mSpaceSwipeHorizontal!=KeyboardActionListener.SwipeAction.SWITCH_LANGUAGE) return false;
+            Key key=mKeyDetector.detectHitKey((int)e.getX(),(int)e.getY());
+            if (key==null || key.getCode()!=Constants.CODE_SPACE) return false;
+            spaceX=e.getX();
+            spaceY=e.getY();
+            spaceOwned=true;
+            spaceCancelled=false;
+            lineSteps=spaceDirection=0;
+            return true;
+        }
+        if (!spaceOwned) return false;
+        if (action==MotionEvent.ACTION_CANCEL || e.getPointerCount()!=1) spaceCancelled=true;
+        final float density=getResources().getDisplayMetrics().density;
+        final float dx=e.getX()-spaceX, dy=e.getY()-spaceY;
+        final float threshold=Math.max(26*density,android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()*2);
+        if (spaceDirection==0) {
+            if (e.getEventTime()-e.getDownTime()>=settings.mKeyLongpressTimeout) spaceDirection=2;
+            else if (Math.abs(dx)>=threshold && Math.abs(dx)>Math.abs(dy)*1.5f) spaceDirection=dx>0?1:-1;
+            else if (Math.abs(dy)>=threshold) spaceCancelled=true;
+        }
+        if (!spaceCancelled && spaceDirection==2) {
+            int target=(int)(dy/(24*density));
+            while (lineSteps!=target) {
+                int step=target>lineSteps?1:-1;
+                lineSteps+=step;
+                mKeyboardActionListener.onCodeInput(step>0?KeyCode.ARROW_DOWN:KeyCode.ARROW_UP,-1,-1,false);
+            }
+        }
+        if (action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) {
+            spaceOwned=false;
+            if (!spaceCancelled && spaceDirection==0)
+                mKeyboardActionListener.onCodeInput(Constants.CODE_SPACE,-1,-1,false);
+            else if (!spaceCancelled && spaceDirection!=2 && dx*spaceDirection>=threshold) {
+                mKeyboardActionListener.onHorizontalSpaceSwipe(spaceDirection*Math.max(1,settings.mLanguageSwipeDistance));
+                mKeyboardActionListener.onEndSpaceSwipe();
+            }
+        }
+        return true;
+    }
+
     private float swipeX, swipeY, swipeThreshold;
     private boolean swipeEligible, dismissed;
 
@@ -599,17 +651,18 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
             swipeEligible = false;
             final var settings = Settings.getValues();
             if (!helium314.keyboard.latin.BuildConfig.NATIQ || !settings.mToolbarSwipeDownToHide ||
-                    settings.mIsFloatingKeyboard || settings.mGestureInputEnabled) return false;
+                    settings.mIsFloatingKeyboard) return false;
             String mode = settings.natiqPreferences.getString("n7_dismiss", "64");
             if ("toolbar".equals(mode)) return false;
             swipeX = event.getX();
             swipeY = event.getY();
             Key hit = mKeyDetector.detectHitKey((int) swipeX, (int) swipeY);
-            swipeEligible = hit != null && Character.isLetter(hit.getCode());
+            swipeEligible = hit != null && Character.isLetter(hit.getCode())
+                    && getKeyboard().mId.getElement().isAlphabet();
             swipeThreshold = getResources().getDisplayMetrics().density *
                     ("48".equals(mode) ? 48 : "84".equals(mode) ? 84 : 64);
         } else if (swipeEligible) {
-            if (event.getPointerCount() != 1 || isShowingPopupKeysPanel() ||
+            if (event.getPointerCount() != 1 || PointerTracker.glideActive() || isShowingPopupKeysPanel() ||
                     event.getEventTime() - event.getDownTime() > 420 || dx > swipeThreshold / 2 ||
                     dy < -swipeThreshold / 4 || action == MotionEvent.ACTION_CANCEL) {
                 swipeEligible = false;
@@ -629,7 +682,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         if (getKeyboard() == null) {
             return false;
         }
-        if (tryDismiss(event)) return true;
+        if (routeSpace(event) || tryDismiss(event)) return true;
         if (mNonDistinctMultitouchHelper != null) {
             if (event.getPointerCount() > 1 && mTimerHandler.isInKeyRepeat()) {
                 // Key repeating timer will be canceled if 2 or popup keys are in action.
@@ -727,6 +780,12 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         }
         mLanguageOnSpacebarFormatType = languageOnSpacebarFormatType;
         mHasMultipleEnabledIMEsOrSubtypes = hasMultipleEnabledIMEsOrSubtypes;
+        if (helium314.keyboard.latin.BuildConfig.NATIQ && getKeyboard()!=null && getKeyboard().mId.getElement().isAlphabet()) {
+            mLanguageOnSpacebarFormatType=LanguageOnSpacebarUtils.FORMAT_TYPE_FULL_LOCALE;
+            setLanguageOnSpacebarAnimAlpha(Constants.Color.ALPHA_OPAQUE);
+            invalidateKey(mSpaceKey);
+            return;
+        }
         final ObjectAnimator animator = mLanguageOnSpacebarFadeoutAnimator;
         if (animator == null) {
             mLanguageOnSpacebarFormatType = LanguageOnSpacebarUtils.FORMAT_TYPE_NONE;

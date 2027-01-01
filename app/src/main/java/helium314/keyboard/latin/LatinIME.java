@@ -150,6 +150,7 @@ public class LatinIME extends InputMethodService implements
     private InsetsOutlineProvider mInsetsUpdater;
     private SuggestionStripView mSuggestionStripView;
     private NatiqVoice mNatiqVoice;
+    private boolean panelBack;
     private TranslationPanel translation;
     private ClipEditor clipEditor;
 
@@ -201,7 +202,9 @@ public class LatinIME extends InputMethodService implements
 
     SuggestionStripView translationStrip() { return mSuggestionStripView; }
 
-    public void openTranslation() {
+    public void openTranslation() { openTranslation(null); }
+
+    void openTranslation(@Nullable String excerpt) {
         if (mInputView == null || translation != null || clipEditor != null) return;
         stopNatiqVoice(true);
         final android.widget.LinearLayout slot = mInputView.findViewById(R.id.natiq_translation_panel);
@@ -212,7 +215,7 @@ public class LatinIME extends InputMethodService implements
             mHandler.cancelResumeSuggestions();
         }
         translation = new TranslationPanel(this, slot);
-        translation.open();
+        translation.open(excerpt);
     }
 
     void endTranslation() {
@@ -1913,6 +1916,8 @@ public class LatinIME extends InputMethodService implements
                 mKeyboardSwitcher.getCurrentKeyboardScript(),
                 mHandler);
         updateStateAfterInputTransaction(completeInputTransaction);
+        if (BuildConfig.NATIQ && translationAllowed() && suggestionInfo.mApplicationSpecifiedCompletionInfo==null)
+            mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_PREDICTION);
     }
 
     /**
@@ -2049,6 +2054,17 @@ public class LatinIME extends InputMethodService implements
     // Hooks for hardware keyboard
     @Override
     public boolean onKeyDown(final int keyCode, final KeyEvent keyEvent) {
+        if (BuildConfig.NATIQ && keyCode == KeyEvent.KEYCODE_BACK && isInputViewShown()) {
+            if (keyEvent.getRepeatCount() > 0 && panelBack) return true;
+            if (mKeyboardSwitcher.isShowingPopupKeysPanel()) helium314.keyboard.keyboard.PointerTracker.dismissAllPopupKeysPanels();
+            else if (clipEditor != null) closeClipEditor();
+            else if (translation != null) translation.back();
+            else if (mKeyboardSwitcher.isShowingClipboardHistory() || mKeyboardSwitcher.isShowingEmojiPalettes())
+                onCodeInput(KeyCode.ALPHA, -1, -1, false);
+            else return super.onKeyDown(keyCode,keyEvent);
+            panelBack = true;
+            return true;
+        }
         stopNatiqVoice(true);
         if (mKeyboardActionListener.onKeyDown(keyCode, keyEvent))
             return true;
@@ -2057,6 +2073,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public boolean onKeyUp(final int keyCode, final KeyEvent keyEvent) {
+        if (keyCode==KeyEvent.KEYCODE_BACK && panelBack) { panelBack=false; return true; }
         if (mKeyboardActionListener.onKeyUp(keyCode, keyEvent))
             return true;
         return super.onKeyUp(keyCode, keyEvent);

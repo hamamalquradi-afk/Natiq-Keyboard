@@ -69,6 +69,23 @@ class NatiqTranslationPlatformTest {
                         // Fixed synthetic contract samples only, never log editor input.
                         println("Synthetic inference $id = " + answer.second)
                     }
+                    if(id==0 && arabic) {
+                        val sentence="أريد الذهاب إلى المستشفى اليوم".split(" ")
+                        for ((index,sample) in (listOf("مساء الخير")+(1..sentence.size).map { sentence.take(it).joinToString(" ") }).withIndex()) {
+                            val warm=SystemClock.elapsedRealtime()
+                            worker.send(Message.obtain().apply {
+                                what=200+index
+                                replyTo=inbox
+                                data=Bundle().apply { putString("pair",pack.direction);putString("draft",sample) }
+                            })
+                            val answer=checkNotNull(results.poll(45,TimeUnit.SECONDS))
+                            assertEquals(200+index,answer.first)
+                            assertTrue(answer.second.any { it.lowercaseChar() in 'a'..'z' })
+                            if(index==0) assertTrue(answer.second.contains("evening",true))
+                            if(index==sentence.size) assertTrue(answer.second.contains("hospital",true))
+                            android.util.Log.i("NATIQ-MT-QA","step=$index warmMs=${SystemClock.elapsedRealtime()-warm}")
+                        }
+                    }
                     val vocab=File(pack.folder(ctx),"vocab")
                     vocab.appendBytes(byteArrayOf(1))
                     assertFalse(pack.verified(pack.folder(ctx)))

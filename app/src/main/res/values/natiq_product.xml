@@ -75,7 +75,7 @@
     <string name="mt_delete">Delete</string>
     <string name="mt_close">Close</string>
     <string name="mt_cancel">Cancel</string>
-    <string name="mt_draft">Type the original text</string>
+    <string name="mt_draft">Enter source text (1–512 characters)</string>
     <string name="mt_insert">Insert</string>
     <string name="mt_swap">Swap languages</string>
     <string name="mt_loading">Translating locally…</string>

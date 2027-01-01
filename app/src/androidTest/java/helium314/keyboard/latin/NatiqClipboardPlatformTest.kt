@@ -23,9 +23,53 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
+import helium314.keyboard.settings.preferences.ArchiveCipher
+import helium314.keyboard.settings.preferences.snapshot
+import helium314.keyboard.settings.preferences.merge
 
 /** Runs only against a disposable Preview installation on Android 8 or newer. */
 class NatiqClipboardPlatformTest {
+
+    @Test fun selectedClipboardAndImageArchiveRecoversAfterInterruption() {
+        val dao=checkNotNull(ClipboardDao.getInstance(app))
+        val prefs=app.prefs()
+        val sample="R2 archive fixture · استعادة"
+        val key="n5_text_r2fixture"
+        val secret="disposable-r2-archive".toCharArray()
+        val payload=image()
+        val now=System.currentTimeMillis()
+        val before=dao.getAll().map { it.id }.toSet()
+        assertFalse(prefs.contains(key))
+        assertTrue(dao.getAll().none { it.text==sample })
+        try {
+            assertTrue(prefs.edit().putString(key,sample).commit())
+            dao.addClip(now,false,sample)
+            val photo=dao.saveProtectedMedia(now+1,null,listOf("image/png"),payload.inputStream(),prefs) { true }
+            assertFalse(photo.id in before)
+            val data=snapshot(app,false,true,true,setOf(4))
+            assertTrue(runCatching { ArchiveCipher.seal(charArrayOf(),data) }.isFailure)
+            val bytes=ArchiveCipher.seal(secret,data)
+            assertTrue(prefs.edit().remove(key).commit())
+            assertTrue(dao.deleteUnpinnedEntry(photo))
+            assertTrue(dao.deleteUnpinnedEntry(dao.getAll().single { it.text==sample }))
+            assertTrue(runCatching { ArchiveCipher.open(secret,bytes.copyOf(bytes.size-1)) }.isFailure)
+            assertFalse(prefs.contains(key))
+            val opened=ArchiveCipher.open(secret,bytes)
+            merge(app,opened,false,true,false,emptySet())
+            assertFalse(prefs.contains(key))
+            assertEquals(1,dao.getAll().count { it.text==sample })
+            merge(app,opened,false,true,true,setOf(4))
+            assertEquals(sample,prefs.getString(key,null))
+            assertEquals(1,dao.getAll().count { it.text==sample })
+            val restored=dao.getAll().single { it.id !in before && it.filename!=null }
+            assertArrayEquals(payload,checkNotNull(app.contentResolver.openInputStream(checkNotNull(restored.getContentUri(app)))).use { it.readBytes() })
+        } finally {
+            secret.fill('\u0000')
+            prefs.edit().remove(key).commit()
+            dao.getAll().filter { it.id !in before && (it.text==sample || it.timeStamp==now+1) }
+                .forEach { dao.deleteUnpinnedEntry(it) }
+        }
+    }
 
     @Test fun mixedImageDelayedReadAndScopedSharing() {
         val dao=checkNotNull(ClipboardDao.getInstance(app))

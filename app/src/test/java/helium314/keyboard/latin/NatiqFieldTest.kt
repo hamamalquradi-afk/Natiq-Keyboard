@@ -5,8 +5,27 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.natiqAlternat
 import helium314.keyboard.latin.database.finiteRetention
 import helium314.keyboard.keyboard.MainKeyboardView.DismissGesture
 import kotlin.test.*
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.marksGrid
 
 class NatiqFieldTest {
+    @Test fun consecutiveChoices() {
+        for (line in listOf("إيش معك اليوم من جديد","إيش تريد مني","How are you","Good morning","thank you",
+            "أريد الذهاب إلى المستشفى اليوم")) {
+            val words=line.split(" ")
+            for(i in 1..words.lastIndex) {
+                val ctx=context(*words.take(i).takeLast(3).toTypedArray())
+                val result=NatiqContinuations.candidates(ctx,if(line.first()>'z')"ar" else "en","")
+                assertTrue(words[i] in result,"$line $i $result")
+            }
+        }
+        assertEquals(24,marksGrid.distinct().size)
+        assertTrue(marksGrid.none { '◌' in it })
+        val voice=NatiqVoiceText()
+        voice.partial("هذه تجربتك أنت")
+        assertEquals("هذه تجربتك أنت",voice.final("هذه تجربتك"))
+        assertEquals(" وليست نسخة من تجارب الآخرين",voice.final("وليست نسخة من تجارب الآخرين"))
+    }
+
     @Test fun downwardIntent() {
         assertFalse(DismissGesture.deliberate(2f, 15f, 64f, 70))
         assertFalse(DismissGesture.deliberate(60f, 68f, 64f, 90))
@@ -95,7 +114,7 @@ class NatiqFieldTest {
             assertEquals(choices, natiqAlternatives(('٠'+digit).toString()))
         }
         assertEquals(listOf("≠","≈","≡"), natiqAlternatives("="))
-        assertTrue("أإآًٌٍَُِّْٰـ".all { it.toString() in natiqAlternatives("ا") })
+        assertTrue("أإآ".all { it.toString() in natiqAlternatives("ا") } && "ًٌٍَُِّْٰـ".all { it.toString() in marksGrid })
         assertTrue(natiqAlternatives("Ctrl").isEmpty())
     }
 
@@ -154,7 +173,7 @@ class NatiqFieldTest {
         for(letter in "ابتثجحخدذرزسشصضطظعغفقكلمنهوي") {
             val items=natiqAlternatives(letter.toString())
             assertEquals(items.distinct(),items)
-            assertTrue("ًٌٍَُِّْـ".all { it.toString() in items })
+            assertTrue("ًٌٍَُِّْـ".all { it.toString() !in items && it.toString() in marksGrid })
             assertTrue(items.none { '◌' in it })
         }
     }

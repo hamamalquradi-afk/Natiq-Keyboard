@@ -42,6 +42,7 @@ class ClipboardAdapter(
     private var showProtectedThumbnails = true
 
     internal fun setThumbnailWindowVisible(visible: Boolean) {
+        if (!visible) preview?.dismiss()
         showProtectedThumbnails = visible
         if (visible) attachedHolders.forEach { it.startProtectedThumbnail() }
         else attachedHolders.forEach { it.clearProtectedThumbnail() }
@@ -49,7 +50,38 @@ class ClipboardAdapter(
 
     var clipboardHistoryManager: ClipboardHistoryManager? = null
     internal var category=0
-    private var visibleEntries = emptyList<ClipboardHistoryEntry>()
+    private var preview: android.widget.PopupWindow?=null
+    private fun previewImage(anchor:View, entry:ClipboardHistoryEntry) {
+        val manager=clipboardHistoryManager ?: return
+        val image=ImageView(anchor.context).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            contentDescription=context.getString(R.string.n4_expand)
+            scaleType=ImageView.ScaleType.FIT_CENTER
+        }
+        val root=anchor.rootView
+        preview?.dismiss()
+        val window=android.widget.PopupWindow(image,root.width,root.height,true)
+        window.isOutsideTouchable=true
+        image.setOnClickListener { window.dismiss() }
+        preview=window
+        window.showAtLocation(root,android.view.Gravity.CENTER,0,0)
+        val job=thumbnailScope.launch {
+            val bitmap=withContext(Dispatchers.IO) {
+                manager.loadProtectedThumbnail(entry,1024,{ isActive },full=true)
+            }
+            if (bitmap!=null && window.isShowing && showProtectedThumbnails && manager.canShowProtectedThumbnail(entry))
+                image.setImageBitmap(bitmap)
+            else window.dismiss()
+        }
+        window.setOnDismissListener {
+            job.cancel()
+            image.setImageDrawable(null)
+            if (preview===window) preview=null
+        }
+    }
+
+    internal var visibleEntries = emptyList<ClipboardHistoryEntry>()
+        private set
 
     // Item count and binding must read the same main-thread generation, even
     // when a background database change has not reached its UI callback yet.
@@ -70,6 +102,7 @@ class ClipboardAdapter(
     }
 
     internal fun clearPreviewHistory() {
+        preview?.dismiss()
         visibleEntries = emptyList()
     }
 
@@ -219,7 +252,7 @@ class ClipboardAdapter(
                 try {
                     withContext(Dispatchers.IO) {
                         thumbnailSlots.withPermit {
-                            undisplayed = manager.loadProtectedThumbnail(entry, target) { isActive }
+                            undisplayed = manager.loadProtectedThumbnail(entry, target, { isActive })
                         }
                     }
                     val bitmap = undisplayed ?: return@launch
@@ -263,6 +296,7 @@ class ClipboardAdapter(
             if (!BuildConfig.NATIQ) {
                 clipboardHistoryManager?.toggleClipPinned(entry)
             } else android.widget.PopupMenu(view.context,view).apply {
+                if(parseProtectedClipboardFilename(entry.filename)!=null) menu.add(0,7,0,R.string.n4_expand)
                 menu.add(0,1,0,if(entry.isPinned) R.string.nx_unpin else R.string.nx_pin)
                 if(parseProtectedClipboardFilename(entry.filename)!=null) menu.add(0,2,1,R.string.nx_share_image)
                 menu.add(0,3,2,if(clipboardHistoryManager?.favorite(entry.id)==true) R.string.n4_unstar else R.string.n4_star)
@@ -273,6 +307,7 @@ class ClipboardAdapter(
                     if(boundEntry!==entry || clipboardHistoryManager?.getHistoryEntryContent(entry)==null) return@setOnMenuItemClickListener false
                     when(action.itemId) {
                         1 -> clipboardHistoryManager?.toggleClipPinned(entry)
+                        7 -> previewImage(view,entry)
                         2 -> clipboardHistoryManager?.shareImage(entry)
                         3 -> clipboardHistoryManager?.toggleStar(entry)
                         4 -> clipboardHistoryManager?.removeEntry(entry)

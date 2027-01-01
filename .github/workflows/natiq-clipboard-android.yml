@@ -57,6 +57,17 @@ jobs:
           cp -r app/src/preview/assets/dicts/. prior106/app/src/preview/assets/dicts/
           cp -r app/src/preview/jniLibs prior106/app/src/preview/
           (cd prior106 && bash .github/scripts/natiq-gradle-transient-retry.sh ./gradlew --no-daemon :app:assemblePreview)
+      - uses: actions/checkout@v4
+        with:
+          ref: 9156c4dcd789b853ab323327536c740cef4066b5
+          path: prior107
+          persist-credentials: false
+      - name: Build 1.0.7 upgrade fixture with the same disposable runner identity
+        run: |
+          mkdir -p prior107/app/src/preview/assets/dicts
+          cp -r app/src/preview/assets/dicts/. prior107/app/src/preview/assets/dicts/
+          cp -r app/src/preview/jniLibs prior107/app/src/preview/
+          (cd prior107 && bash .github/scripts/natiq-gradle-transient-retry.sh ./gradlew --no-daemon :app:assemblePreview)
       - name: Stage same-commit fixture APKs and SHA-256 digests
         shell: bash
         run: |
@@ -70,8 +81,10 @@ jobs:
           install -m 0644 "${tests[0]}" "$fixtures/natiq-preview-android-test.apk"
           printf '%s\n' "$GITHUB_SHA" > "$fixtures/source.txt"
           install -m 0644 prior106/app/build/outputs/apk/preview/*.apk "$fixtures/prior106.apk"
+          install -m 0644 prior107/app/build/outputs/apk/preview/*.apk "$fixtures/prior107.apk"
           cd "$fixtures"
-          sha256sum prior106.apk natiq-preview.apk natiq-preview-android-test.apk > SHA256SUMS
+          [[ $(sha256sum prior106.apk prior107.apk natiq-preview.apk | cut -d' ' -f1 | sort -u | wc -l) == 3 ]]
+          sha256sum prior106.apk prior107.apk natiq-preview.apk natiq-preview-android-test.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: natiq-platform-test-only-fixtures
@@ -110,7 +123,7 @@ jobs:
           [[ "$(cat "$fixtures/source.txt")" == "$GITHUB_SHA" ]]
           (
             cd "$fixtures"
-            sha256sum prior106.apk natiq-preview.apk natiq-preview-android-test.apk | cmp - SHA256SUMS
+            sha256sum prior106.apk prior107.apk natiq-preview.apk natiq-preview-android-test.apk | cmp - SHA256SUMS
           )
           install -D -m 0644 "$fixtures/natiq-preview.apk" app/build/outputs/apk/preview/natiq-preview.apk
           install -D -m 0644 "$fixtures/natiq-preview-android-test.apk" app/build/outputs/apk/androidTest/preview/natiq-preview-android-test.apk

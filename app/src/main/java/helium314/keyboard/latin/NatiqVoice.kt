@@ -238,6 +238,8 @@ internal class NatiqVoice @JvmOverloads constructor(
             if (!callbackAllowed(id)) return
             val value = candidate(results)
             val provisional = text.partial(value) ?: return
+            // A real speech hypothesis starts a new silence budget.
+            retries=0
             touchActivity()
             expected = start + provisional.length
             if (!ime.setNatiqVoiceProvisional(provisional)) stop(false, R.string.natiq_voice_unavailable)
@@ -416,8 +418,13 @@ internal class NatiqVoiceText {
         return replacement
     }
     fun final(value: String): String {
+        // Some recognizers truncate a stable end word at the pause boundary.
+        // Only retain a strict token-prefix match, never merge competing hypotheses.
+        val last=provisional.trim()
+        val resolved=if(last.startsWith("$value ") && value.contains(' ') &&
+            !last.substring(value.length+1).contains(' ')) last else value
         provisional = ""
-        return prefix(value).also { committed = true }
+        return prefix(resolved).also { committed = true }
     }
     fun retain() { if (hasPartial) committed = true; clearPartial() }
     fun clearPartial() { provisional = "" }

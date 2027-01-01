@@ -109,6 +109,16 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
         when (primaryCode) {
+            KeyCode.NATIQ_DIGITS -> {
+                val keypad = keyboardSwitcher.keyboard ?: return
+                if (keypad.mId.element != KeyboardElement.NUMPAD) return
+                val eastern = keypad.getKey('١'.code) != null
+                keyboardSwitcher.saveKeyboardState()
+                settings.current.natiqPreferences.edit().putString("n7_digits", if(eastern) "western" else "arabic").apply()
+                KeyboardLayoutSet.onSystemLocaleChanged()
+                keyboardSwitcher.reloadKeyboard()
+                return
+            }
             KeyCode.TOGGLE_AUTOCORRECT -> return settings.toggleAutoCorrect()
             KeyCode.TOGGLE_INCOGNITO_MODE -> {
                 settings.toggleAlwaysIncognitoMode()

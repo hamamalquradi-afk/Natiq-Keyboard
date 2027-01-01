@@ -501,7 +501,8 @@ f""", // no newline at the end
         for ((tag,layout) in listOf("en" to "qwerty", "ar" to "arabic")) {
             val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.forLanguageTag(tag), layout, true)
             val (_, letters) = buildKeyboard(EditorInfo(),subtype,KeyboardElement.ALPHABET)
-            assertEquals(KeyCode.NATIQ_CTRL,letters.last().first().mCode)
+            assertEquals(listOf(KeyCode.SYMBOL,KeyCode.NUMPAD,if(tag=="ar") '،'.code else ','.code,32,'.'.code,10),
+                letters.last().map { it.mCode })
             val (_, math) = buildKeyboard(EditorInfo(),subtype,KeyboardElement.NATIQ_MATH)
             val equal = math.flatten().first { it.mCode == '='.code }
             assertTrue(equal.mPopupKeys.orEmpty().any { it.mCode == '≈'.code })
@@ -535,11 +536,11 @@ f""", // no newline at the end
             assertTrue(KeyCode.NATIQ_LAYOUTS in page)
             assertTrue(KeyCode.ALPHA in page)
         }
-        assertTrue(KeyCode.NATIQ_LAYOUTS in codes(KeyboardElement.ALPHABET))
-        assertTrue(KeyCode.NATIQ_LAYOUTS in codes(KeyboardElement.SYMBOLS))
+        assertTrue(KeyCode.SYMBOL in codes(KeyboardElement.ALPHABET))
+        assertTrue(KeyCode.ALPHA in codes(KeyboardElement.SYMBOLS))
         val arabic = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.forLanguageTag("ar"), "arabic", true)
         val (arabicKeyboard, _) = buildKeyboard(editor, arabic, KeyboardElement.ALPHABET)
-        assertTrue(arabicKeyboard.sortedKeys.any { it.code == KeyCode.NATIQ_LAYOUTS })
+        assertTrue(arabicKeyboard.sortedKeys.any { it.code == KeyCode.NUMPAD })
         assertTrue(arabicKeyboard.sortedKeys.any { it.code == 'ق'.code })
     }
 
@@ -558,6 +559,38 @@ f""", // no newline at the end
             assertTrue(keyboard.sortedKeys.none { it.code == 0x25cc })
             assertTrue(keyboard.sortedKeys.any { it.code == KeyCode.ALPHA })
             assertTrue(keyboard.sortedKeys.any { it.code == KeyCode.NATIQ_LAYOUTS })
+        }
+    }
+
+    @Test fun r2EveryKeyAndShift() {
+        val ar=SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.forLanguageTag("ar"),"arabic",true)
+        val en=SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH,"qwerty",true)
+        for (subtype in listOf(ar,en)) {
+            val arabic=subtype==ar
+            val keys=if(arabic) "ضصثقفغعهخحجشسيبلاتنمكطذءؤرىةوزظد" else "qwertyuiopasdfghjklzxcvbnm"
+            val hints=if(arabic) "١٢٣٤٥٦٧٨٩٠@ڜ\$ىپﻻأ#()گ/*آ\"'ئ:؛ژ!؟" else "1234567890áß\$_&-+()*\"ç:;ñ?"
+            for(page in listOf(KeyboardElement.ALPHABET,KeyboardElement.ALPHABET_SHIFT_LOCKED,KeyboardElement.ALPHABET_MANUAL_SHIFTED)) {
+                val kb=buildKeyboard(EditorInfo(),subtype,page).first
+                keys.forEachIndexed { i,c ->
+                    val shifted=page!=KeyboardElement.ALPHABET
+                    val key=checkNotNull(kb.getKey(if(shifted)c.uppercaseChar().code else c.code)) { "$page $c" }
+                    val expected=if(hints[i]=='ﻻ')"لا" else (if(shifted) hints[i].uppercaseChar() else hints[i]).toString()
+                    val opts=key.popupKeys.orEmpty().map { it.mOutputText ?: it.mCode.toChar().toString() }
+                    assertEquals(expected,key.hintLabel,"$page $c hint")
+                    assertEquals(expected,opts.first(),"$page $c primary")
+                    assertEquals(opts.distinct(),opts)
+                    for(option in opts) {
+                        assertTrue('◌' !in option && option!="SS")
+                        println("R2\t$page\t$c\t$expected\t$opts\t$option\t"+option.map { it.code }+"\tPASS")
+                    }
+                }
+                if(arabic) assertEquals(24,kb.getKey('.'.code)!!.popupKeys!!.size)
+            }
+            val keypad=buildKeyboard(EditorInfo(),subtype,KeyboardElement.NUMPAD).first
+            assertTrue(keypad.getKey(KeyCode.NATIQ_DIGITS)!=null)
+            assertTrue(keypad.getKey(KeyCode.ALPHA)!=null)
+            val symbols=buildKeyboard(EditorInfo(),subtype,KeyboardElement.SYMBOLS_SHIFTED).first
+            for(ch in "£€﷼`√π÷×=|↹^°{}[]<>\\∆©®™✓§¶") assertTrue(symbols.getKey(ch.code)!=null,"missing $ch")
         }
     }
 
@@ -602,8 +635,8 @@ f""", // no newline at the end
                 val primary = if (local) eastern else western
                 val other = if (local) western else eastern
                 check(arabic, KeyboardElement.ALPHABET, true, primary, other)
-                check(arabic, KeyboardElement.SYMBOLS, true, primary, other)
-                check(arabic, KeyboardElement.SYMBOLS, false, primary, other)
+                check(arabic, KeyboardElement.SYMBOLS, true, eastern, western)
+                check(arabic, KeyboardElement.SYMBOLS, false, eastern, western)
                 check(english, KeyboardElement.ALPHABET, true, western, null)
                 val overridden = arabic.toSettingsSubtype()
                     .with(LOCALIZED_NUMBER_ROW, (!local).toString()).toAdditionalSubtype()

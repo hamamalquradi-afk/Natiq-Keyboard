@@ -21,7 +21,7 @@ import java.io.ByteArrayOutputStream
 /** Runs across two processes on a clean CI emulator, before other clipboard fixtures. */
 class NatiqUpgradeTest {
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-    private val marker = "NATIQ synthetic 106 → 107"
+    private val marker = "NATIQ synthetic 106 → 107 → 108"
     private val samples = mapOf("n5_text_nupgrade" to marker, "n5_chosen" to "مرحبا keyboard", "mt_pair" to "aren")
 
     private val theme = STUDIO + "user_upgrade"
@@ -41,7 +41,7 @@ class NatiqUpgradeTest {
 
     @Test fun populatedUpgrade() {
         val stage = InstrumentationRegistry.getArguments().getString("upgrade")
-        require(stage == "seed" || stage == "verify")
+        require(stage in setOf("seed","checkpoint","verify"))
         val dao = checkNotNull(ClipboardDao.getInstance(ctx))
         val prefs = ctx.prefs()
         val item = GalleryItem(ctx.assets.open("natiq-gallery.tsv").bufferedReader().use { it.readLine() })

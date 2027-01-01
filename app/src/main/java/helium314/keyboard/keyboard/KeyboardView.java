@@ -375,8 +375,8 @@ public class KeyboardView extends View {
             bgX = -padding.left;
         }
         if (mStudio != null && !mStudio.getBorders()
-                && key.getBackgroundType() == Key.BACKGROUND_TYPE_NORMAL && !key.isPressed()) return;
-        if (mStudio != null && mStudio.getRadius() >= 0 && mStudio.getBorders()
+                && key.getBackgroundType() != Key.BACKGROUND_TYPE_ACTION && !key.isPressed()) return;
+        if (mStudio != null && mStudio.getRadius() >= 0 && (mStudio.getBorders() || key.isPressed() || key.getBackgroundType()==Key.BACKGROUND_TYPE_ACTION)
                 && key.getBackgroundType() != Key.BACKGROUND_TYPE_EMPTY) {
             final float dp = getResources().getDisplayMetrics().density;
             final float radius = dp * mStudio.getRadius();
