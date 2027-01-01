@@ -274,7 +274,12 @@ class NatiqClipboardImeTest {
                 val labels=app.resources.getStringArray(R.array.n4_filters)
                 val switcher=KeyboardSwitcher.getInstance()
                 val expected=dao.getAll().map { it.id }.toSet()
-                val list=checkNotNull(switcher.visibleKeyboardView.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.clipboard_list))
+                waitForStableImageTile(imageLabel)
+                lateinit var list: androidx.recyclerview.widget.RecyclerView
+                instrumentation.runOnMainSync {
+                    list = checkNotNull(switcher.visibleKeyboardView.findViewById(R.id.clipboard_list))
+                    assertTrue(list.isAttachedToWindow && list.isShown)
+                }
                 val adapter=list.adapter as helium314.keyboard.keyboard.clipboard.ClipboardAdapter
                 repeat(20) { cycle ->
                     for(index in listOf(0,1,2,3,4,5,0)) {
@@ -963,7 +968,9 @@ class NatiqClipboardImeTest {
                         evidence("popup-$name")
                         instrumentation.runOnMainSync { assertTrue(view.isShowingPopupKeysPanel) }
                     } finally { inject(MotionEvent.ACTION_CANCEL) }
-                    SystemClock.sleep(300)
+                    instrumentation.waitForIdleSync()
+                    instrumentation.runOnMainSync { assertFalse(view.isShowingPopupKeysPanel) }
+                    assertArabicText("١١11")
                 }
                 assertArabicText("١١11")
                 val spaceName=app.getString(R.string.spoken_description_space)

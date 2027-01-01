@@ -1223,6 +1223,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
 
         cancelBatchInput();
+        // ACTION_CANCEL aborts every pointer. An open panel otherwise exempts
+        // its tracker from cancellation and the synthetic UP commits a choice.
+        dismissAllPopupKeysPanels();
         cancelAllPointerTrackers();
         sPointerTrackerQueue.releaseAllPointers(eventTime);
         onCancelEventInternal();
