@@ -1135,6 +1135,7 @@ public class Key implements Comparable<Key> {
                     actionFlags |= ACTION_FLAGS_IS_REPEATABLE;
                 } else if (field != null) {
                     mPopupKeys = tempPopupKeys;
+                    actionFlags |= ACTION_FLAGS_ENABLE_LONG_PRESS;
                 } else {
                     // Keep the default alternative first, then group the combining marks.
                     final java.util.ArrayList<PopupKeySpec> ordered = new java.util.ArrayList<>();

@@ -578,12 +578,14 @@ f""", // no newline at the end
                     val opts=key.popupKeys.orEmpty().map { it.mOutputText ?: it.mCode.toChar().toString() }
                     assertEquals(expected,key.hintLabel,"$page $c hint")
                     assertEquals(expected,opts.first(),"$page $c primary")
+                    assertTrue(key.isLongPressEnabled, "$page $c must open alternatives")
                     assertEquals(opts.distinct(),opts)
                     for(option in opts) {
                         assertTrue('◌' !in option && option!="SS")
                         println("R2\t$page\t$c\t$expected\t$opts\t$option\t"+option.map { it.code }+"\tPASS")
                     }
                 }
+                assertTrue(checkNotNull(kb.getKey('.'.code)).isLongPressEnabled, "$page punctuation panel")
                 if(arabic) assertEquals(24,kb.getKey('.'.code)!!.popupKeys!!.size)
             }
             val keypad=buildKeyboard(EditorInfo(),subtype,KeyboardElement.NUMPAD).first
