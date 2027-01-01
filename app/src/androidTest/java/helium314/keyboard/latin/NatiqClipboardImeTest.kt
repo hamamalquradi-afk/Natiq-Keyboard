@@ -21,6 +21,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import helium314.keyboard.keyboard.KeyboardActionListener
 import helium314.keyboard.keyboard.KeyboardLayoutSet
 import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.KeyboardElement
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.database.ClipboardTextEdit
 import helium314.keyboard.latin.settings.Settings
@@ -920,7 +922,23 @@ class NatiqClipboardImeTest {
                 evidence("r2-eastern")
                 tapKey("1234")
                 keyBounds("١٢٣٤")
-                tapKey(app.getString(R.string.spoken_description_to_symbol))
+                // The alphabet 123 and keypad @?! both announce "Symbols", at
+                // different positions. Match the current virtual key to its live hit box.
+                val expected = Rect()
+                instrumentation.runOnMainSync {
+                    val keypad = checkNotNull(switcher.keyboard)
+                    assertEquals(KeyboardElement.NUMPAD, keypad.mId.element)
+                    val view = checkNotNull(switcher.mainKeyboardView)
+                    val location = IntArray(2)
+                    view.getLocationOnScreen(location)
+                    expected.set(checkNotNull(keypad.getKey(KeyCode.SYMBOL)).hitBox)
+                    expected.offset(location[0] + view.paddingLeft, location[1] + view.paddingTop)
+                }
+                val symbols = keyBounds(app.getString(R.string.spoken_description_to_symbol))
+                assertTrue("Wrong symbols target: $symbols vs $expected", expected.contains(symbols.centerX(), symbols.centerY()))
+                tap(symbols)
+                instrumentation.waitForIdleSync()
+                instrumentation.runOnMainSync { assertEquals(KeyboardElement.SYMBOLS, switcher.keyboard?.mId?.element) }
                 keyBounds(app.getString(R.string.spoken_description_to_alpha))
                 evidence("r2-symbols")
                 tapKey(app.getString(R.string.spoken_description_to_alpha))
@@ -1132,13 +1150,18 @@ class NatiqClipboardImeTest {
     private fun tapKey(description: String) = tap(keyBounds(description))
 
     private fun keyBounds(description: String): Rect {
+        val refreshPage = android.os.Build.VERSION.SDK_INT < 34 && (
+            description.firstOrNull()?.isDigit() == true || description == "@?!" ||
+            description == app.getString(R.string.spoken_description_to_symbol) ||
+            description == app.getString(R.string.spoken_description_to_alpha))
         val bounds = waitFor("keyboard key $description", windowFilter = {
             it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
         }) {
             // Earlier releases lack UiAutomation.clearCache. Refresh reused virtual
-            // number keys directly before matching their current label and bounds.
-            if (android.os.Build.VERSION.SDK_INT < 34 && description.firstOrNull()?.isDigit() == true &&
-                it.className == "helium314.keyboard.keyboard.Key" && (!it.refresh() || !it.isVisibleToUser)) false
+            // page and number keys before matching their current label and bounds.
+            if (refreshPage && (it.className == "helium314.keyboard.keyboard.Key" ||
+                it.viewIdResourceName == app.resources.getResourceName(R.id.keyboard_view)) &&
+                (!it.refresh() || !it.isVisibleToUser)) false
             else it.packageName == app.packageName && it.contentDescription?.toString() == description
         }
         val windowBounds = automation.currentFixtureWindows().filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
